@@ -9,6 +9,37 @@ the retired `TASKS.md` and in the knowledge base at `wiki/`.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-11-30
+
+Simpler administrative MCP onboarding: every signed-in administrator gets copyable agent configs at `/admin/agent-access`,
+super administrators get one-place activation, curated CIMD presets with pre-submit inspection, and 24-hour blocked-attempt
+diagnostics, and unpermitted clients requesting `/mcp` are now refused before sign-in. One new storage area and no
+migrations: run `db:setup` (or `db:setup:pg`).
+
+### Added
+
+- **Simpler administrative MCP onboarding, agent presets and blocked-attempt diagnostics** (spec 146).
+  **Agent access** (`/admin/agent-access`, `GET /admin/api/mcp/connect`) is now open to every signed-in administrator
+  with the canonical `/mcp` endpoint, live readiness state and copyable host snippets (Claude Code, Claude Desktop,
+  Cursor, VS Code, Codex and generic HTTP MCP) — while super administrators can also turn the surface on or off in place
+  without leaving the page. Curated verified client metadata document presets let operators permit known agents in one
+  click, and custom URL entries inspect the metadata document before saving (`POST /admin/api/mcp/clients/inspect`) so
+  loopback redirect warnings surface ahead of time while the server's `409` loopback interlock stays intact. A bounded
+  24-hour, 50-entry diagnostic table (`GET /admin/api/mcp/blocked-attempts`, stored in `mcpBlockedAttempts`) records
+  refused administrative MCP connection attempts across six refusal sites — including unpermitted clients, missing key
+  proof, disabled surface, loopback redirects, non-HTTPS client IDs and metadata fetch failures — with one-click
+  **Permit…** for valid unpermitted HTTPS metadata URLs and no change to external error responses.
+  **Upgrade note:** run `db:setup` (or `db:setup:pg`) for the new `mcpBlockedAttempts` storage area and its expiry and
+  recency indexes. No schema migration is required.
+
+### Fixed
+
+- **Unpermitted clients requesting `/mcp` are refused before sign-in.** An authorization or token request naming the
+  administrative `/mcp` resource from an unpermitted, dynamically registered, tenant-pinned or non-key-proof client (or
+  when `mcp.enabled` is off, at a tenant issuer, or bundled with another resource) is now refused with `invalid_target`
+  at the resource gate before any sign-in or consent screen is shown, rather than falling through to the default project
+  login form and failing only later at `/mcp`.
+
 ## [2.2.0] - 2026-11-27
 
 Passkeys end to end: projects, applications, APIs, proxy paths and the administrators' console can sign in with and
@@ -683,7 +714,8 @@ The first tagged release: everything the server accumulated before a version num
 - **Admin id_token** (spec 017). The console verifies its signature, `nonce`, expiry and audience.
 - **DPoP nonce secret** (spec 014). Provisioned at startup, so `requireNonce` can no longer answer 500.
 
-[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.0.0...v2.0.1

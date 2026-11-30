@@ -852,6 +852,18 @@ recorded, an older release refuses to start against the database.
   area (`NotMeLink`) so a sign-out everywhere no longer kills the owner's way back. Links mailed after the upgrade work
   as expected.
 
+### Then 2.3.0
+
+2.3.0 adds one storage area (`mcpBlockedAttempts`), which `db:setup` (or `db:setup:pg`) provisions with its 24-hour
+expiry and recency indexes, and declares no schema migration (`db:migrate` reports `current`).
+
+- **Agent access is now visible to every signed-in administrator.** `/admin/agent-access` gives every administrator the
+  `/mcp` endpoint and copyable agent host snippets; turning the MCP surface on or off, managing permitted agent clients
+  and reading recent blocked-attempt diagnostics remain super-administrator actions.
+- **Unpermitted clients asking for `/mcp` are refused before sign-in.** Requests targeting the administrative MCP
+  resource from an unpermitted client now fail with `invalid_target` before any login page is rendered, instead of
+  routing into the default project sign-in flow.
+
 ## Check readiness and the issuer after the restart {#after-the-restart}
 
 ```bash
