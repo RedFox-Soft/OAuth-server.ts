@@ -14,8 +14,23 @@ export default {
 		legend: 'Which part of the guide',
 		product: 'Your product',
 		productSub: 'sign-in for people and agents',
-		enterprise: 'Enterprise',
-		enterpriseSub: 'your customer is a company'
+		enterprise: 'Enterprise & console',
+		enterpriseSub: 'companies, compliance, your team'
+	},
+	search: {
+		placeholder: 'Find a task or protocol (Google, passkey, Okta, DPoP…)',
+		label: 'Find a situation',
+		empty: 'No situation matches that search.',
+		clear: 'Clear search'
+	},
+	groups: {
+		signin: 'Sign-in, sign-up & branding',
+		mfa: 'Two-step sign-in & passkeys',
+		access: 'Access rules, network & token security',
+		account: 'User self-service & diagnostics',
+		company: 'Your customer’s company',
+		compliance: 'Strict approval & compliance',
+		console: 'Your team & FoxAuth console'
 	},
 	questions: {
 		first: 'Who is acting?',
@@ -34,13 +49,12 @@ export default {
 	},
 	enterprise: {
 		tag: 'Your customer’s company',
-		heading:
-			'When your customer is a company: what their IT department will ask for',
-		lead: 'An ordinary app needs none of this. Pick what the company is asking for.',
+		heading: 'Companies, compliance and your FoxAuth console',
+		lead: 'An ordinary app needs none of this. Pick what a customer’s IT department asks for, a stricter security standard, or a control for your own administrators.',
 		together:
 			'Company sign-in and SCIM come first. They usually arrive together.',
 		togetherTag: 'Usually together',
-		legend: 'What is the company asking for?',
+		legend: 'Enterprise and console situations',
 		picture: {
 			employees: 'Employees',
 			directory: 'Company directory',
@@ -97,6 +111,7 @@ export default {
 		nextStep: 'Next step',
 		replay: 'Show again',
 		goodToKnow: 'Good to know',
+		moreDetails: 'More details',
 		underTheHood: 'Under the hood:',
 		prompt: 'Prompt for your agent',
 		promptNote:
@@ -119,6 +134,15 @@ export default {
 			heading: 'Create an account',
 			submit: 'Create account',
 			haveAccount: 'Already have an account? Sign in'
+		},
+		passkeySignIn: {
+			submit: 'Sign in with a passkey',
+			hint: 'Fingerprint, face or screen lock'
+		},
+		totpCode: {
+			heading: 'Code from your authenticator app',
+			code: '482 913',
+			submit: 'Continue'
 		},
 		companySignIn: {
 			before: 'Continue with ',

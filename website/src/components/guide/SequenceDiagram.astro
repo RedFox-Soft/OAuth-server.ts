@@ -106,6 +106,7 @@ const keyText = (key: string): string =>
 					<li
 						class:list={['g-row', `g-${row.style}`, `g-${row.direction}`]}
 						style={`--i: ${row.n - 1}`}
+						data-step-pick={row.n}
 					>
 						<div
 							class="g-arrow"
@@ -230,6 +231,7 @@ const keyText = (key: string): string =>
 	.g-rows > li {
 		margin: 0;
 		padding-block: 0.3125rem;
+		cursor: pointer;
 		transition: opacity 0.2s;
 	}
 	.g-arrow {
@@ -339,14 +341,14 @@ const keyText = (key: string): string =>
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		.g-row {
-			animation: g-step-in 0.35s ease-out both;
-			animation-delay: calc(var(--i) * 0.28s + 0.1s);
+		.g-diagram.g-replaying .g-row {
+			animation: g-step-in 0.3s ease-out both;
+			animation-delay: calc(var(--i) * 0.16s + 0.06s);
 		}
-		.g-right .g-line,
-		.g-left .g-line {
-			animation: g-draw 0.35s ease-out both;
-			animation-delay: calc(var(--i) * 0.28s + 0.18s);
+		.g-diagram.g-replaying .g-right .g-line,
+		.g-diagram.g-replaying .g-left .g-line {
+			animation: g-draw 0.3s ease-out both;
+			animation-delay: calc(var(--i) * 0.16s + 0.1s);
 		}
 		.g-right .g-line {
 			transform-origin: left;

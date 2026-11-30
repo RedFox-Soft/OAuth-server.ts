@@ -1,6 +1,6 @@
 import type { GuideTexts } from '../../guide-texts.ts';
 
-export const source = '80039334f764';
+export const source = 'dcf5937fb0b1';
 
 export default {
 	questions: {
@@ -574,7 +574,7 @@ export default {
 		proxynetwork: {
 			title: '只允许从办公网络访问',
 			sentence:
-				'为代理后应用的某个路径添加条件：只允许来自您列出的地址。来自其他地方的人在登录之前就会被拒绝。',
+				'为代理后应用的某个路径添加条件：只允许来自您列出的 IP 地址。来自其他地方的人在登录之前就会被拒绝。',
 			protocol: 'Forward auth · X-Forwarded-For',
 			problemCaption: '被盗的密码在任何地方都能用。',
 			fixCaption: '只有您的网络能进入。',
@@ -590,20 +590,20 @@ export default {
 					text: '某人在咖啡馆打开您的应用。请求先到达您的代理。'
 				},
 				{
-					label: '询问并附上地址',
-					text: '您的代理询问项目，并附上它看到的地址和项目的代理密钥。'
+					label: '询问并附上 IP',
+					text: '您的代理询问项目，并附上它看到的 IP 地址和项目的代理密钥。'
 				},
 				{
 					label: '不是这个网络',
-					text: '该地址不在您的列表中，因此项目在登录之前就拒绝。'
+					text: '该 IP 地址不在您的列表中，因此项目在登录之前就拒绝。'
 				},
 				{
 					label: '在办公室打开',
-					text: '在办公室，同样的请求来自您列出的地址。'
+					text: '在办公室，同样的请求来自您列出的 IP 地址。'
 				},
 				{
 					label: '是的，这是 Anna',
-					text: '项目检查地址和其余规则，并回答“是”。'
+					text: '项目检查 IP 地址和其余规则，并回答“是”。'
 				},
 				{
 					label: '带 X-Auth-* 标头',
@@ -626,7 +626,7 @@ export default {
 		networkfacts: {
 			title: '不让 Tor、VPN 和其他国家访问某个路径',
 			sentence:
-				'在代理后应用某个路径的“From where”中加入网络信息：不允许来自 Tor、商业 VPN 或托管服务，并且只允许来自您选择的国家。服务器从 FoxTrust 签名的快照中得知一个地址是什么，这类条件从不把地址发送到任何地方。',
+				'在代理后应用某个路径的“From where”中加入网络信息：不允许来自 Tor、商业 VPN 或托管服务，并且只允许来自您选择的国家。服务器从 FoxTrust 签名的快照中得知一个 IP 地址是什么，这类条件从不把 IP 地址发送到任何地方。',
 			protocol: 'Forward auth · 签名的 IP 快照（FoxTrust）· DB-IP 国家数据',
 			problemCaption: '任何人都可以通过 Tor 尝试打开您的管理页面。',
 			fixCaption: 'Tor、VPN 和其他国家进不来。',
@@ -640,31 +640,31 @@ export default {
 			steps: [
 				{
 					label: '签名的快照',
-					text: '您的服务器从 FoxTrust 下载关于互联网地址的快照：每天一个完整文件，每小时一次更新。使用之前，服务器会验证签名。'
+					text: '您的服务器从 FoxTrust 下载关于互联网 IP 地址的快照：每天一个完整文件，每小时一次更新。使用之前，服务器会验证签名。'
 				},
 				{
 					label: '通过 Tor 打开 /admin',
 					text: '某人通过 Tor 打开您应用的 /admin。请求先到达您的代理。'
 				},
 				{
-					label: '询问并附上地址',
-					text: '您的代理询问项目，并附上它看到的地址和项目的代理密钥。'
+					label: '询问并附上 IP',
+					text: '您的代理询问项目，并附上它看到的 IP 地址和项目的代理密钥。'
 				},
 				{
-					label: '查找地址',
-					text: '项目在服务器自己的快照副本中查找这个地址。这次检查不会把地址发送到任何地方。'
+					label: '查找 IP',
+					text: '项目在服务器自己的快照副本中查找这个 IP 地址。这次检查不会把 IP 地址发送到任何地方。'
 				},
 				{
 					label: '不能从这里打开',
-					text: '快照把这个地址标记为 Tor 出口，因此项目在登录之前就拒绝。'
+					text: '快照把这个 IP 地址标记为 Tor 出口，因此项目在登录之前就拒绝。'
 				},
 				{
 					label: '在家里打开',
-					text: '在家里，在您允许的国家，同样的请求来自一个普通地址。'
+					text: '在家里，在您允许的国家，同样的请求来自一个普通 IP 地址。'
 				},
 				{
 					label: '是的，这是 Anna',
-					text: '地址通过了。项目检查其余规则，并回答“是”。'
+					text: 'IP 地址通过了。项目检查其余规则，并回答“是”。'
 				},
 				{
 					label: '带 X-Auth-* 标头',
@@ -718,10 +718,10 @@ export default {
 			],
 			sees: ['和以前一样的拒绝页面：对此人来说什么都没变'],
 			goodToKnow: [
-				'每个项目都会保留：登录的应用、方式、网络地址，开启网络信息时还有 FoxTrust 提供的国家和网络类型，以及浏览器和系统。',
-				'地址旁边会显示网络所有者、地区和城市。只要在 Settings → Integrations 中开启“Look up network owner and location at FoxTrust”，服务器就通过 FoxTrust 的 API 查到它们。这项设置默认开启。FoxTrust 不保存其中任何地址。',
-				'只有在找到账户时才保留失败的登录：密码或验证码错误、账户被锁定或停用、缺少验证码，或地址未验证。',
-				'在你的代理处，只有代理用项目的代理密钥证明了地址，才会保留此人的地址。API 的记录从不带地址。',
+				'每个项目都会保留：登录的应用、方式、IP 地址，开启网络信息时还有 FoxTrust 提供的国家和网络类型，以及浏览器和系统。',
+				'IP 地址旁边会显示网络所有者、地区和城市。只要在 Settings → Integrations 中开启“Look up network owner and location at FoxTrust”，服务器就通过 FoxTrust 的 API 查到它们。这项设置默认开启。FoxTrust 不保存其中任何 IP 地址。',
+				'只有在找到账户时才保留失败的登录：密码或验证码错误、账户被锁定或停用、缺少验证码，或邮箱未验证。',
+				'在你的代理处，只有代理用项目的代理密钥证明了 IP 地址，才会保留此人的 IP 地址。API 的记录从不带 IP 地址。',
 				'所有记录保留 90 天，锁定后仍然保留，并会随此人和项目一起删除。读取记录会写入审计日志。',
 				'记录最多晚一分钟。超级管理员可以在 Settings 中关闭记录。',
 				'收紧某个应用或 API 的规则后，它的 Access 标签页会列出过去 24 小时内被它拒绝的人，并用保存时间分开保存前后被拒绝的人。'
@@ -734,7 +734,7 @@ export default {
 				'按 Last active 筛选 Users。它把登录、令牌续期以及你的代理放行的每个请求都算在内，所以在已打开的会话中工作的人不会被当作不活跃。',
 			protocol: 'Activity marks · Forward auth decisions',
 			problemCaption: '在收回访问权限之前，没人知道谁还在使用某个应用。',
-			fixCaption: '每天的使用都会保留，不带地址。',
+			fixCaption: '每天的使用都会保留，不带 IP 地址。',
 			lanes: {
 				admin: '管理员',
 				fox: 'FoxAuth'
@@ -756,7 +756,7 @@ export default {
 			sees: ['没有：用户看不到这些'],
 			goodToKnow: [
 				'Last active 把登录、令牌续期以及你的代理放行的请求都算在内，每天一次。',
-				'一个人的使用情况按每个应用，或每个 API 和应用，每天保留一条记录，包括第一次和最后一次的时间。API 的记录会写出此人调用过的、表中列出的工具。从不带地址。',
+				'一个人的使用情况按每个应用，或每个 API 和应用，每天保留一条记录，包括第一次和最后一次的时间。API 的记录会写出此人调用过的、表中列出的工具。从不带 IP 地址。',
 				'“Not in the last 90 days”根据每月标记判断：与这 90 天有重叠的月份都算活跃，所以不会因为取整而把人当作不活跃。',
 				'使用情况最多晚五分钟记录，保留 90 天，并会随此人和项目一起删除。',
 				'每月活跃人数现在包括被你的代理放行的人，所以套餐对每月活跃人数的限制也会算上他们。'
@@ -842,7 +842,7 @@ export default {
 			actionLabel: '打开 Sign-in'
 		},
 		totp: {
-			title: '登录时的第二因素',
+			title: '为整个项目要求两步登录',
 			sentence:
 				'输入密码后，用户还要输入身份验证器应用中的六位验证码。一个开关就能要求项目中的所有人输入。',
 			protocol: 'TOTP (RFC 6238)',
@@ -1012,7 +1012,7 @@ export default {
 			actionLabel: '打开 Sign-in'
 		},
 		appcode: {
-			title: '只在需要的应用中要求两步登录',
+			title: '仅为单个应用要求两步登录',
 			sentence:
 				'某个应用（例如账单）只接受两步登录：身份验证器应用中的验证码，或通行密钥。项目中的其他应用保持不变。',
 			protocol: 'OpenID Connect acr',
@@ -1061,7 +1061,7 @@ export default {
 			actionLabel: '打开应用'
 		},
 		apppasskey: {
-			title: '只允许使用通行密钥进入应用',
+			title: '仅为单个应用要求通行密钥',
 			sentence:
 				'一个应用（例如支付）不允许任何人在没有通行密钥的情况下进入。仿冒网站无法使用这种登录。项目的其他应用保持不变。',
 			protocol: 'OpenID Connect acr · phr',
@@ -1110,7 +1110,7 @@ export default {
 			actionLabel: '打开应用'
 		},
 		apicode: {
-			title: '连接 MCP 服务器或 API 时要求两步登录',
+			title: '为 MCP 服务器或 API 要求两步登录',
 			sentence:
 				'只有当智能体所代表的用户完成两步登录（身份验证器应用中的验证码，或通行密钥）之后，智能体才能连接你的 MCP 服务器。用户还需要按你选择的频率重新登录。',
 			protocol: 'OAuth 2.0 Step Up Authentication Challenge (RFC 9470)',
@@ -1155,7 +1155,7 @@ export default {
 			actionLabel: '打开 API 列表'
 		},
 		apipasskey: {
-			title: '连接 MCP 服务器或 API 时要求通行密钥',
+			title: '为 MCP 服务器或 API 要求通行密钥',
 			sentence:
 				'只有当用户使用已确认的通行密钥登录后，智能体才能连接到你的 MCP 服务器或 API。仿冒网站无法使用这种登录。',
 			protocol: 'OAuth 2.0 Step Up Authentication Challenge (RFC 9470) · phr',
@@ -1241,11 +1241,11 @@ export default {
 			actionLabel: '打开 API 列表'
 		},
 		knownguessers: {
-			title: '阻止已知地址猜测密码',
+			title: '阻止已知 IP 地址猜测密码',
 			sentence:
-				'使用 FoxTrust 的列表，其中是被发现猜测密码的地址。列表中的地址在这里可以输错三次密码，之后它的密码登录会被拒绝。',
+				'使用 FoxTrust 的列表，其中是被发现猜测密码的 IP 地址。列表中的 IP 地址在这里可以输错三次密码，之后它的密码登录会被拒绝。',
 			protocol: '签名的 IP 信誉列表（FoxTrust）',
-			problemCaption: '一个地址尝试成千上万个密码。',
+			problemCaption: '一个 IP 地址尝试成千上万个密码。',
 			fixCaption: '已知的猜测者只有三次机会。',
 			lanes: {
 				foxtrust: 'FoxTrust',
@@ -1418,7 +1418,7 @@ export default {
 		ownsignins: {
 			title: '用户查看自己的登录记录，并在所有地方退出登录',
 			sentence:
-				'账户页面列出用户最近十次登录，不显示地址。如果其中某次不是本人，用户可以一次退出所有应用，并收到设置新密码的链接。',
+				'账户页面列出用户最近十次登录，不显示 IP 地址。如果其中某次不是本人，用户可以一次退出所有应用，并收到设置新密码的链接。',
 			protocol: '面向最终用户的会话管理',
 			problemCaption: '怀疑别人在用自己账户的用户，没有地方可以查看。',
 			fixCaption: '用户查看自己的登录记录，并把不是本人的登录者挡在外面。',
@@ -1447,7 +1447,7 @@ export default {
 			],
 			goodToKnow: [
 				'不需要开启任何东西。',
-				'该页面从不显示登录来自的地址。',
+				'该页面从不显示登录来自的 IP 地址。',
 				'在所有地方退出登录不会锁定账户，你可以在该用户的 Changes 中看到这次操作。'
 			],
 			actionLabel: '打开“最近登录”'
@@ -1473,18 +1473,18 @@ export default {
 				}
 			],
 			sees: [
-				'一封邮件：时间、地点、方式和浏览器，不含地址',
+				'一封邮件：时间、地点、方式和浏览器，不含 IP 地址',
 				'一个让账户退出所有登录的链接'
 			],
 			goodToKnow: [
 				'对用户默认关闭：在项目的 Sign-in 标签页中开启。需要先设置好邮件。',
 				'控制台的管理员默认会收到这类邮件。',
-				'同一网络内的新地址不算新：每天最多五封邮件。'
+				'同一网络内的新 IP 地址不算新：每天最多五封邮件。'
 			],
 			actionLabel: '打开 Sign-in 标签页'
 		},
 		bound: {
-			title: '被盗的令牌毫无用处',
+			title: '将令牌绑定到应用，被盗令牌自动失效（DPoP）',
 			sentence:
 				'使用 DPoP 时，每个令牌都必须配合一个新的证明才能使用。证明由一把从不离开你的应用的密钥签名，所以单独复制走的令牌会被拒绝。',
 			protocol: 'DPoP (RFC 9449) · mTLS 证书绑定令牌（RFC 8705）',
@@ -1548,7 +1548,7 @@ export default {
 			]
 		},
 		scim: {
-			title: '人员自动加入和离开',
+			title: '从公司目录自动同步员工（SCIM）',
 			sentence:
 				'有了 SCIM 连接，公司的目录就能在你的项目中创建、修改和停用人员，而你的应用仍然向 FoxAuth 询问谁可以登录。',
 			protocol: 'SCIM 2.0 (RFC 7644)',
@@ -1719,7 +1719,7 @@ export default {
 			actionLabel: '打开该设置'
 		},
 		ipsie: {
-			title: '最严格的安全规范',
+			title: '启用最严格的安全规范（IPSIE SL1）',
 			sentence:
 				'IPSIE SL1 规范只需一个开关就能启用。在此之前，就绪检查会先显示哪些地方会改变。',
 			protocol: 'IPSIE SL1 · DPoP (RFC 9449) · PKCE',
@@ -1824,7 +1824,7 @@ export default {
 		adminsignins: {
 			title: '查看管理员从哪里登录',
 			sentence:
-				'FoxAuth 把管理员的每次登录保存 90 天，失败的登录也保存。超级管理员可以看到每次登录的地址、网络和浏览器。',
+				'FoxAuth 把管理员的每次登录保存 90 天，失败的登录也保存。超级管理员可以看到每次登录的 IP 地址、网络和浏览器。',
 			protocol: '登录记录 · 读取会被审计',
 			problemCaption: '管理员的密码被盗后，要等盗用者改动了什么才会被发现。',
 			fixCaption: '你能看到每位管理员从哪里登录。',
@@ -1840,18 +1840,18 @@ export default {
 					text: '超级管理员在 Accounts 中打开该管理员的登录记录。'
 				},
 				{
-					label: '地址、网络、浏览器',
-					text: 'FoxAuth 显示地址、所属网络和城市，以及浏览器。'
+					label: 'IP、网络、浏览器',
+					text: 'FoxAuth 显示 IP 地址、所属网络和城市，以及浏览器。'
 				}
 			],
 			sees: [
-				'每次登录和每次失败的尝试：地址、网络、城市和浏览器',
-				'每位管理员自己最近十次登录，不含地址，点击其电子邮件即可查看'
+				'每次登录和每次失败的尝试：IP 地址、网络、城市和浏览器',
+				'每位管理员自己最近十次登录，不含 IP 地址，点击其电子邮件即可查看'
 			],
 			goodToKnow: [
 				'无需开启任何设置。',
 				'每次读取其他管理员的登录记录都会写入审计日志。',
-				'管理员可以查看自己的登录记录，不含地址：点击控制台顶部自己的电子邮件。'
+				'管理员可以查看自己的登录记录，不含 IP 地址：点击控制台顶部自己的电子邮件。'
 			],
 			actionLabel: '打开管理员账户'
 		},

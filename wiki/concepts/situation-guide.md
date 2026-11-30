@@ -4,7 +4,7 @@ title: 'The situation guide: a "What do you need?" page, one declaration, never 
 tags: [architecture, contract, gotcha]
 sources: [oauth-server-codebase]
 created: 2026-11-03
-updated: 2026-11-05
+updated: 2026-11-30
 graph:
   node_type: concept
   relationships:
@@ -204,8 +204,17 @@ is three across, two plus one, or stacked. Only a ready answer gets the accent b
 secondary "Ask for a paid plan" (the waitlist's mail, its subject naming the answer) and an own-server answer the
 Docker Compose page. The options and the expert table carry the same status glyph and word as the answer
 (`Status.astro`). "What you get" draws the screen the answer's `sees.kind` names, with `GUIDE_EXAMPLES`; `signUp`,
-`serviceConsent` (the outside service, Google) and `adminConsent` (the agent in FoxAuth's own console) exist so that
+`passkeySignIn`, `totpCode`, `serviceConsent` (the outside service, Google) and `adminConsent` (the agent in FoxAuth's own console) exist so that
 no screen contradicts the lines under it.
+
+As the guide grew to 49 situations, product chips are grouped into four declared themes (`GUIDE_PRODUCT_GROUPS`:
+`signin`, `mfa`, `access`, `account`) and enterprise items into three (`GUIDE_ENTERPRISE_GROUPS`: `company`,
+`compliance`, `console`) in `lib/consts/situation_guide.ts` so the console and site keep one structure. Both pages
+offer a quick search over all situations (progressive on the site), hide the repetitive `Ready` badge on option cards
+and chips so real restrictions stand out (while keeping the full status on the answer and in the table), place the
+one-sentence summary directly under the title, fold `Good to know` items beyond the first three behind a native
+`<details>` disclosure, place the `Next:` link at the end of the answer, and render a contextual diagram legend directly
+under every sequence diagram with click-to-pin step controls.
 
 Its marks are read for FoxAuth Cloud, not computed from a live instance (`cloudMark`, `website/src/data/guide.ts:42`):
 "own server" when a switch is off on Cloud (`CLOUD_FLAGS_ON` in `website/src/data/cloud.ts`, checked by hand against

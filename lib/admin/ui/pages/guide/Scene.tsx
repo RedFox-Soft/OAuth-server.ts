@@ -424,6 +424,18 @@ const CSS = `
 .gs-next-t { min-width: 0; font-weight: 600; }
 .gs-next-arrow { margin-inline-start: auto; font-weight: 700; color: var(--gd-accent); }
 
+.gs-more { margin-top: 4px; }
+.gs-more summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--gd-accent); list-style: none; display: inline-flex; align-items: center; gap: 4px; }
+.gs-more summary::-webkit-details-marker { display: none; }
+.gs-more summary::before { content: '▸'; font-size: 11px; transition: transform 0.15s; }
+.gs-more[open] summary::before { transform: rotate(90deg); }
+.gs-more ul { margin: 6px 0 0 !important; }
+
+.gs-prompt { border: 1px solid var(--gd-line); border-radius: 8px; background: var(--gd-surface); }
+.gs-prompt summary { cursor: pointer; padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--gd-fg); }
+.gs-prompt-body { border-top: 1px solid var(--gd-line-2); padding: 10px 12px 12px; display: grid; gap: 8px; }
+.gs-prompt-pre { margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; border-radius: 6px; background: var(--gd-surface-2); font-family: var(--gd-mono); font-size: 12px; line-height: 1.5; color: var(--gd-fg); }
+
 @media (prefers-reduced-motion: no-preference) {
   .gs-badge { animation: gs-pop 0.35s ease-out 0.2s both; }
   .gs-node.fox .gs-tile { animation: gs-drop 0.4s ease-out 0.1s both; }

@@ -15,6 +15,8 @@ interface Props {
 	kind:
 		| 'signIn'
 		| 'signUp'
+		| 'passkeySignIn'
+		| 'totpCode'
 		| 'companySignIn'
 		| 'consent'
 		| 'agentConsent'
@@ -69,6 +71,27 @@ const initial = examples.app.slice(0, 1);
 						<div class="g-ms-f">{t.signIn.password}</div>
 						<div class="g-ms-b g-ms-b--p">{t.signUp.submit}</div>
 						<div class="g-ms-t g-ms-center">{t.signUp.haveAccount}</div>
+					</>
+				)}
+				{kind === 'passkeySignIn' && (
+					<>
+						<div class="g-ms-h">{t.signIn.heading}</div>
+						<div class="g-ms-f">{t.signIn.email}</div>
+						<div class="g-ms-b g-ms-b--p g-ms-b--icon">
+							<Part part="phone" strokeWidth={2} />
+							<span>{t.passkeySignIn.submit}</span>
+						</div>
+						<div class="g-ms-t g-ms-center">{t.passkeySignIn.hint}</div>
+					</>
+				)}
+				{kind === 'totpCode' && (
+					<>
+						<div class="g-ms-who">
+							<Part part="authenticator" />
+							<span class="g-ms-t">{t.totpCode.heading}</span>
+						</div>
+						<div class="g-ms-code">{t.totpCode.code}</div>
+						<div class="g-ms-b g-ms-b--p">{t.totpCode.submit}</div>
 					</>
 				)}
 				{kind === 'adminConsent' && (

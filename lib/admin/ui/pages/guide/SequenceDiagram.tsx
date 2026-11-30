@@ -7,7 +7,7 @@ import {
 	type CSSProperties
 } from 'react';
 import { Button, Flex, theme } from 'antd';
-import { PlayCircleOutlined } from '@ant-design/icons';
+import { LeftOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons';
 import type {
 	GuideLane,
 	GuidePart,
@@ -298,22 +298,26 @@ function across(
 			headSize: headFs,
 			lanes: lanes.map((l, i) => {
 				const x = cx(i);
+				const lines = heads[i]?.lines ?? [];
+				const boxH = headH - 6;
+				const contentH = iconSize + 2 + lines.length * headLh;
+				const top = 2 + (boxH - contentH) / 2;
 				return {
 					x: x - boxW / 2,
 					y: 2,
 					w: boxW,
-					h: headH - 6,
+					h: boxH,
 					tone: toneOf(l),
-					texts: (heads[i]?.lines ?? []).map((text, k) => ({
+					texts: lines.map((text, k) => ({
 						x,
-						y: textTop + (k + 1) * headLh - 3,
+						y: top + iconSize + 2 + (k + 1) * headLh - 3,
 						anchor: 'middle' as const,
 						text
 					})),
 					icon: {
 						part: l.part,
 						x: x - iconSize / 2,
-						y: 7,
+						y: top,
 						size: iconSize
 					},
 					life: { x, y1: headH - 4, y2: H - 2 }
@@ -477,17 +481,29 @@ const CSS = `
 .guide-dia .self-dot { fill: var(--gd-surface); stroke: var(--gd-arrow); stroke-width: 1.6; }
 .guide-dia .st.fox .self-dot { stroke: var(--gd-accent); }
 .guide-dia .x-mark { stroke: var(--gd-deny); stroke-width: 2.4; stroke-linecap: round; }
-.guide-dia .st { transition: opacity 0.15s; }
-.guide-dia.anim .st { opacity: 0; animation: gd-step-in 0.45s ease forwards; animation-delay: calc(var(--d) * 280ms + 120ms); }
+.guide-dia .st { transition: opacity 0.15s; cursor: pointer; }
+.guide-dia.anim .st { opacity: 0; animation: gd-step-in 0.35s ease forwards; animation-delay: calc(var(--d) * 160ms + 60ms); }
 @keyframes gd-step-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-.guide-dia.picking .st, .guide-dia.picking.anim .st { opacity: 0.2; animation: none; }
+.guide-dia.picking .st, .guide-dia.picking.anim .st { opacity: 0.22; animation: none; }
 .guide-dia.picking .st.on, .guide-dia.picking.anim .st.on { opacity: 1; animation: none; }
 .guide-dia .st.redirect .arr { stroke-dasharray: 8 4; }
 .guide-dia .st.token .arr { stroke-width: 2.8; }
 .guide-dia .st.on .arr { stroke-width: 3.4; }
+.guide-key-list { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; color: var(--gd-muted); }
+.guide-key-list li { display: inline-flex; align-items: center; gap: 6px; }
+.guide-key-item { display: inline-block; flex-shrink: 0; width: 20px; height: 0; border-top: 2px solid var(--gd-arrow); }
+.guide-key-item.redirect { border-top-style: dashed; }
+.guide-key-item.token { border-top: 3.5px solid var(--gd-accent); }
+.guide-key-item.refusal { border-top: 2px dashed var(--gd-deny); }
+.guide-key-item.fox, .guide-key-item.outside, .guide-key-item.proxy, .guide-key-item.self { width: 14px; height: 14px; border-radius: 3px; }
+.guide-key-item.fox { border: 2px solid var(--gd-accent); background: var(--gd-accent-soft); }
+.guide-key-item.outside { border: 1.5px dashed var(--gd-life); background: transparent; }
+.guide-key-item.proxy { border: 2.5px double var(--gd-ink); background: transparent; }
+.guide-key-item.self { width: 18px; border: 1.5px dashed var(--gd-arrow); border-radius: 999px; background: transparent; }
 .guide-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 2px; }
-.guide-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 6px 8px; border-radius: 6px; cursor: default; }
+.guide-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .guide-steps li:hover, .guide-steps li.on { background: var(--gd-surface-2); }
+.guide-steps li.pinned { background: var(--gd-accent-soft); box-shadow: inset 3px 0 0 var(--gd-accent); }
 .guide-steps li:focus { outline: none; }
 .guide-steps li:focus-visible { outline: 2px solid var(--gd-accent); outline-offset: 1px; }
 .guide-steps .sn { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--gd-ink); color: var(--gd-on-ink); font-size: 12px; font-weight: 800; }
@@ -556,6 +572,17 @@ function stepClass(lanes: GuideLane[], s: GuideStep): string {
 	return lanes.find((l) => l.id === s.from)?.kind === 'fox' ? 'fox' : '';
 }
 
+const LEGEND_LABELS: Record<string, string> = {
+	fox: 'FoxAuth',
+	outside: 'Outside your control',
+	proxy: 'Your reverse proxy',
+	request: 'A message',
+	redirect: 'The browser is sent on',
+	token: 'Carries a token',
+	refusal: 'A refusal',
+	self: 'Happens inside one box'
+};
+
 export function SequenceDiagram({
 	lanes,
 	steps,
@@ -570,11 +597,13 @@ export function SequenceDiagram({
 	const [frame, setFrame] = useState<{ width: number; family: string } | null>(
 		null
 	);
-	const [active, setActive] = useState<number | null>(null);
-	// Bumped by "Show steps": a new key remounts the drawing, which plays the steps in again.
+	const [hovered, setHovered] = useState<number | null>(null);
+	const [pinned, setPinned] = useState<number | null>(null);
+	// Bumped by "Replay": a new key remounts the drawing and plays the steps in one by one.
 	const [replay, setReplay] = useState(0);
 	// A marker is referenced by id, and `useId`'s own characters are not all safe inside `url(#…)`.
 	const uid = `gd${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+	const active = pinned ?? hovered;
 
 	useEffect(() => {
 		const el = box.current;
@@ -601,23 +630,67 @@ export function SequenceDiagram({
 		[frame, lanes, steps]
 	);
 
+	const legendKeys = useMemo(() => {
+		const used = new Set(
+			steps.map((s) => (s.from === s.to ? 'self' : (s.style ?? 'request')))
+		);
+		return [
+			...(lanes.some((l) => toneOf(l) === 'fox') ? ['fox'] : []),
+			...(lanes.some((l) => toneOf(l) === 'outside') ? ['outside'] : []),
+			...(lanes.some((l) => toneOf(l) === 'proxy') ? ['proxy'] : []),
+			...(['request', 'redirect', 'token', 'refusal', 'self'] as const).filter(
+				(k) => used.has(k)
+			)
+		];
+	}, [lanes, steps]);
+
+	const stepPrev = () => {
+		if (steps.length === 0) return;
+		setPinned((cur) => (cur === null || cur <= 0 ? steps.length - 1 : cur - 1));
+	};
+	const stepNext = () => {
+		if (steps.length === 0) return;
+		setPinned((cur) => (cur === null || cur >= steps.length - 1 ? 0 : cur + 1));
+	};
+
 	return (
 		<div style={palette}>
 			<DiagramStyles />
-			<Flex justify="flex-end">
+			<Flex
+				justify="flex-end"
+				gap={6}
+				wrap
+				style={{ marginBottom: 6 }}
+			>
 				<Button
 					size="small"
-					icon={<PlayCircleOutlined />}
+					icon={<LeftOutlined />}
+					aria-label="Previous step"
+					title="Previous step"
+					onClick={stepPrev}
+				/>
+				<Button
+					size="small"
+					icon={<RightOutlined />}
+					aria-label="Next step"
+					title="Next step"
+					onClick={stepNext}
+				/>
+				<Button
+					size="small"
+					icon={<ReloadOutlined />}
 					onClick={() => {
+						setPinned(null);
+						setHovered(null);
 						setReplay((n) => n + 1);
 					}}
 				>
-					Show steps
+					{pinned !== null ? 'Show all' : 'Replay'}
 				</Button>
 			</Flex>
 			<div
 				ref={box}
-				className={`guide-dia anim${active === null ? '' : ' picking'}`}
+				className={`guide-dia${replay > 0 ? ' anim' : ''}${active === null ? '' : ' picking'}`}
 			>
 				{drawing && (
 					<svg
@@ -676,6 +749,9 @@ export function SequenceDiagram({
 									key={`step${String(i)}`}
 									className={`st ${tone} ${s.kind ?? ''}${active === i ? ' on' : ''}`}
 									style={{ '--d': i } as CSSProperties}
+									onClick={() => {
+										setPinned((cur) => (cur === i ? null : i));
+									}}
 								>
 									{s.boxes.map((b, k) => (
 										<BoxShape
@@ -742,26 +818,47 @@ export function SequenceDiagram({
 					</svg>
 				)}
 			</div>
+			<ul
+				className="guide-key-list"
+				aria-hidden="true"
+			>
+				{legendKeys.map((key) => (
+					<li key={key}>
+						<span className={`guide-key-item ${key}`} />
+						{LEGEND_LABELS[key]}
+					</li>
+				))}
+			</ul>
 			<ol
 				className="guide-steps"
 				aria-label={`Steps: ${title}`}
 				onMouseLeave={() => {
-					setActive(null);
+					setHovered(null);
 				}}
 			>
 				{steps.map((s, i) => (
 					<li
 						key={`${s.from}-${s.to}-${String(i)}`}
 						tabIndex={0}
-						className={`${stepClass(lanes, s)}${active === i ? ' on' : ''}`}
+						aria-current={pinned === i ? 'step' : undefined}
+						className={`${stepClass(lanes, s)}${active === i ? ' on' : ''}${pinned === i ? ' pinned' : ''}`}
 						onMouseEnter={() => {
-							setActive(i);
+							setHovered(i);
 						}}
 						onFocus={() => {
-							setActive(i);
+							setHovered(i);
 						}}
 						onBlur={() => {
-							setActive(null);
+							setHovered(null);
+						}}
+						onClick={() => {
+							setPinned((cur) => (cur === i ? null : i));
+						}}
+						onKeyDown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								setPinned((cur) => (cur === i ? null : i));
+							}
 						}}
 					>
 						<span
@@ -774,7 +871,7 @@ export function SequenceDiagram({
 							<span className="who">
 								{s.from === s.to
 									? laneLabel(lanes, s.from)
-									: `${laneLabel(lanes, s.from)} to ${laneLabel(lanes, s.to)}`}
+									: `${laneLabel(lanes, s.from)} → ${laneLabel(lanes, s.to)}`}
 							</span>
 							<span className="what">{s.text}</span>
 						</span>

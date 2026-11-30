@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
 	Button,
 	Card,
 	Collapse,
 	Flex,
+	Input,
 	Radio,
 	Table,
 	Tabs,
 	Tag,
 	Typography
 } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import {
 	DEFAULT_ANSWER,
+	GUIDE_ENTERPRISE_GROUPS,
+	GUIDE_PRODUCT_GROUPS,
 	GUIDE_QUESTIONS,
 	GUIDE_SITUATIONS,
 	guideSituation,
@@ -51,29 +55,40 @@ import { guideViewerOf } from './viewer.js';
  */
 
 const CSS = `
-.guide-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; width: 100%; }
-.guide-options .ant-radio-wrapper.guide-option { margin: 0; padding: 10px 12px; border: 1px solid var(--gd-line); border-radius: 8px; align-items: flex-start; background: var(--gd-surface); }
+.guide-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (min-width: 1100px) {
+  .guide-split { grid-template-columns: minmax(320px, 410px) minmax(0, 1fr); gap: 24px; }
+  .guide-answer-pane { position: sticky; top: 16px; }
+}
+.guide-search-wrap { position: relative; margin-bottom: 16px; max-width: 520px; }
+.guide-search-results { margin-top: 8px; border: 1px solid var(--gd-line); border-radius: 8px; background: var(--gd-surface); overflow: hidden; display: grid; }
+.guide-search-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--gd-line-2); background: transparent; text-align: start; cursor: pointer; color: var(--gd-fg); font: inherit; }
+.guide-search-item:last-child { border-bottom: 0; }
+.guide-search-item:hover, .guide-search-item:focus-visible { background: var(--gd-accent-soft); outline: none; }
+.guide-search-proto { display: block; font-size: 12px; color: var(--gd-muted); margin-top: 2px; }
+.guide-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; width: 100%; }
+.guide-options.list { grid-template-columns: minmax(0, 1fr); }
+.guide-options .ant-radio-wrapper.guide-option { position: relative; margin: 0; padding: 10px 12px; border: 1px solid var(--gd-line); border-radius: 8px; align-items: flex-start; background: var(--gd-surface); }
+.guide-options.compact .ant-radio-wrapper.guide-option { align-items: center; }
 .guide-options .ant-radio-wrapper.guide-option:hover { border-color: var(--gd-accent); }
-.guide-options .ant-radio-wrapper-checked.guide-option { border-color: var(--gd-accent); background: var(--gd-accent-soft); }
+.guide-options .ant-radio-wrapper-checked.guide-option { border-color: var(--gd-accent); background: var(--gd-accent-soft); box-shadow: inset 0 0 0 1px var(--gd-accent); }
 .guide-options .guide-option:has(input:focus-visible) { outline: 2px solid var(--gd-accent); outline-offset: 2px; }
+.guide-options .guide-option .ant-radio { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.guide-options .guide-option .ant-radio + span { padding: 0; width: 100%; }
 .guide-option .guide-sub { display: block; color: var(--gd-muted); font-size: 12px; }
 .guide-option .guide-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; margin-bottom: 6px; }
 .guide-option .guide-side { display: flex; align-items: center; gap: 10px; }
-.guide-chip.ant-btn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; }
-.guide-chip .guide-chip-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.guide-group-title { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gd-muted); margin: 8px 0 6px; }
+.guide-group-title:first-child { margin-top: 0; }
+.guide-chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr)); gap: 6px; }
+.guide-chip.ant-btn { display: flex; align-items: flex-start; justify-content: flex-start; gap: 8px; padding: 6px 8px; width: 100%; }
+.guide-chip .guide-chip-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.3; }
 .guide-legend-q { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; margin-bottom: 10px; padding: 0; border: 0; }
 .guide-legend-q .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--gd-ink); color: var(--gd-on-ink); font-size: 12px; font-weight: 800; }
 .guide-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .guide-short { display: none; }
 .guide-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.guide-company { border: 2px dashed var(--gd-accent); border-radius: 12px; background: var(--gd-accent-soft); padding: 16px; }
-.guide-key { display: inline-block; flex-shrink: 0; width: 28px; height: 18px; border-radius: 5px; border: 1.5px solid var(--gd-line); background: var(--gd-surface); }
-.guide-key.fox { border-color: var(--gd-accent); background: var(--gd-accent-soft); }
-.guide-key.outside { border-style: dashed; border-color: var(--gd-life); }
-.guide-key.proxy { border: 2.5px double var(--gd-ink); }
-.guide-key.redirect { height: 0; border: 0; border-top: 2px dashed var(--gd-arrow); border-radius: 0; background: none; }
-.guide-key.token { height: 0; border: 0; border-top: 3px solid var(--gd-arrow); border-radius: 0; background: none; }
-.guide-key.refusal { height: 0; border: 0; border-top: 2.5px dashed var(--gd-deny); border-radius: 0; background: none; }
+.guide-company { border: 2px dashed var(--gd-accent); border-radius: 12px; background: var(--gd-accent-soft); padding: 14px; }
 @media (max-width: 575px) {
   .guide-long { display: none; }
   .guide-short { display: inline; }
@@ -92,12 +107,24 @@ const FIRST_ANSWER = Object.fromEntries(
 	GUIDE_QUESTIONS.map((q) => [q.actor, q.answers[0]?.answer ?? ''])
 ) as Record<GuideActor, string>;
 
-const CHIPS = GUIDE_SITUATIONS.filter((s) => s.tab === 'product' && !s.ask);
-/* Company sign-in and SCIM first: they usually come together. */
-const ENTERPRISE = [
-	...GUIDE_SITUATIONS.filter((s) => s.tab === 'enterprise' && s.first),
-	...GUIDE_SITUATIONS.filter((s) => s.tab === 'enterprise' && !s.first)
-];
+const PRODUCT_GROUPS = GUIDE_PRODUCT_GROUPS.map((g) => ({
+	...g,
+	items: GUIDE_SITUATIONS.filter(
+		(s) => s.tab === 'product' && !s.ask && s.group === g.id
+	)
+})).filter((g) => g.items.length > 0);
+
+const ENTERPRISE_GROUPS = GUIDE_ENTERPRISE_GROUPS.map((g) => ({
+	...g,
+	items: [
+		...GUIDE_SITUATIONS.filter(
+			(s) => s.tab === 'enterprise' && s.group === g.id && s.first
+		),
+		...GUIDE_SITUATIONS.filter(
+			(s) => s.tab === 'enterprise' && s.group === g.id && !s.first
+		)
+	]
+})).filter((g) => g.items.length > 0);
 
 interface Product {
 	actor: GuideActor;
@@ -156,9 +183,9 @@ function addressOf(tab: GuideTab, id: string): string {
 	return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/* On a phone the answer sits below the choices: bring it up when it is out of sight. */
+/* Below the split layout the answer sits below the choices: bring it up when it is out of sight. */
 function reveal(el: HTMLElement | null) {
-	if (!el || !window.matchMedia('(max-width: 767px)').matches) return;
+	if (!el || !window.matchMedia('(max-width: 1099px)').matches) return;
 	if (el.getBoundingClientRect().top < window.innerHeight * 0.6) return;
 	const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -166,7 +193,8 @@ function reveal(el: HTMLElement | null) {
 
 /*
  * An option's words, with its answer's picture and status over them (question 2, the company's list) or the actor's
- * drawing beside them (question 1).
+ * drawing beside them (question 1). Only non-ready statuses are shown on options, so real restrictions stand out
+ * instead of drowning in repeated "Ready" badges.
  */
 function OptionLabel({
 	title,
@@ -200,7 +228,7 @@ function OptionLabel({
 			{situationId && (
 				<span className="guide-top">
 					<Thumb parts={OPTION_PARTS.get(situationId) ?? ['fox']} />
-					{status && <StatusMark status={status} />}
+					{status && status.tone !== 'ready' && <StatusMark status={status} />}
 				</span>
 			)}
 			{words}
@@ -230,51 +258,6 @@ function Question({
 			</legend>
 			{children}
 		</fieldset>
-	);
-}
-
-function Legend() {
-	const items: [string, string][] = [
-		[
-			'fox',
-			'FoxAuth is always the coloured box, and its steps are in the same colour.'
-		],
-		['', 'A plain box is you, your code or the person.'],
-		[
-			'outside',
-			'A dashed box is a service outside your control, or your customer’s company.'
-		],
-		[
-			'proxy',
-			'A box with a double border is your reverse proxy, which every request to your app passes through.'
-		],
-		[
-			'redirect',
-			'A long-dashed arrow sends the person’s browser on to another address.'
-		],
-		['token', 'A thick arrow carries a token.'],
-		['refusal', 'A red dashed arrow is a refusal.']
-	];
-	return (
-		<Flex
-			vertical
-			gap={10}
-		>
-			{items.map(([kind, text]) => (
-				<Flex
-					key={text}
-					gap={12}
-					align="center"
-				>
-					<span className={`guide-key ${kind}`} />
-					<span>{text}</span>
-				</Flex>
-			))}
-			<span>
-				Each arrow is numbered. Point at a numbered step in the list, or move to
-				it with Tab, to pick out its arrow.
-			</span>
-		</Flex>
 	);
 }
 
@@ -319,6 +302,17 @@ export function GuidePage({
 	}
 	const productAnswer = useRef<HTMLDivElement>(null);
 	const enterpriseAnswer = useRef<HTMLDivElement>(null);
+	const [search, setSearch] = useState('');
+	const searchMatches = useMemo(() => {
+		const q = search.trim().toLowerCase();
+		if (!q) return [];
+		const terms = q.split(/\s+/);
+		return GUIDE_SITUATIONS.filter((s) => {
+			const hay =
+				`${s.title} ${s.sentence} ${s.protocol} ${s.id}`.toLowerCase();
+			return terms.every((term) => hay.includes(term));
+		});
+	}, [search]);
 	/*
 	 * The switches (`features`) ride on `me`, which the console reads once and then only when told: read it again
 	 * here, so a feature a super administrator switched on since shows as ready without a page reload.
@@ -360,6 +354,7 @@ export function GuidePage({
 				enterprise: s.id
 			}));
 		}
+		setSearch('');
 		writeAddress(s.tab, s.id);
 		window.scrollTo({ top: 0 });
 	};
@@ -376,130 +371,145 @@ export function GuidePage({
 		guideSituation(DEFAULT_ANSWER.enterprise);
 
 	const productTab = (
-		<Flex
-			vertical
-			gap={24}
-		>
-			<Question
-				n={1}
-				legend="Who is acting?"
-			>
-				<Radio.Group
-					className="guide-options compact"
-					value={product.actor}
-					onChange={(e) => {
-						const actor = e.target.value as GuideActor;
-						chooseProduct({ ...product, actor, chip: null });
-					}}
-				>
-					{GUIDE_QUESTIONS.map((q) => (
-						<Radio
-							key={q.actor}
-							value={q.actor}
-							className="guide-option"
-						>
-							<OptionLabel
-								title={q.title}
-								sub={q.sub}
-								actor={q.actor}
-							/>
-						</Radio>
-					))}
-				</Radio.Group>
-			</Question>
-			<Question
-				n={2}
-				legend={question.second}
-			>
-				<Radio.Group
-					className="guide-options"
-					value={product.chip ? null : product.answers[product.actor]}
-					onChange={(e) => {
-						chooseProduct({
-							...product,
-							answers: {
-								...product.answers,
-								[product.actor]: e.target.value as string
-							},
-							chip: null
-						});
-					}}
-				>
-					{question.answers.map((a) => (
-						<Radio
-							key={a.answer}
-							value={a.answer}
-							className="guide-option"
-						>
-							<OptionLabel
-								title={a.title}
-								sub={a.sub}
-								situationId={a.answer}
-								status={statusFor(guideSituation(a.answer))}
-							/>
-						</Radio>
-					))}
-				</Radio.Group>
-				{product.actor === 'agent' && (
-					<Typography.Paragraph
-						type="secondary"
-						style={{ margin: '10px 0 0' }}
-					>
-						Does the agent run on the person’s computer and sign in as them?
-						That is the same case as{' '}
-						<Typography.Link
-							onClick={() => {
-								chooseProduct(productAt(product, 'native'));
-							}}
-						>
-							an app on a desktop or in a terminal
-						</Typography.Link>
-						.
-					</Typography.Paragraph>
-				)}
-			</Question>
+		<div className="guide-split">
 			<Flex
 				vertical
-				gap={10}
+				gap={20}
 			>
-				<Typography.Text strong>More common tasks</Typography.Text>
-				<Flex
-					wrap
-					gap={8}
+				<Question
+					n={1}
+					legend="Who is acting?"
 				>
-					{CHIPS.map((s) => {
-						const status = statusFor(s);
-						return (
-							<Button
-								key={s.id}
-								className="guide-chip"
-								type={product.chip === s.id ? 'primary' : 'default'}
-								ghost={product.chip === s.id}
-								aria-pressed={product.chip === s.id}
+					<Radio.Group
+						className="guide-options compact"
+						value={product.actor}
+						onChange={(e) => {
+							const actor = e.target.value as GuideActor;
+							chooseProduct({ ...product, actor, chip: null });
+						}}
+					>
+						{GUIDE_QUESTIONS.map((q) => (
+							<Radio
+								key={q.actor}
+								value={q.actor}
+								className="guide-option"
+							>
+								<OptionLabel
+									title={q.title}
+									sub={q.sub}
+									actor={q.actor}
+								/>
+							</Radio>
+						))}
+					</Radio.Group>
+				</Question>
+				<Question
+					n={2}
+					legend={question.second}
+				>
+					<Radio.Group
+						className="guide-options"
+						value={product.chip ? null : product.answers[product.actor]}
+						onChange={(e) => {
+							chooseProduct({
+								...product,
+								answers: {
+									...product.answers,
+									[product.actor]: e.target.value as string
+								},
+								chip: null
+							});
+						}}
+					>
+						{question.answers.map((a) => (
+							<Radio
+								key={a.answer}
+								value={a.answer}
+								className="guide-option"
+							>
+								<OptionLabel
+									title={a.title}
+									sub={a.sub}
+									situationId={a.answer}
+									status={statusFor(guideSituation(a.answer))}
+								/>
+							</Radio>
+						))}
+					</Radio.Group>
+					{product.actor === 'agent' && (
+						<Typography.Paragraph
+							type="secondary"
+							style={{ margin: '10px 0 0' }}
+						>
+							Does the agent run on the person’s computer and sign in as them?
+							That is the same case as{' '}
+							<Typography.Link
 								onClick={() => {
-									chooseProduct(productAt(product, s.id));
-								}}
-								style={{
-									whiteSpace: 'normal',
-									height: 'auto',
-									textAlign: 'start'
+									chooseProduct(productAt(product, 'native'));
 								}}
 							>
-								<Thumb
-									parts={OPTION_PARTS.get(s.id) ?? ['fox']}
-									small
-								/>
-								<span className="guide-chip-t">
-									<span>{s.title}</span>
-									{status && <StatusMark status={status} />}
-								</span>
-							</Button>
-						);
-					})}
+								an app on a desktop or in a terminal
+							</Typography.Link>
+							.
+						</Typography.Paragraph>
+					)}
+				</Question>
+				<Flex
+					vertical
+					gap={8}
+				>
+					<div>
+						<Typography.Text strong>More common tasks</Typography.Text>
+						<Typography.Paragraph
+							type="secondary"
+							style={{ margin: '2px 0 0', fontSize: 12 }}
+						>
+							Not a sign-in flow, but often the next thing you need.
+						</Typography.Paragraph>
+					</div>
+					{PRODUCT_GROUPS.map((group) => (
+						<div key={group.id}>
+							<div className="guide-group-title">{group.label}</div>
+							<div className="guide-chip-grid">
+								{group.items.map((s) => {
+									const status = statusFor(s);
+									return (
+										<Button
+											key={s.id}
+											className="guide-chip"
+											type={product.chip === s.id ? 'primary' : 'default'}
+											ghost={product.chip === s.id}
+											aria-pressed={product.chip === s.id}
+											onClick={() => {
+												chooseProduct(productAt(product, s.id));
+											}}
+											style={{
+												whiteSpace: 'normal',
+												height: 'auto',
+												textAlign: 'start'
+											}}
+										>
+											<Thumb
+												parts={OPTION_PARTS.get(s.id) ?? ['fox']}
+												small
+											/>
+											<span className="guide-chip-t">
+												<span>{s.title}</span>
+												{status && status.tone !== 'ready' && (
+													<StatusMark status={status} />
+												)}
+											</span>
+										</Button>
+									);
+								})}
+							</div>
+						</div>
+					))}
 				</Flex>
 			</Flex>
 			<div
 				ref={productAnswer}
+				className="guide-answer-pane"
 				style={{ scrollMarginTop: 16 }}
 			>
 				{productSituation && (
@@ -512,67 +522,82 @@ export function GuidePage({
 					/>
 				)}
 			</div>
-		</Flex>
+		</div>
 	);
 
 	const enterpriseTab = (
-		<Flex
-			vertical
-			gap={24}
-		>
+		<div className="guide-split">
 			<div className="guide-company">
 				<Flex
 					vertical
 					gap={12}
 				>
 					<div>
-						<Tag color="purple">Your customer’s company</Tag>
+						<Tag color="purple">Enterprise &amp; console</Tag>
 					</div>
 					<Typography.Title
 						level={4}
 						style={{ margin: 0 }}
 					>
-						When your customer is a company: what their IT department will ask
-						for
+						Companies, compliance and your FoxAuth console
 					</Typography.Title>
 					<Typography.Paragraph style={{ margin: 0 }}>
-						An ordinary app needs none of this. Pick what the company is asking
-						for. Company sign-in and SCIM come first: they usually arrive
-						together.
+						An ordinary app needs none of this. Pick what a customer’s IT
+						department asks for, a stricter security standard, or a control for
+						your own administrators.
 					</Typography.Paragraph>
 					<fieldset className="guide-fieldset">
-						<legend className="guide-legend-q">
-							What is the company asking for?
+						<legend className="guide-sr">
+							Enterprise and console situations
 						</legend>
 						<Radio.Group
-							className="guide-options"
+							className="guide-options list"
 							value={state.enterprise}
 							onChange={(e) => {
 								chooseEnterprise(e.target.value as string);
 							}}
 						>
-							{ENTERPRISE.map((s) => (
-								<Radio
-									key={s.id}
-									value={s.id}
-									className="guide-option"
-								>
-									<OptionLabel
-										title={s.title}
-										sub={
-											s.first ? 'Usually together with the other' : undefined
-										}
-										situationId={s.id}
-										status={statusFor(s)}
-									/>
-								</Radio>
-							))}
+							<Flex
+								vertical
+								gap={14}
+								style={{ width: '100%' }}
+							>
+								{ENTERPRISE_GROUPS.map((group) => (
+									<div key={group.id}>
+										<div className="guide-group-title">{group.label}</div>
+										<Flex
+											vertical
+											gap={8}
+										>
+											{group.items.map((s) => (
+												<Radio
+													key={s.id}
+													value={s.id}
+													className="guide-option"
+												>
+													<OptionLabel
+														title={s.title}
+														sub={
+															s.first
+																? 'Usually together with the other'
+																: undefined
+														}
+														situationId={s.id}
+														status={statusFor(s)}
+													/>
+												</Radio>
+											))}
+										</Flex>
+									</div>
+								))}
+							</Flex>
 						</Radio.Group>
 					</fieldset>
 				</Flex>
 			</div>
 			<div
 				ref={enterpriseAnswer}
+				className="guide-answer-pane"
 				style={{ scrollMarginTop: 16 }}
 			>
 				{enterpriseSituation && (
@@ -585,7 +610,7 @@ export function GuidePage({
 					/>
 				)}
 			</div>
-		</Flex>
+		</div>
 	);
 
 	const fullForm = `${bucketHref(bucketId, 'applications')}?situation=custom`;
@@ -598,6 +623,68 @@ export function GuidePage({
 			<DiagramStyles />
 			<PictureStyles />
 			<style dangerouslySetInnerHTML={{ __html: CSS }} />
+			<div className="guide-search-wrap">
+				<Input
+					prefix={<SearchOutlined />}
+					allowClear
+					value={search}
+					onChange={(e) => {
+						setSearch(e.target.value);
+					}}
+					placeholder="Find a task or protocol (Google, passkey, Okta, DPoP, nginx…)"
+					aria-label="Find a situation"
+				/>
+				{search.trim().length > 0 && (
+					<div
+						className="guide-search-results"
+						role="region"
+						aria-label="Matching situations"
+					>
+						{searchMatches.length === 0 ? (
+							<Typography.Text
+								type="secondary"
+								style={{ padding: '10px 12px', display: 'block' }}
+							>
+								No situation matches “{search.trim()}”.
+							</Typography.Text>
+						) : (
+							searchMatches.slice(0, 8).map((s) => {
+								const status = statusFor(s);
+								return (
+									<button
+										key={s.id}
+										type="button"
+										className="guide-search-item"
+										onClick={() => {
+											show(s);
+										}}
+									>
+										<span>
+											<strong>{s.title}</strong>
+											<span className="guide-search-proto">{s.protocol}</span>
+										</span>
+										<Flex
+											gap={6}
+											align="center"
+											style={{ flexShrink: 0 }}
+										>
+											{status && status.tone !== 'ready' && (
+												<StatusMark status={status} />
+											)}
+											<Tag
+												color={s.tab === 'enterprise' ? 'purple' : 'blue'}
+												style={{ marginInlineEnd: 0 }}
+											>
+												{s.tab === 'enterprise' ? 'Enterprise' : 'Product'}
+											</Tag>
+										</Flex>
+									</button>
+								);
+							})
+						)}
+					</div>
+				)}
+			</div>
 			<Tabs
 				activeKey={state.tab}
 				onChange={(key) => {
@@ -626,7 +713,7 @@ export function GuidePage({
 						label: (
 							<>
 								<span className="guide-long">
-									Your customer is a company (Enterprise)
+									Enterprise, compliance &amp; console
 								</span>
 								<span className="guide-short">Enterprise</span>
 							</>
@@ -640,15 +727,6 @@ export function GuidePage({
 				gap={16}
 				style={{ marginTop: 24 }}
 			>
-				<Collapse
-					items={[
-						{
-							key: 'legend',
-							label: 'How to read the diagrams',
-							children: <Legend />
-						}
-					]}
-				/>
 				<Collapse
 					items={[
 						{

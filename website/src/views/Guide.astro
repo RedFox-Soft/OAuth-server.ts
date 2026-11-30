@@ -32,7 +32,7 @@ const { locale } = Astro.props;
 const t = messagesFor('guide', english, locale);
 const exported = loadExport().situationGuide;
 const texts = guideTextsFor(locale, exported);
-const { questions, situations } = exported;
+const { questions, productGroups, enterpriseGroups, situations } = exported;
 
 const byId = new Map(situations.map((s) => [s.id, s]));
 for (const id of [DEFAULT_ANSWER.product, DEFAULT_ANSWER.enterprise]) {
@@ -49,10 +49,20 @@ const productDefault = byId.get(DEFAULT_ANSWER.product);
 const defaultActor = productDefault?.ask?.actor ?? questions[0]?.actor ?? 'person';
 
 const chips = situations.filter((s) => s.tab === 'product' && !s.ask);
-const enterprise = [
-	...situations.filter((s) => s.tab === 'enterprise' && s.first),
-	...situations.filter((s) => s.tab === 'enterprise' && !s.first)
-];
+const groupedEnterprise = enterpriseGroups
+	.map((group) => ({
+		id: group.id,
+		label: t.groups[group.id],
+		items: [
+			...situations.filter(
+				(s) => s.tab === 'enterprise' && s.group === group.id && s.first
+			),
+			...situations.filter(
+				(s) => s.tab === 'enterprise' && s.group === group.id && !s.first
+			)
+		]
+	}))
+	.filter((group) => group.items.length > 0);
 
 const pricingHref = `${await localizedHref('/pricing/', locale)}#free`;
 const ownServerHref = await localizedHref(
@@ -134,6 +144,26 @@ const showRules = [
 						)
 					}
 
+					<div
+						class="g-search g-needs-js mt-4"
+						data-search-box
+						data-empty={t.search.empty}
+						data-tab-product={t.all.product}
+						data-tab-enterprise={t.all.enterprise}
+						data-status-own-server={t.status.ownServer}
+						data-status-not-on-free={t.status.notOnFree}
+					>
+						<input
+							type="search"
+							class="g-search-input"
+							placeholder={t.search.placeholder}
+							aria-label={t.search.label}
+							data-search-input
+							autocomplete="off"
+						/>
+						<div class="g-search-results" data-search-results hidden></div>
+					</div>
+
 					<fieldset class="mt-4 min-w-0 border-0 p-0">
 						<legend class="sr-only">{t.tabs.legend}</legend>
 						<div class="g-tabs">
@@ -172,6 +202,7 @@ const showRules = [
 					<div class="g-panel mt-5" id="g-panel-product">
 						<Questions
 							questions={questions}
+							productGroups={productGroups}
 							chips={chips}
 							situations={byId}
 							texts={texts}
@@ -225,39 +256,55 @@ const showRules = [
 						</div>
 
 						<fieldset class="mt-4 min-w-0 border-0 p-0">
-							<legend class="mb-1 p-0 text-[0.9375rem] font-semibold text-gray-950 dark:text-white">
-								{t.enterprise.legend}
-							</legend>
+							<legend class="sr-only">{t.enterprise.legend}</legend>
 							<p class="mb-2 text-[0.8125rem] text-gray-700 dark:text-gray-300">
 								{t.enterprise.together}
 							</p>
-							<div class="g-opts g-opts--ent">
+							<div class="flex flex-col gap-3">
 								{
-									enterprise.map((s) => {
-										const mark = cloudMark(s.needs);
-										return (
-											<label class="g-opt g-opt--ent">
-												<input
-													type="radio"
-													name="guide-enterprise"
-													id={`g-e-${s.id}`}
-													value={s.id}
-													checked={s.id === DEFAULT_ANSWER.enterprise}
-													class="g-radio"
-												/>
-												<Thumb parts={s.optionParts} />
-												<span class="g-opt-text">
-													<span class="g-opt-t">{texts.situations[s.id]?.title}</span>
-													<span class="g-opt-tags">
-														{s.first && (
-															<span class="g-together">{t.enterprise.togetherTag}</span>
-														)}
-														<Status mark={mark} label={t.status[mark]} />
-													</span>
-												</span>
-											</label>
-										);
-									})
+									groupedEnterprise.map((group) => (
+										<div class="min-w-0">
+											<p class="g-group-title">{group.label}</p>
+											<div class="g-opts g-opts--ent">
+												{group.items.map((s) => {
+													const mark = cloudMark(s.needs);
+													return (
+														<label class="g-opt g-opt--ent">
+															<input
+																type="radio"
+																name="guide-enterprise"
+																id={`g-e-${s.id}`}
+																value={s.id}
+																checked={s.id === DEFAULT_ANSWER.enterprise}
+																class="g-radio"
+															/>
+															<Thumb parts={s.optionParts} />
+															<span class="g-opt-text">
+																<span class="g-opt-t">
+																	{texts.situations[s.id]?.title}
+																</span>
+																{(s.first || mark !== 'ready') && (
+																	<span class="g-opt-tags">
+																		{s.first && (
+																			<span class="g-together">
+																				{t.enterprise.togetherTag}
+																			</span>
+																		)}
+																		{mark !== 'ready' && (
+																			<Status
+																				mark={mark}
+																				label={t.status[mark]}
+																			/>
+																		)}
+																	</span>
+																)}
+															</span>
+														</label>
+													);
+												})}
+											</div>
+										</div>
+									))
 								}
 							</div>
 						</fieldset>
@@ -767,12 +814,95 @@ const showRules = [
 		}
 	}
 
+	/* Quick search over every situation (progressive: hidden when scripts are off). */
+	.g-search {
+		position: relative;
+	}
+	.g-search-input {
+		display: block;
+		width: 100%;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--g-border-strong);
+		border-radius: var(--radius-control);
+		background: var(--g-surface);
+		color: var(--g-text);
+		font-size: 0.875rem;
+		line-height: 1.35;
+	}
+	.g-search-input::placeholder {
+		color: var(--g-text-3);
+	}
+	.g-search-input:focus-visible {
+		outline: 2px solid var(--color-accent-500);
+		outline-offset: 2px;
+	}
+	.g-search-results {
+		margin-top: 0.375rem;
+		border: 1px solid var(--g-border);
+		border-radius: var(--radius-card);
+		background: var(--g-surface);
+		overflow: hidden;
+		box-shadow: 0 4px 16px -6px rgb(31 28 25 / 0.14);
+	}
+	.g-search-empty {
+		padding: 0.625rem 0.75rem;
+		font-size: 0.8125rem;
+		color: var(--g-text-3);
+	}
+	.g-search-item {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		border-bottom: 1px solid var(--g-border);
+		color: var(--g-text);
+		text-decoration: none;
+		font-size: 0.8125rem;
+		line-height: 1.3;
+	}
+	.g-search-item:last-child {
+		border-bottom: 0;
+	}
+	.g-search-item:hover,
+	.g-search-item:focus-visible {
+		background: var(--g-sel-bg);
+		outline: none;
+	}
+	.g-search-title {
+		display: block;
+		font-weight: 600;
+		color: var(--g-text-strong);
+	}
+	.g-search-proto {
+		display: block;
+		margin-top: 0.125rem;
+		font-size: 0.75rem;
+		color: var(--g-text-3);
+	}
+	.g-search-tag {
+		flex: none;
+		padding: 0.125rem 0.45rem;
+		border-radius: 999px;
+		background: var(--g-muted-strong);
+		color: var(--g-text-2);
+		font-size: 0.6875rem;
+		font-weight: 600;
+	}
+	.g-group-title {
+		margin-bottom: 0.375rem;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--g-text-3);
+	}
+
 	/* The common tasks: small tiles, each with the parts of its answer. */
 	.g-tasks {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.375rem;
-		margin-top: 0.625rem;
 	}
 	.g-chip {
 		display: flex;

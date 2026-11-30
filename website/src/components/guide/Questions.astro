@@ -25,6 +25,7 @@ import { cloudMark } from '../../data/guide.ts';
  */
 interface Props {
 	questions: GuideQuestionEntry[];
+	productGroups: { id: 'signin' | 'mfa' | 'access' | 'account'; label: string }[];
 	chips: GuideSituationEntry[];
 	situations: ReadonlyMap<string, GuideSituationEntry>;
 	texts: GuideTexts;
@@ -32,7 +33,24 @@ interface Props {
 	actor: string;
 	chosen: string;
 }
-const { questions, chips, situations, texts, t, actor, chosen } = Astro.props;
+const {
+	questions,
+	productGroups,
+	chips,
+	situations,
+	texts,
+	t,
+	actor,
+	chosen
+} = Astro.props;
+
+const groupedChips = productGroups
+	.map((group) => ({
+		id: group.id,
+		label: t.groups[group.id],
+		items: chips.filter((chip) => chip.group === group.id)
+	}))
+	.filter((group) => group.items.length > 0);
 
 const actorParts = loadExport().situationGuide.actorParts;
 
@@ -106,7 +124,9 @@ const number =
 								/>
 								<span class="g-opt-top">
 									<Thumb parts={situation?.optionParts ?? ['fox']} />
-									<Status mark={mark} label={t.status[mark]} />
+									{mark !== 'ready' && (
+										<Status mark={mark} label={t.status[mark]} />
+									)}
 								</span>
 								<span class="g-opt-text">
 									<span class="g-opt-t">
@@ -139,24 +159,39 @@ const number =
 		<p class="mt-0.5 text-[0.8125rem] text-gray-600 dark:text-gray-400">
 			{t.questions.moreTasksSub}
 		</p>
-		<ul aria-labelledby="g-more-tasks" class="g-tasks">
+		<div class="mt-2.5 flex flex-col gap-3" aria-labelledby="g-more-tasks">
 			{
-				chips.map((chip) => {
-					const mark = cloudMark(chip.needs);
-					return (
-						<li class="m-0 min-w-0">
-							<a href={`#answer-${chip.id}`} data-chip={chip.id} class="g-chip">
-								<Thumb parts={chip.optionParts} size="sm" />
-								<span class="g-opt-text">
-									<span class="g-chip-t">{texts.situations[chip.id]?.title}</span>
-									<Status mark={mark} label={t.status[mark]} />
-								</span>
-							</a>
-						</li>
-					);
-				})
+				groupedChips.map((group) => (
+					<div class="min-w-0">
+						<p class="g-group-title">{group.label}</p>
+						<ul class="g-tasks">
+							{group.items.map((chip) => {
+								const mark = cloudMark(chip.needs);
+								return (
+									<li class="m-0 min-w-0">
+										<a
+											href={`#answer-${chip.id}`}
+											data-chip={chip.id}
+											class="g-chip"
+										>
+											<Thumb parts={chip.optionParts} size="sm" />
+											<span class="g-opt-text">
+												<span class="g-chip-t">
+													{texts.situations[chip.id]?.title}
+												</span>
+												{mark !== 'ready' && (
+													<Status mark={mark} label={t.status[mark]} />
+												)}
+											</span>
+										</a>
+									</li>
+								);
+							})}
+						</ul>
+					</div>
+				))
 			}
-		</ul>
+		</div>
 		<p class="g-target-hint mt-3 text-sm text-gray-700 dark:text-gray-300">
 			<RichText text={t.questions.backToQuestions} />
 		</p>

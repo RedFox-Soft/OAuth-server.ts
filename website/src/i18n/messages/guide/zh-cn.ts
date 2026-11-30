@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '55e915db7165';
+export const source = '53295a62b05a';
 
 export default {
 	title: '你需要什么？',
@@ -12,8 +12,23 @@ export default {
 		legend: '指南的哪一部分',
 		product: '你的产品',
 		productSub: '为用户和智能体提供登录',
-		enterprise: '企业',
-		enterpriseSub: '你的客户是一家公司'
+		enterprise: '企业与控制台',
+		enterpriseSub: '企业客户、合规与你的团队'
+	},
+	search: {
+		placeholder: '搜索任务或协议（Google、passkey、Okta、DPoP…）',
+		label: '查找场景',
+		empty: '没有找到匹配的场景。',
+		clear: '清除搜索'
+	},
+	groups: {
+		signin: '登录、注册与品牌外观',
+		mfa: '两步验证与通行密钥',
+		access: '访问规则、网络与令牌安全',
+		account: '用户自助与排查',
+		company: '你的客户公司',
+		compliance: '严格审批与安全合规',
+		console: '你的团队与 FoxAuth 控制台'
 	},
 	questions: {
 		first: '谁在操作？',
@@ -32,11 +47,11 @@ export default {
 	},
 	enterprise: {
 		tag: '你的客户公司',
-		heading: '当你的客户是一家公司：他们的 IT 部门会提出什么要求',
-		lead: '普通应用完全不需要这些。选出这家公司提出的要求。',
+		heading: '企业客户、安全合规与你的 FoxAuth 控制台',
+		lead: '普通应用完全不需要这些。选择客户 IT 部门提出的要求、更严格的安全标准，或针对你自家管理员的控制项。',
 		together: '公司登录和 SCIM 排在最前面。它们通常一起出现。',
 		togetherTag: '通常一起出现',
-		legend: '这家公司要求什么？',
+		legend: '企业与控制台场景',
 		picture: {
 			employees: '员工',
 			directory: '公司目录',
@@ -92,6 +107,7 @@ export default {
 		nextStep: '下一步',
 		replay: '重新播放',
 		goodToKnow: '注意事项',
+		moreDetails: '更多细节',
 		underTheHood: '底层协议：',
 		prompt: '给你的智能体的提示词',
 		promptNote:
@@ -113,6 +129,15 @@ export default {
 			heading: '创建账户',
 			submit: '创建账户',
 			haveAccount: '已有账户？登录'
+		},
+		passkeySignIn: {
+			submit: '使用通行密钥登录',
+			hint: '指纹、面容或屏幕锁'
+		},
+		totpCode: {
+			heading: '身份验证器应用中的验证码',
+			code: '482 913',
+			submit: '继续'
 		},
 		companySignIn: {
 			before: '通过 ',

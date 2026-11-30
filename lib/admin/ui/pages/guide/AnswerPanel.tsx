@@ -429,6 +429,32 @@ function MiniScreen({ kind }: { kind: Exclude<GuidePreview['kind'], 'none'> }) {
 				</div>
 			</>
 		),
+		passkeySignIn: (
+			<>
+				<div className="gs-ms-h">Sign in</div>
+				<div className="gs-ms-f">Email</div>
+				<div className="gs-ms-b p icon">
+					<Glyph
+						part="phone"
+						strokeWidth={2}
+					/>
+					<span>Sign in with a passkey</span>
+				</div>
+				<div className="gs-ms-t gs-ms-center">
+					Fingerprint, face or screen lock
+				</div>
+			</>
+		),
+		totpCode: (
+			<>
+				<div className="gs-ms-who">
+					<Glyph part="authenticator" />
+					<span className="gs-ms-t">Code from your authenticator app</span>
+				</div>
+				<div className="gs-ms-code">482 913</div>
+				<div className="gs-ms-b p">Continue</div>
+			</>
+		),
 		companySignIn: (
 			<>
 				<div className="gs-ms-h">Sign in</div>
@@ -596,6 +622,31 @@ function Bullets({ items }: { items: readonly string[] }) {
 	);
 }
 
+function GoodToKnow({ items }: { items: readonly string[] }) {
+	const visible = items.slice(0, 3);
+	const extra = items.slice(3);
+	return (
+		<Flex
+			vertical
+			gap={8}
+		>
+			<Typography.Title
+				level={5}
+				style={{ margin: 0 }}
+			>
+				Good to know
+			</Typography.Title>
+			<Bullets items={visible} />
+			{extra.length > 0 && (
+				<details className="gs-more">
+					<summary>More details ({extra.length})</summary>
+					<Bullets items={extra} />
+				</details>
+			)}
+		</Flex>
+	);
+}
+
 function FilledIn({ s }: { s: GuideSituation }) {
 	if (!s.preset) return null;
 	const preset = presetOf(s.preset);
@@ -675,11 +726,11 @@ export function GuideAnswer({
 	const feedback = useFeedback();
 	const palette = useDiagramPalette();
 	const action = actionFor(bucketId, s, viewer, issuer);
+	const promptText = renderPrompt(s, {
+		issuer,
+		console: `${window.location.origin}/admin`
+	});
 	const copy = () => {
-		const text = renderPrompt(s, {
-			issuer,
-			console: `${window.location.origin}/admin`
-		});
 		const refused = () => {
 			feedback.refused({
 				error: 'copy_refused',
@@ -689,7 +740,7 @@ export function GuideAnswer({
 		};
 		// Absent outside a secure context, whatever the type says.
 		try {
-			navigator.clipboard.writeText(text).then(() => {
+			navigator.clipboard.writeText(promptText).then(() => {
 				feedback.done('The prompt for your agent is copied.');
 			}, refused);
 		} catch {
@@ -749,21 +800,6 @@ export function GuideAnswer({
 					viewer={viewer}
 					scheduled={scheduled}
 				/>
-				{next && (
-					<Link
-						href={`${bucketHref(bucketId, 'guide')}?${next.tab === 'enterprise' ? 'e' : 's'}=${encodeURIComponent(next.id)}`}
-						className="gs-next"
-					>
-						<span className="gs-next-k">Next:</span>
-						<span className="gs-next-t">{next.title}</span>
-						<span
-							aria-hidden="true"
-							className="gs-next-arrow"
-						>
-							→
-						</span>
-					</Link>
-				)}
 				<Flex
 					vertical
 					gap={8}
@@ -782,39 +818,52 @@ export function GuideAnswer({
 					/>
 				</Flex>
 				{!compact && s.preset && <FilledIn s={s} />}
-				{s.goodToKnow.length > 0 && (
-					<Flex
-						vertical
-						gap={8}
+				{s.goodToKnow.length > 0 && <GoodToKnow items={s.goodToKnow} />}
+				{next && (
+					<Link
+						href={`${bucketHref(bucketId, 'guide')}?${next.tab === 'enterprise' ? 'e' : 's'}=${encodeURIComponent(next.id)}`}
+						className="gs-next"
 					>
-						<Typography.Title
-							level={5}
-							style={{ margin: 0 }}
+						<span className="gs-next-k">Next:</span>
+						<span className="gs-next-t">{next.title}</span>
+						<span
+							aria-hidden="true"
+							className="gs-next-arrow"
 						>
-							Good to know
-						</Typography.Title>
-						<Bullets items={s.goodToKnow} />
-					</Flex>
+							→
+						</span>
+					</Link>
 				)}
-				<Flex
-					wrap
-					gap={12}
-					align="center"
-					justify="space-between"
+				<details
+					key={`prompt-${s.id}`}
+					className="gs-prompt"
 				>
-					<Button
-						icon={<CopyOutlined />}
-						onClick={copy}
-					>
-						Copy prompt for your agent
-					</Button>
-					<Typography.Text
-						type="secondary"
-						style={{ fontSize: 12 }}
-					>
-						Under the hood: {s.protocol}
-					</Typography.Text>
-				</Flex>
+					<summary>Prompt for your agent</summary>
+					<div className="gs-prompt-body">
+						<Typography.Text
+							type="secondary"
+							style={{ fontSize: 12 }}
+						>
+							Paste this into Claude, Cursor or another coding agent. It already
+							carries this project’s addresses.
+						</Typography.Text>
+						<pre className="gs-prompt-pre">{promptText}</pre>
+						<div>
+							<Button
+								icon={<CopyOutlined />}
+								onClick={copy}
+							>
+								Copy prompt
+							</Button>
+						</div>
+					</div>
+				</details>
+				<Typography.Text
+					type="secondary"
+					style={{ fontSize: 12 }}
+				>
+					Under the hood: {s.protocol}
+				</Typography.Text>
 			</Flex>
 		</Card>
 	);

@@ -177,11 +177,14 @@ export interface GuidePreview {
 	 * `companySignIn` is a sign-in page with a button for the company (GUIDE_EXAMPLES.company); `agentConsent` a
 	 * consent page that names the agent (GUIDE_EXAMPLES.agent) and what it may do in the app; `adminConsent` the same
 	 * for the agent acting in FoxAuth's own console; `serviceConsent` the page that connects the person's account at
-	 * an outside service (GUIDE_EXAMPLES.service) to the app; `signUp` the form that creates an account.
+	 * an outside service (GUIDE_EXAMPLES.service) to the app; `signUp` the form that creates an account;
+	 * `passkeySignIn` a sign-in screen centred on a passkey with no password box; `totpCode` the six-digit code step.
 	 */
 	kind:
 		| 'signIn'
 		| 'signUp'
+		| 'passkeySignIn'
+		| 'totpCode'
 		| 'companySignIn'
 		| 'consent'
 		| 'agentConsent'
@@ -193,11 +196,37 @@ export interface GuidePreview {
 	lines: string[];
 }
 
+export type GuideProductGroup = 'signin' | 'mfa' | 'access' | 'account';
+export type GuideEnterpriseGroup = 'company' | 'compliance' | 'console';
+export type GuideGroup = GuideProductGroup | GuideEnterpriseGroup;
+
+export interface GuideGroupDef<G extends GuideGroup = GuideGroup> {
+	id: G;
+	label: string;
+}
+
+export const GUIDE_PRODUCT_GROUPS: readonly GuideGroupDef<GuideProductGroup>[] =
+	[
+		{ id: 'signin', label: 'Sign-in, sign-up & branding' },
+		{ id: 'mfa', label: 'Two-step sign-in & passkeys' },
+		{ id: 'access', label: 'Access rules, network & token security' },
+		{ id: 'account', label: 'User self-service & diagnostics' }
+	];
+
+export const GUIDE_ENTERPRISE_GROUPS: readonly GuideGroupDef<GuideEnterpriseGroup>[] =
+	[
+		{ id: 'company', label: 'Your customer’s company' },
+		{ id: 'compliance', label: 'Strict approval & compliance' },
+		{ id: 'console', label: 'Your team & FoxAuth console' }
+	];
+
 export interface GuideSituation {
 	id: string;
 	tab: GuideTab;
 	/* Its place in the two questions. Absent: a chip (product) or a list item (enterprise). */
 	ask?: { actor: GuideActor; answer: string };
+	/* Thematic group for product chips (GuideProductGroup) and enterprise items (GuideEnterpriseGroup). */
+	group?: GuideGroup;
 	title: string;
 	sentence: string;
 	protocol: string;
@@ -472,6 +501,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption: 'Your server stores everyone’s passwords.'
 		},
 		fixCaption: 'Only FoxAuth ever sees the password.',
+		next: 'social',
 		sees: {
 			kind: 'signIn',
 			lines: [
@@ -553,6 +583,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption: 'A secret in browser code is public.'
 		},
 		fixCaption: 'A one-time check replaces the secret.',
+		next: 'social',
 		sees: {
 			kind: 'signIn',
 			lines: [
@@ -830,6 +861,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption: 'Your API accepts any token at all.'
 		},
 		fixCaption: 'Your API takes only its own tokens.',
+		next: 'bound',
 		sees: {
 			kind: 'none',
 			lines: ['Nobody sees a screen: this is between programs']
@@ -968,6 +1000,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption: 'Your MCP server is open to anyone.'
 		},
 		fixCaption: 'The token works only at your server.',
+		next: 'apitool',
 		sees: {
 			kind: 'agentConsent',
 			lines: [
@@ -1153,6 +1186,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'social',
 		tab: 'product',
+		group: 'signin',
 		title: 'Sign in with Google, GitHub, Apple or Microsoft',
 		sentence:
 			'The person signs in with an account they already have, and your app does not change because it still talks only to FoxAuth.',
@@ -1290,6 +1324,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption: 'Anyone who finds the address gets in.'
 		},
 		fixCaption: 'Your proxy lets in only the people you choose.',
+		next: 'proxynetwork',
 		sees: {
 			kind: 'signIn',
 			lines: [
@@ -1385,6 +1420,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption: 'Your MCP server is open until you write auth code.'
 		},
 		fixCaption: 'Your proxy checks every token and every tool.',
+		next: 'apitool',
 		sees: {
 			kind: 'agentConsent',
 			lines: [
@@ -1417,9 +1453,10 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'proxynetwork',
 		tab: 'product',
+		group: 'access',
 		title: 'Let people in only from your office network',
 		sentence:
-			'Add a condition to a path of an app behind your proxy: only from the addresses you list. Someone elsewhere is turned away before they are asked to sign in.',
+			'Add a condition to a path of an app behind your proxy: only from the IP addresses you list. Someone elsewhere is turned away before they are asked to sign in.',
 		protocol: 'Forward auth · X-Forwarded-For',
 		lanes: lanes('browser', 'proxy', 'proxied', 'fox'),
 		steps: [
@@ -1432,21 +1469,21 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			step(
 				'proxy',
 				'fox',
-				'Asks, with the address',
-				'Your proxy asks the project and passes the address it saw, with the project’s proxy key.'
+				'Asks, with the IP',
+				'Your proxy asks the project and passes the IP address it saw, with the project’s proxy key.'
 			),
 			step(
 				'fox',
 				'browser',
 				'Not from this network',
-				'The address is not one you listed, so the project says no, before any sign-in.',
+				'The IP address is not one you listed, so the project says no, before any sign-in.',
 				'refusal'
 			),
 			step(
 				'browser',
 				'proxy',
 				'Opens it at the office',
-				'At the office the same request comes from an address you listed.'
+				'At the office the same request comes from an IP address you listed.'
 			),
 			step(
 				'fox',
@@ -1497,9 +1534,10 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'networkfacts',
 		tab: 'product',
+		group: 'access',
 		title: 'Keep Tor, VPNs and other countries away from a path',
 		sentence:
-			'Add network facts to “From where” on a path of an app behind your proxy: not from Tor, a commercial VPN or hosting, and only from the countries you choose. Your server learns what an address is from FoxTrust’s signed snapshot, and a condition never sends the address anywhere.',
+			'Add network facts to “From where” on a path of an app behind your proxy: not from Tor, a commercial VPN or hosting, and only from the countries you choose. Your server learns what an IP address is from FoxTrust’s signed snapshot, and a condition never sends the IP address anywhere.',
 		protocol:
 			'Forward auth · Signed IP snapshot (FoxTrust) · DB-IP country data',
 		lanes: lanes('browser', 'proxy', 'proxied', 'fox', 'foxtrust'),
@@ -1508,7 +1546,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 				'foxtrust',
 				'fox',
 				'Signed snapshot',
-				'Your server downloads FoxTrust’s snapshot of what is known about internet addresses: a full file once a day and an update every hour. It checks the signature before using it.'
+				'Your server downloads FoxTrust’s snapshot of what is known about internet IP addresses: a full file once a day and an update every hour. It checks the signature before using it.'
 			),
 			step(
 				'browser',
@@ -1519,33 +1557,33 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			step(
 				'proxy',
 				'fox',
-				'Asks, with the address',
-				'Your proxy asks the project and passes the address it saw, with the project’s proxy key.'
+				'Asks, with the IP',
+				'Your proxy asks the project and passes the IP address it saw, with the project’s proxy key.'
 			),
 			step(
 				'fox',
 				'fox',
-				'Looks the address up',
-				'The project looks the address up in the server’s own copy of the snapshot. For this check, the address is not sent anywhere.'
+				'Looks the IP up',
+				'The project looks the IP address up in the server’s own copy of the snapshot. For this check, the IP address is not sent anywhere.'
 			),
 			step(
 				'fox',
 				'browser',
 				'Not from where you are',
-				'The snapshot marks the address as a Tor exit, so the project says no, before any sign-in.',
+				'The snapshot marks the IP address as a Tor exit, so the project says no, before any sign-in.',
 				'refusal'
 			),
 			step(
 				'browser',
 				'proxy',
 				'Opens it from home',
-				'At home, in a country you allow, the same request comes from an ordinary address.'
+				'At home, in a country you allow, the same request comes from an ordinary IP address.'
 			),
 			step(
 				'fox',
 				'proxy',
 				'Yes, this is Anna',
-				'The address passes. The project checks the rest of your rules and answers yes.'
+				'The IP address passes. The project checks the rest of your rules and answers yes.'
 			),
 			step(
 				'proxy',
@@ -1591,6 +1629,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'cantgetin',
 		tab: 'product',
+		group: 'account',
 		title: 'Find out why someone can’t get in',
 		sentence:
 			'Open the person in Users: their Activity tab shows every sign-in, every failed one, and every time an app behind your proxy or an API refused them, with the reason and what they saw.',
@@ -1640,10 +1679,10 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			target: { area: 'users' }
 		},
 		goodToKnow: [
-			'Kept for every project: sign-ins with the application, the method, the network address, FoxTrust’s country and network kind when network facts are on, and the browser and system.',
-			'Beside the address, its network owner, region and city, looked up at FoxTrust’s API while “Look up network owner and location at FoxTrust” is on in Settings → Integrations. It is on by default, and FoxTrust keeps none of the addresses.',
-			'Failed sign-ins are kept only where the account was found: a wrong password or code, a locked or deactivated account, a missing code or an unverified address.',
-			'At your proxy the person’s address is kept only when your proxy proves it with the project’s proxy key. An API row never has one.',
+			'Kept for every project: sign-ins with the application, the method, the IP address, FoxTrust’s country and network kind when network facts are on, and the browser and system.',
+			'Beside the IP address, its network owner, region and city, looked up at FoxTrust’s API while “Look up network owner and location at FoxTrust” is on in Settings → Integrations. It is on by default, and FoxTrust keeps none of the IP addresses.',
+			'Failed sign-ins are kept only where the account was found: a wrong password or code, a locked or deactivated account, a missing code or an unverified email.',
+			'At your proxy the person’s IP address is kept only when your proxy proves it with the project’s proxy key. An API row never has one.',
 			'Everything is kept 90 days, survives a lock, and goes with the person and the project. Reading it is recorded in the audit trail.',
 			'It is recorded up to a minute late. A super administrator can turn recording off in Settings.',
 			'After you narrow an app’s or an API’s rules, its Access tab lists who it refused in the last 24 hours, with the time you saved between those refused before and after.'
@@ -1656,6 +1695,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'stillused',
 		tab: 'product',
+		group: 'account',
 		title: 'Find people who no longer use an app',
 		sentence:
 			'Filter Users by Last active: it counts a sign-in, a token renewal and every request your proxy lets through, so someone working on an open session is never called inactive.',
@@ -1687,7 +1727,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption:
 				'Nobody can tell who still uses an app before taking access away.'
 		},
-		fixCaption: 'Every day of use is kept, without an address.',
+		fixCaption: 'Every day of use is kept, without an IP address.',
 		sees: {
 			kind: 'none',
 			lines: ['Nothing: people never see this']
@@ -1700,7 +1740,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		},
 		goodToKnow: [
 			'Last active counts a sign-in, a token renewal and a request your proxy let through, once a day.',
-			'What a person used is kept one entry per app, or per API and application, and day, with the first and last time. An API’s entry names the tools of its table they called. Never an address.',
+			'What a person used is kept one entry per app, or per API and application, and day, with the first and last time. An API’s entry names the tools of its table they called. Never an IP address.',
 			'“Not in the last 90 days” is read from monthly marks: a month that overlaps the 90 days counts as active, so nobody is called inactive by rounding.',
 			'Use is recorded up to five minutes late, kept 90 days, and goes with the person and the project.',
 			'Monthly active people count people your proxy let in, so a plan’s limit on them counts them too.'
@@ -1713,6 +1753,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'proxyfresh',
 		tab: 'product',
+		group: 'access',
 		title: 'Ask for a fresh sign-in before admin pages',
 		sentence:
 			'Add a condition to a path such as /admin: ask to sign in again when the sign-in is older than you allow. A sign-in from yesterday no longer opens it.',
@@ -1791,6 +1832,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'signup',
 		tab: 'product',
+		group: 'signin',
 		title: 'People create their own account, or come by invitation',
 		sentence:
 			'Turn on sign-up and the sign-in page offers “Create an account”, or invite people yourself from the Users page.',
@@ -1853,7 +1895,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'totp',
 		tab: 'product',
-		title: 'A second factor at sign-in',
+		group: 'mfa',
+		title: 'Require two-step sign-in for the whole project',
 		sentence:
 			'After the password, the person types a six-digit code from an authenticator app. One switch asks it of everyone in the project.',
 		protocol: 'TOTP (RFC 6238)',
@@ -1888,8 +1931,9 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			lanes: ['person']
 		},
 		fixCaption: 'A code from the phone is needed too.',
+		next: 'appcode',
 		sees: {
-			kind: 'signIn',
+			kind: 'totpCode',
 			lines: [
 				'The password page',
 				'Then a page asking for a six-digit code',
@@ -1916,6 +1960,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'selftwostep',
 		tab: 'product',
+		group: 'mfa',
 		title: 'Let people turn on two-step verification themselves',
 		sentence:
 			'Each person can add a code from an authenticator app to their own account, on their account page. From then on, every password sign-in asks them for it.',
@@ -1956,7 +2001,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		},
 		fixCaption: 'Anyone who wants a code can add one.',
 		sees: {
-			kind: 'signIn',
+			kind: 'totpCode',
 			lines: [
 				'A Sign-in and security page beside their connected apps',
 				'An email with a link, then a QR code',
@@ -1983,6 +2028,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'passkeys',
 		tab: 'product',
+		group: 'mfa',
 		title: 'Let people sign in with a passkey',
 		sentence:
 			'People sign in with their fingerprint, face or screen lock instead of typing a password. A passkey counts as two-step sign-in.',
@@ -2029,8 +2075,9 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			lanes: ['person']
 		},
 		fixCaption: 'A passkey works only at your project’s own address.',
+		next: 'go-passwordless',
 		sees: {
-			kind: 'signIn',
+			kind: 'passkeySignIn',
 			lines: [
 				'“Sign in with a passkey” on the sign-in page, and their passkeys offered in the email field',
 				'Their device asking for a fingerprint, face or screen lock',
@@ -2062,6 +2109,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'go-passwordless',
 		tab: 'product',
+		group: 'mfa',
 		title: 'Go passwordless with passkeys',
 		sentence:
 			'Turn off password sign-in so people sign up and sign in only with passkeys, nudge existing users to create one, and recover lost devices safely.',
@@ -2110,7 +2158,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		},
 		fixCaption: 'No passwords to phish: every sign-in uses a passkey.',
 		sees: {
-			kind: 'signIn',
+			kind: 'passkeySignIn',
 			lines: [
 				'A sign-in page with only “Sign in with a passkey” and passkey autofill, no password field',
 				'New visitors prove their email (link or 6-digit code) before creating their account and first passkey',
@@ -2139,7 +2187,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'appcode',
 		tab: 'product',
-		title: 'Ask for two-step sign-in only in the apps that need it',
+		group: 'mfa',
+		title: 'Require two-step sign-in for one app only',
 		sentence:
 			'One application, such as billing, lets nobody in without two-step sign-in: a code from an authenticator app, or a passkey. The other applications of the project stay as they are.',
 		protocol: 'OpenID Connect acr',
@@ -2178,8 +2227,9 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			lanes: ['person', 'app']
 		},
 		fixCaption: 'The billing app takes only two-step sign-ins.',
+		next: 'apppasskey',
 		sees: {
-			kind: 'signIn',
+			kind: 'totpCode',
 			lines: [
 				'A code from an authenticator app after the password, once per sign-in',
 				'Without one, a page that offers to set one up and continue',
@@ -2208,7 +2258,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'apppasskey',
 		tab: 'product',
-		title: 'Only let people in with a passkey',
+		group: 'mfa',
+		title: 'Require a passkey for one app only',
 		sentence:
 			'One application, such as payments, lets nobody in without a passkey, a sign-in a fake site can’t use. The other applications of the project stay as they are.',
 		protocol: 'OpenID Connect acr · phr',
@@ -2256,7 +2307,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		},
 		fixCaption: 'The payments app takes only passkey sign-ins.',
 		sees: {
-			kind: 'signIn',
+			kind: 'passkeySignIn',
 			lines: [
 				'A passkey sign-in, once per sign-in',
 				'Without a passkey, a page that offers to create one and continue',
@@ -2285,7 +2336,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'apicode',
 		tab: 'product',
-		title: 'Ask for two-step sign-in to connect an MCP server or API',
+		group: 'mfa',
+		title: 'Require two-step sign-in for an MCP server or API',
 		sentence:
 			'An agent connects to your MCP server only after its person signs in with two steps (a code from an authenticator app, or a passkey), and signs in again as often as you choose.',
 		protocol: 'OAuth 2.0 Step Up Authentication Challenge (RFC 9470)',
@@ -2324,8 +2376,9 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			lanes: ['person', 'mcp']
 		},
 		fixCaption: 'Only a two-step sign-in connects an agent.',
+		next: 'apipasskey',
 		sees: {
-			kind: 'signIn',
+			kind: 'totpCode',
 			lines: [
 				'A line on the sign-in page that names your MCP server',
 				'A code from an authenticator app after the password',
@@ -2354,7 +2407,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'apipasskey',
 		tab: 'product',
-		title: 'Require a passkey to connect an MCP server or API',
+		group: 'mfa',
+		title: 'Require a passkey for an MCP server or API',
 		sentence:
 			'An agent connects to your MCP server or API only after its person signs in with a confirmed passkey, a sign-in a fake site can’t use.',
 		protocol: 'OAuth 2.0 Step Up Authentication Challenge (RFC 9470) · phr',
@@ -2395,7 +2449,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		},
 		fixCaption: 'Only a confirmed passkey connects an agent.',
 		sees: {
-			kind: 'signIn',
+			kind: 'passkeySignIn',
 			lines: [
 				'A line on the sign-in page that names your MCP server',
 				'A passkey sign-in, or a page offering to create one and continue',
@@ -2423,6 +2477,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'apitool',
 		tab: 'product',
+		group: 'access',
 		title: 'Let only some people use one MCP tool',
 		sentence:
 			'One tool of your MCP server, such as delete_files, can be called only by the groups you choose, from the networks and in the hours you choose. Every other tool stays as open as before.',
@@ -2488,9 +2543,10 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'knownguessers',
 		tab: 'product',
-		title: 'Stop password guessing from known addresses',
+		group: 'access',
+		title: 'Stop password guessing from known IP addresses',
 		sentence:
-			'Use FoxTrust’s list of addresses seen guessing passwords. An address on it gets three wrong passwords here, and then its password sign-ins are refused.',
+			'Use FoxTrust’s list of IP addresses seen guessing passwords. An IP address on it gets three wrong passwords here, and then its password sign-ins are refused.',
 		protocol: 'Signed IP reputation list (FoxTrust)',
 		lanes: lanes('foxtrust', 'guesser', 'fox', 'person'),
 		steps: [
@@ -2498,13 +2554,13 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 				'foxtrust',
 				'fox',
 				'Signed list',
-				'Every hour your server downloads FoxTrust’s list of addresses seen guessing passwords, and checks its signature.'
+				'Every hour your server downloads FoxTrust’s list of IP addresses seen guessing passwords, and checks its signature.'
 			),
 			step(
 				'guesser',
 				'fox',
 				'Guesses passwords',
-				'An address on the list tries passwords against many accounts. Its first three wrong passwords are checked as usual.'
+				'An IP address on the list tries passwords against many accounts. Its first three wrong passwords are checked as usual.'
 			),
 			step(
 				'fox',
@@ -2517,7 +2573,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 				'person',
 				'fox',
 				'Right password',
-				'Someone else on a listed address, such as a shared Wi-Fi, types their own password right the first time.'
+				'Someone else on a listed IP address, such as a shared Wi-Fi, types their own password right the first time.'
 			),
 			step(
 				'fox',
@@ -2530,7 +2586,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		problem: {
 			at: 'guesser',
 			mark: 'password',
-			caption: 'One address tries thousands of passwords.'
+			caption: 'One IP address tries thousands of passwords.'
 		},
 		fixCaption: 'Known guessers get three tries, not thousands.',
 		sees: {
@@ -2563,6 +2619,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'domain',
 		tab: 'product',
+		group: 'signin',
 		title: 'Sign-in on your own address',
 		sentence:
 			'The sign-in page lives at your project’s own address: a path such as /yourshop, or a subdomain such as yourshop on this server. A super administrator can instead put it on your own domain, such as login.yourshop.com, so to the person it is your site.',
@@ -2626,6 +2683,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'logout',
 		tab: 'product',
+		group: 'signin',
 		title: 'Sign out of one app, and out of all of them',
 		sentence:
 			'When the person signs out of one of your apps, FoxAuth ends their session and tells every other app they used so it can sign them out too.',
@@ -2693,6 +2751,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'branding',
 		tab: 'product',
+		group: 'signin',
 		title: 'Sign-in that looks like your product',
 		sentence:
 			'Give your application its logo and its primary colour, and the sign-in pages wear them in English, Russian or Simplified Chinese.',
@@ -2759,6 +2818,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'myapps',
 		tab: 'product',
+		group: 'account',
 		title: 'People see and remove the apps that can reach their account',
 		sentence:
 			'Every project has an account page that lists the apps holding access to the signed-in person, and they can remove any of them.',
@@ -2817,9 +2877,10 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'ownsignins',
 		tab: 'product',
+		group: 'account',
 		title: 'People see their own sign-ins and sign out everywhere',
 		sentence:
-			'The account page lists a person’s last ten sign-ins, without the address. If one wasn’t them, they sign out of every app at once and get a link to set a new password.',
+			'The account page lists a person’s last ten sign-ins, without the IP address. If one wasn’t them, they sign out of every app at once and get a link to set a new password.',
 		protocol: 'Session management for end users',
 		lanes: lanes('person', 'fox'),
 		steps: [
@@ -2871,7 +2932,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		},
 		goodToKnow: [
 			'There is nothing to switch on.',
-			'The page never shows the address a sign-in came from.',
+			'The page never shows the IP address a sign-in came from.',
 			'Signing out everywhere doesn’t lock the account, and you see it under the person’s Changes.'
 		],
 		prompt: prompt(
@@ -2881,6 +2942,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'newsignin',
 		tab: 'product',
+		group: 'account',
 		title: 'People hear about a sign-in from somewhere new',
 		sentence:
 			'When an account signs in from a network or a browser it has not used in 90 days, FoxAuth emails its owner where and how, with a link that signs it out everywhere.',
@@ -2924,7 +2986,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		sees: {
 			kind: 'none',
 			lines: [
-				'An email: when, where, how and which browser, never the address',
+				'An email: when, where, how and which browser, never the IP address',
 				'A link that signs the account out everywhere'
 			]
 		},
@@ -2937,7 +2999,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		goodToKnow: [
 			'Off by default for people: turn it on in the project’s Sign-in tab. Needs mail set up.',
 			'Administrators of the console get these emails by default.',
-			'A new address inside a known network is not new: at most five emails a day.'
+			'A new IP address inside a known network is not new: at most five emails a day.'
 		],
 		prompt: prompt(
 			'Turn on the email about sign-ins from a new network or browser for my project.',
@@ -2947,7 +3009,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'bound',
 		tab: 'product',
-		title: 'A stolen token is useless',
+		group: 'access',
+		title: 'Bind tokens to the app so stolen tokens fail (DPoP)',
 		sentence:
 			'With DPoP, each token works only together with a fresh proof signed by a key that never leaves your app, so a copied token on its own is refused.',
 		protocol: 'DPoP (RFC 9449) · mTLS certificate-bound tokens (RFC 8705)',
@@ -3010,6 +3073,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'okta',
 		tab: 'enterprise',
+		group: 'company',
 		title: 'Company sign-in',
 		sentence:
 			'Add the company’s sign-in provider, any OpenID provider or one organisation’s Microsoft directory, and your app does not change.',
@@ -3075,7 +3139,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'scim',
 		tab: 'enterprise',
-		title: 'People arrive and leave by themselves',
+		group: 'company',
+		title: 'Sync employees automatically from a company directory (SCIM)',
 		sentence:
 			'A SCIM connection lets the company’s directory create, change and deactivate people in your project, while your apps keep asking FoxAuth who may sign in.',
 		protocol: 'SCIM 2.0 (RFC 7644)',
@@ -3147,6 +3212,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'groups',
 		tab: 'enterprise',
+		group: 'company',
 		title: 'Department and role in the token',
 		sentence:
 			'Put people into project groups, and your app gets them in the token’s groups field and decides what to show.',
@@ -3180,6 +3246,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			caption: 'Your app cannot tell the person’s department.'
 		},
 		fixCaption: 'The department arrives in the token.',
+		next: 'offboard',
 		sees: {
 			kind: 'none',
 			lines: ['Nobody sees a screen: the groups arrive in the token']
@@ -3201,6 +3268,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'offboard',
 		tab: 'enterprise',
+		group: 'company',
 		title: 'Someone left: access closed everywhere',
 		sentence:
 			'Deactivate the person in FoxAuth, or let the company’s provider sign them out everywhere by itself.',
@@ -3262,6 +3330,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'idjag',
 		tab: 'enterprise',
+		group: 'company',
 		title: 'The company’s agents, with no consent screen',
 		sentence:
 			'The company’s provider gives the agent an assertion, and FoxAuth trades it for a token, so access stays under the company’s control.',
@@ -3330,6 +3399,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'rar',
 		tab: 'enterprise',
+		group: 'compliance',
 		title: 'The person approves one exact action',
 		sentence:
 			'Your app asks for one action described in detail, the consent page shows exactly that action, and the token carries it and nothing more.',
@@ -3395,6 +3465,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'ciba',
 		tab: 'enterprise',
+		group: 'compliance',
 		title: 'Approve on your phone',
 		sentence:
 			'The request reaches the person on their phone, and the system that asked gets the token.',
@@ -3452,7 +3523,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'ipsie',
 		tab: 'enterprise',
-		title: 'The strictest profile',
+		group: 'compliance',
+		title: 'Enforce the strictest security profile (IPSIE SL1)',
 		sentence:
 			'The IPSIE SL1 profile comes with one switch, and a readiness check first shows what will change.',
 		protocol: 'IPSIE SL1 · DPoP (RFC 9449) · PKCE',
@@ -3511,6 +3583,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'teams',
 		tab: 'enterprise',
+		group: 'console',
 		title: 'Teams and an audit trail',
 		sentence:
 			'Teams own projects, membership is the only thing that grants access, and every change goes into a trail that nobody can edit.',
@@ -3565,6 +3638,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'adminapps',
 		tab: 'enterprise',
+		group: 'console',
 		title: 'A tool for your administrators only',
 		sentence:
 			'Register the tool as an application in the administrators’ project, and the groups field names the administrator’s teams.',
@@ -3624,6 +3698,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'consolesso',
 		tab: 'enterprise',
+		group: 'console',
 		title: 'Your administrators sign in to the console with company SSO',
 		sentence:
 			'Add the company’s provider to the administrators’ project, and the console’s sign-in page offers it while FoxAuth makes sure the console can never lock itself.',
@@ -3669,6 +3744,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			lanes: ['admin', 'idp']
 		},
 		fixCaption: 'Administrators use their company sign-in.',
+		next: 'adminpasskey',
 		sees: {
 			kind: 'companySignIn',
 			lines: [
@@ -3693,9 +3769,10 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'adminsignins',
 		tab: 'enterprise',
+		group: 'console',
 		title: 'See where your administrators sign in from',
 		sentence:
-			'FoxAuth keeps every sign-in of your administrators for 90 days, refused ones too, and a super administrator sees each with its address, network and browser.',
+			'FoxAuth keeps every sign-in of your administrators for 90 days, refused ones too, and a super administrator sees each with its IP address, network and browser.',
 		protocol: 'Sign-in log · audited reads',
 		lanes: lanes('thief', 'fox', 'admin'),
 		steps: [
@@ -3720,8 +3797,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			step(
 				'fox',
 				'admin',
-				'Address, network, browser',
-				'FoxAuth shows the address, its network and city, and the browser.'
+				'IP, network, browser',
+				'FoxAuth shows the IP address, its network and city, and the browser.'
 			)
 		],
 		problem: {
@@ -3734,8 +3811,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		sees: {
 			kind: 'none',
 			lines: [
-				'Each sign-in and refused try, with address, network, city and browser',
-				'Each administrator’s own last ten, without addresses, under their email'
+				'Each sign-in and refused try, with IP address, network, city and browser',
+				'Each administrator’s own last ten, without IP addresses, under their email'
 			]
 		},
 		needs: { role: 'super' },
@@ -3747,7 +3824,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		goodToKnow: [
 			'There is nothing to switch on.',
 			'Every read of another administrator’s sign-ins is written to the audit trail.',
-			'An administrator sees their own sign-ins, without addresses, from their email at the top of the console.'
+			'An administrator sees their own sign-ins, without IP addresses, from their email at the top of the console.'
 		],
 		prompt: prompt(
 			'Show me where each of our administrators signed in from in the last week, and any refused sign-ins.',
@@ -3757,6 +3834,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 	{
 		id: 'adminpasskey',
 		tab: 'enterprise',
+		group: 'console',
 		title: 'Require a passkey for console administrators',
 		sentence:
 			'Turn on Passkeys for the administrators’ project so every administrator can add a passkey from their account drawer, then require a passkey to sign in to the console and administrative MCP while FoxAuth ensures a super administrator can always get in.',
@@ -3798,7 +3876,7 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		},
 		fixCaption: 'Only a passkey opens the console and admin MCP.',
 		sees: {
-			kind: 'signIn',
+			kind: 'passkeySignIn',
 			lines: [
 				'The administrators’ sign-in page with Sign in with a passkey',
 				'Personal passkeys managed from the email drawer in the console header',

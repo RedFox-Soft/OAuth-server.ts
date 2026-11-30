@@ -189,7 +189,83 @@ function init(root: HTMLElement) {
 			reveal(answerOf(root, currentTab(root)));
 	});
 
-	/* A link inside the page to an answer (a common task, the expert table, "the same case as"). */
+	/* Quick search across all answers already present in the DOM. */
+	const searchBox = root.querySelector<HTMLElement>('[data-search-box]');
+	const searchInput =
+		searchBox?.querySelector<HTMLInputElement>('[data-search-input]') ?? null;
+	const searchResults =
+		searchBox?.querySelector<HTMLElement>('[data-search-results]') ?? null;
+	const searchable = [...root.querySelectorAll<HTMLElement>('.g-answer')].map(
+		(el) => ({
+			id: el.dataset.id ?? '',
+			tab: el.dataset.tab === 'enterprise' ? 'enterprise' : 'product',
+			title: el.dataset.title ?? '',
+			protocol: el.dataset.protocol ?? '',
+			mark: el.dataset.mark ?? 'ready',
+			hay: el.dataset.search ?? ''
+		})
+	);
+	const clearSearch = () => {
+		if (!searchInput || !searchResults) return;
+		searchInput.value = '';
+		searchResults.hidden = true;
+		searchResults.replaceChildren();
+	};
+	if (searchBox && searchInput && searchResults) {
+		const renderSearch = () => {
+			const q = searchInput.value.trim().toLowerCase();
+			if (!q) {
+				searchResults.hidden = true;
+				searchResults.replaceChildren();
+				return;
+			}
+			const terms = q.split(/\s+/);
+			const hits = searchable
+				.filter((item) => terms.every((term) => item.hay.includes(term)))
+				.slice(0, 8);
+			searchResults.replaceChildren();
+			if (hits.length === 0) {
+				const empty = document.createElement('p');
+				empty.className = 'g-search-empty';
+				empty.textContent = searchBox.dataset.empty ?? '';
+				searchResults.append(empty);
+			} else {
+				for (const hit of hits) {
+					const link = document.createElement('a');
+					link.href = `#answer-${hit.id}`;
+					link.className = 'g-search-item';
+					link.dataset.searchPick = '1';
+					const left = document.createElement('span');
+					const title = document.createElement('span');
+					title.className = 'g-search-title';
+					title.textContent = hit.title;
+					const proto = document.createElement('span');
+					proto.className = 'g-search-proto';
+					proto.textContent = hit.protocol;
+					left.append(title, proto);
+					const tag = document.createElement('span');
+					tag.className = 'g-search-tag';
+					tag.textContent =
+						hit.mark === 'ownServer'
+							? (searchBox.dataset.statusOwnServer ?? hit.mark)
+							: hit.mark === 'notOnFree'
+								? (searchBox.dataset.statusNotOnFree ?? hit.mark)
+								: hit.tab === 'enterprise'
+									? (searchBox.dataset.tabEnterprise ?? 'Enterprise')
+									: (searchBox.dataset.tabProduct ?? 'Product');
+					link.append(left, tag);
+					searchResults.append(link);
+				}
+			}
+			searchResults.hidden = false;
+		};
+		searchInput.addEventListener('input', renderSearch);
+		searchInput.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape') clearSearch();
+		});
+	}
+
+	/* A link inside the page to an answer (a common task, search match, the expert table, "the same case as"). */
 	root.addEventListener('click', (event) => {
 		const link =
 			event.target instanceof Element
@@ -197,8 +273,10 @@ function init(root: HTMLElement) {
 				: null;
 		if (!(link instanceof HTMLAnchorElement)) return;
 		event.preventDefault();
+		const fromSearch = Boolean(link.dataset.searchPick);
+		if (fromSearch) clearSearch();
 		history.replaceState(history.state, '', link.getAttribute('href') ?? '');
-		readAddress(link.dataset.chip ? 'phone' : 'always');
+		readAddress(link.dataset.chip || fromSearch ? 'phone' : 'always');
 	});
 
 	window.addEventListener('hashchange', () => {
@@ -237,10 +315,26 @@ function init(root: HTMLElement) {
 			return;
 		}
 
+		const pickedStep = target?.closest<HTMLElement>('[data-step-pick]');
+		if (pickedStep) {
+			const n = Number(pickedStep.dataset.stepPick ?? 0);
+			if (n > 0) {
+				const current = Number(answer.dataset.step ?? 0);
+				setStep(answer, current === n ? null : n);
+			}
+			return;
+		}
+
 		if (target?.closest('[data-replay]')) {
 			setStep(answer, null);
+			const diagram = answer.querySelector<HTMLElement>('[data-diagram]');
+			if (diagram) {
+				diagram.classList.remove('g-replaying');
+				diagram.getBoundingClientRect();
+				diagram.classList.add('g-replaying');
+			}
 			const moving = answer.querySelectorAll<HTMLElement>(
-				'.g-row, .g-line, .g-badge, .g-node--fox, .g-link-chip'
+				'.g-badge, .g-node--fox, .g-link-chip'
 			);
 			for (const el of moving) el.style.animation = 'none';
 			answer.getBoundingClientRect();

@@ -54,11 +54,16 @@ import {
 } from '../consts/attack_report_fields.js';
 
 import {
+	GUIDE_ENTERPRISE_GROUPS,
 	GUIDE_EXAMPLES,
 	GUIDE_FLAG_SETTINGS,
+	GUIDE_PRODUCT_GROUPS,
 	GUIDE_QUESTIONS,
 	GUIDE_SITUATIONS,
+	type GuideEnterpriseGroup,
+	type GuideGroupDef,
 	type GuidePart,
+	type GuideProductGroup,
 	type GuideQuestion,
 	type GuideSituation,
 	type ProblemMark
@@ -180,6 +185,8 @@ export interface DocsExport {
 	/* The "What do you need?" guide, from the data the console renders it from. */
 	readonly situationGuide: {
 		readonly questions: readonly GuideQuestion[];
+		readonly productGroups: readonly GuideGroupDef<GuideProductGroup>[];
+		readonly enterpriseGroups: readonly GuideGroupDef<GuideEnterpriseGroup>[];
 		readonly situations: readonly ExportedSituation[];
 		/* The setting each guide flag is read from, so the site names and links the real key. */
 		readonly flagSettings: Readonly<Record<string, string>>;
@@ -393,6 +400,8 @@ export function buildDocsExport(stamp: DocsExportStamp): DocsExport {
 		},
 		situationGuide: {
 			questions: GUIDE_QUESTIONS,
+			productGroups: GUIDE_PRODUCT_GROUPS,
+			enterpriseGroups: GUIDE_ENTERPRISE_GROUPS,
 			situations: GUIDE_SITUATIONS.map(exportSituation),
 			flagSettings: { ...GUIDE_FLAG_SETTINGS },
 			parts: GUIDE_PARTS,

@@ -117,6 +117,10 @@ const GuideScene = z.object({
 	fixed: z.string().optional()
 });
 
+const GuideProductGroup = z.enum(['signin', 'mfa', 'access', 'account']);
+const GuideEnterpriseGroup = z.enum(['company', 'compliance', 'console']);
+const GuideGroup = z.union([GuideProductGroup, GuideEnterpriseGroup]);
+
 const GuideSituation = z.object({
 	id: z.string(),
 	tab: z.enum(['product', 'enterprise']),
@@ -126,6 +130,7 @@ const GuideSituation = z.object({
 			answer: z.string()
 		})
 		.optional(),
+	group: GuideGroup.optional(),
 	title: z.string(),
 	sentence: z.string(),
 	protocol: z.string(),
@@ -168,6 +173,8 @@ const GuideSituation = z.object({
 		kind: z.enum([
 			'signIn',
 			'signUp',
+			'passkeySignIn',
+			'totpCode',
 			'companySignIn',
 			'consent',
 			'agentConsent',
@@ -278,6 +285,12 @@ export const DocsExportSchema = z.object({
 	/* The "What do you need?" guide: the console and the site read one declaration. */
 	situationGuide: z.object({
 		questions: z.array(GuideQuestion),
+		productGroups: z.array(
+			z.object({ id: GuideProductGroup, label: z.string() })
+		),
+		enterpriseGroups: z.array(
+			z.object({ id: GuideEnterpriseGroup, label: z.string() })
+		),
 		situations: z.array(GuideSituation).min(1),
 		/* The setting each guide flag is read from (GUIDE_FLAG_SETTINGS). */
 		flagSettings: z.record(z.string(), z.string()),

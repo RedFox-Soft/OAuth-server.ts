@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll } from 'bun:test';
 import bootstrap from '../test_helper.ts';
 import {
+	GUIDE_ENTERPRISE_GROUPS,
+	GUIDE_PRODUCT_GROUPS,
 	GUIDE_QUESTIONS,
 	GUIDE_SITUATIONS,
 	guideSituation,
@@ -152,6 +154,23 @@ describe('the guide pictures', () => {
 			if (!s.next) continue;
 			expect(s.next).not.toBe(s.id);
 			expect(guideSituation(s.next)?.tab).toBe(s.tab);
+		}
+	});
+
+	it('assigns every product chip and every enterprise situation to a declared group', () => {
+		const productIds = new Set<string>(GUIDE_PRODUCT_GROUPS.map((g) => g.id));
+		const enterpriseIds = new Set<string>(
+			GUIDE_ENTERPRISE_GROUPS.map((g) => g.id)
+		);
+		for (const s of GUIDE_SITUATIONS) {
+			if (s.tab === 'product' && !s.ask) {
+				expect(s.group).toBeDefined();
+				expect(productIds.has(s.group ?? '')).toBe(true);
+			}
+			if (s.tab === 'enterprise') {
+				expect(s.group).toBeDefined();
+				expect(enterpriseIds.has(s.group ?? '')).toBe(true);
+			}
 		}
 	});
 });

@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '55e915db7165';
+export const source = '53295a62b05a';
 
 export default {
 	title: 'Что вам нужно?',
@@ -12,8 +12,23 @@ export default {
 		legend: 'Раздел руководства',
 		product: 'Ваш продукт',
 		productSub: 'вход для людей и агентов',
-		enterprise: 'Для компаний',
-		enterpriseSub: 'когда вы продаёте компаниям'
+		enterprise: 'Компании и консоль',
+		enterpriseSub: 'B2B, стандарты, ваша команда'
+	},
+	search: {
+		placeholder: 'Поиск по задаче или протоколу (Google, passkey, Okta, DPoP…)',
+		label: 'Найти ситуацию',
+		empty: 'По этому запросу ничего не найдено.',
+		clear: 'Очистить поиск'
+	},
+	groups: {
+		signin: 'Вход, регистрация и внешний вид',
+		mfa: 'Двухшаговый вход и passkeys',
+		access: 'Правила доступа, сеть и защита токенов',
+		account: 'Личный кабинет и диагностика',
+		company: 'Компания вашего клиента',
+		compliance: 'Строгое подтверждение и стандарты',
+		console: 'Ваша команда и консоль FoxAuth'
 	},
 	questions: {
 		first: 'Кто действует?',
@@ -35,12 +50,12 @@ export default {
 	},
 	enterprise: {
 		tag: 'Компания вашего клиента',
-		heading: 'Если вы продаёте компаниям: что попросит их ИТ-отдел',
-		lead: 'Обычному приложению ничего из этого не нужно. Выберите, что просит компания.',
+		heading: 'Компании, строгие стандарты и ваша консоль FoxAuth',
+		lead: 'Обычному приложению ничего из этого не нужно. Выберите, что просит ИТ-отдел клиента, строгий стандарт безопасности или контроль для ваших администраторов.',
 		together:
 			'Первыми идут корпоративный вход и SCIM. Обычно их просят вместе.',
 		togetherTag: 'Обычно вместе',
-		legend: 'Что просит компания?',
+		legend: 'Корпоративные задачи и консоль',
 		picture: {
 			employees: 'Сотрудники',
 			directory: 'Каталог компании',
@@ -98,6 +113,7 @@ export default {
 		nextStep: 'Следующий шаг',
 		replay: 'Показать снова',
 		goodToKnow: 'Полезно знать',
+		moreDetails: 'Подробнее',
 		underTheHood: 'Под капотом:',
 		prompt: 'Промпт для вашего агента',
 		promptNote:
@@ -120,6 +136,15 @@ export default {
 			heading: 'Регистрация',
 			submit: 'Создать аккаунт',
 			haveAccount: 'Уже есть аккаунт? Войти'
+		},
+		passkeySignIn: {
+			submit: 'Войти с passkey',
+			hint: 'Отпечаток, лицо или блокировка экрана'
+		},
+		totpCode: {
+			heading: 'Код из приложения-аутентификатора',
+			code: '482 913',
+			submit: 'Продолжить'
 		},
 		companySignIn: {
 			before: 'Войти через ',
