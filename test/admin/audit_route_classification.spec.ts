@@ -68,7 +68,8 @@ describe('admin audit route classification', () => {
 			'POST /admin/api/me/passkeys/add-link',
 			'POST /admin/api/me/passkeys/add/options',
 			'PATCH /admin/api/me/passkeys/:passkeyId',
-			'POST /admin/api/me/passkeys/:passkeyId/remove-link'
+			'POST /admin/api/me/passkeys/:passkeyId/remove-link',
+			'POST /admin/api/mcp/clients/inspect'
 		]);
 
 		/*
@@ -109,7 +110,7 @@ describe('admin audit route classification', () => {
 		 * total.
 		 */
 		expect(auditedAdminRoutes).toHaveLength(123);
-		expect(mounted).toHaveLength(130);
+		expect(mounted).toHaveLength(131);
 	});
 
 	it('declares each route pattern only once', () => {

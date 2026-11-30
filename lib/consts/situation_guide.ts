@@ -104,7 +104,7 @@ export type GuideTarget =
 	| { instance: 'settings'; pane?: string }
 	| { instance: 'administrators'; area?: string }
 	/* A console section of the whole instance that every administrator may open. */
-	| { section: 'teams' | 'audit' }
+	| { section: 'teams' | 'audit' | 'agent-access' }
 	/* A page the project itself serves to its people, at its own issuer; it opens in a new tab. */
 	| { projectPage: 'account/apps' | 'account/sign-ins' }
 	/* A foxauth.dev path. */
@@ -1133,14 +1133,14 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 		needs: { flags: ['mcp'] },
 		action: {
 			kind: 'open',
-			label: 'Open the MCP tools',
-			target: { docs: '/docs/reference/mcp-tools/' }
+			label: 'Connect an agent',
+			target: { section: 'agent-access' }
 		},
 		goodToKnow: [
 			'The agent acts with exactly your rights.',
 			'The most dangerous acts, such as deleting a project, stay in the console.',
-			'It is off until a super administrator switches it on in the server’s settings. FoxAuth Cloud has it on.',
-			'The agent connects through FoxAuth’s own MCP client or as an application a super administrator has permitted; an app that registered itself never can.'
+			'A super administrator can turn on administrative MCP and URL client documents together from Agent access. FoxAuth Cloud has it on.',
+			'Connect from Agent access using copyable host configs, known agent presets, or one-click Permit from Recent blocked attempts; a client that registered itself dynamically can never administer the instance.'
 		],
 		prompt: [
 			'Connect to the FoxAuth administrative MCP of the server whose console is at {console}. The address is the /mcp path of that server, and sign-in goes through OAuth.',

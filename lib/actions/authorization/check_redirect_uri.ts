@@ -12,6 +12,8 @@ import { ApplicationConfig } from '../../configs/application.js';
 import { validateRedirectUri } from 'lib/helpers/validateRedirectUri.js';
 import { routeNames } from 'lib/consts/param_list.js';
 import { redirectUriAllowed } from 'lib/models/client.js';
+import { ADMIN_MCP_CLIENT_ID } from '../../mcp/consts.js';
+import { noteBlockedMcpAttempt } from '../../mcp/blocked_attempts.js';
 
 const UNREGISTERED =
 	"redirect_uri did not match any of the client's registered redirectUris";
@@ -55,6 +57,12 @@ export default function checkRedirectUri(
 ) {
 	if (!redirectUriAllowed(oidc.client, oidc.params.redirect_uri)) {
 		if (!allowUnregisteredUri(oidc)) {
+			if (
+				ApplicationConfig['mcp.enabled'] &&
+				oidc.client.clientId === ADMIN_MCP_CLIENT_ID
+			) {
+				noteBlockedMcpAttempt('redirect_uri_mismatch', ADMIN_MCP_CLIENT_ID);
+			}
 			throw refusal(oidc);
 		}
 

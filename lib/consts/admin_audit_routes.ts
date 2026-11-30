@@ -1079,7 +1079,9 @@ export const excludedAdminRoutes: readonly {
 	{ method: 'POST', path: '/admin/api/me/passkeys/add-link' },
 	{ method: 'POST', path: '/admin/api/me/passkeys/add/options' },
 	{ method: 'PATCH', path: '/admin/api/me/passkeys/:passkeyId' },
-	{ method: 'POST', path: '/admin/api/me/passkeys/:passkeyId/remove-link' }
+	{ method: 'POST', path: '/admin/api/me/passkeys/:passkeyId/remove-link' },
+	/* Read-only pre-submit inspection of a candidate MCP client identity; mutates nothing (specs/146). */
+	{ method: 'POST', path: '/admin/api/mcp/clients/inspect' }
 ];
 
 /*

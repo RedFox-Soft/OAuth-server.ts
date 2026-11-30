@@ -1,6 +1,16 @@
 import { Elysia } from 'elysia';
 
-import { mcpClientPermissionStore } from '../../adapters/index.js';
+import {
+	getBucketStore,
+	getPasskeyStore,
+	mcpClientPermissionStore
+} from '../../adapters/index.js';
+import { ApplicationConfig } from '../../configs/application.js';
+import { ISSUER } from '../../configs/env.js';
+import { ADMIN_BUCKET_ID } from '../consts.js';
+import { ADMIN_MCP_CLIENT_ID, MCP_RESOURCE } from '../../mcp/consts.js';
+import { listBlockedMcpAttempts } from '../../mcp/blocked_attempts.js';
+import { passkeyState } from '../../passkeys/ways_in.js';
 import {
 	assertAuth,
 	assertSuperAdmin,
@@ -15,7 +25,11 @@ import {
 } from '../../client_metadata_document/identifier.js';
 import { fetchClientDocument } from '../../client_metadata_document/fetch.js';
 import { validateClientDocument } from '../../client_metadata_document/validate.js';
-import { PermitMcpClientBody, UpdateMcpClientBody } from './schema.js';
+import {
+	InspectMcpClientBody,
+	PermitMcpClientBody,
+	UpdateMcpClientBody
+} from './schema.js';
 
 /*
  * Which client identities may reach the administrative MCP plane.
@@ -79,11 +93,36 @@ function validateValue(kind: 'identifier' | 'host', value: string): string {
  * answer is that the risk is unknown for every identifier it will ever cover — the acknowledgement is
  * therefore always required.
  */
-async function needsLoopbackAcknowledgement(
+interface InspectedIdentity {
+	readonly loopbackOnly: boolean;
+	readonly clientName: string | null;
+	readonly redirectUrisCount: number | null;
+}
+
+function stripControlChars(input: string): string {
+	let out = '';
+	for (let i = 0; i < input.length; i++) {
+		const code = input.charCodeAt(i);
+		if (code >= 0x20 && code !== 0x7f) out += input[i];
+	}
+	return out;
+}
+
+function sanitizeClientName(raw: unknown): string | null {
+	if (typeof raw !== 'string') return null;
+	// Strip ASCII control characters and cap display length so an untrusted metadata document cannot abuse the UI.
+	const cleaned = stripControlChars(raw).trim();
+	if (!cleaned) return null;
+	return cleaned.length > 120 ? cleaned.slice(0, 120) : cleaned;
+}
+
+async function inspectIdentity(
 	kind: 'identifier' | 'host',
 	value: string
-): Promise<boolean> {
-	if (kind === 'host') return true;
+): Promise<InspectedIdentity> {
+	if (kind === 'host') {
+		return { loopbackOnly: true, clientName: null, redirectUrisCount: null };
+	}
 
 	/*
 	 * Retrieved through the fetch and validation layers directly rather than through
@@ -114,10 +153,19 @@ async function needsLoopbackAcknowledgement(
 	}
 
 	const redirectUris = validated.metadata.redirectUris;
-	if (!Array.isArray(redirectUris) || redirectUris.length === 0) return true;
-	return redirectUris.every(
-		(uri) => typeof uri === 'string' && isLoopbackRedirect(uri)
-	);
+	const validUris = Array.isArray(redirectUris) ? redirectUris : [];
+	const loopbackOnly =
+		validUris.length === 0 ||
+		validUris.every(
+			(uri) => typeof uri === 'string' && isLoopbackRedirect(uri)
+		);
+	return {
+		loopbackOnly,
+		clientName: sanitizeClientName(
+			validated.metadata.clientName ?? validated.metadata.client_name
+		),
+		redirectUrisCount: validUris.length
+	};
 }
 
 export const mcpClientRoutes = new Elysia({ name: 'admin-mcp-clients' })
@@ -128,11 +176,75 @@ export const mcpClientRoutes = new Elysia({ name: 'admin-mcp-clients' })
 			return adminErrorBody(error);
 		}
 	})
+	/*
+	 * Readiness and canonical connection details for every signed-in administrator (specs/146).
+	 * Deliberately exposes no allowlist entries and no blocked attempts — those remain super-admin only.
+	 */
+	.get('/admin/api/mcp/connect', async ({ admin }) => {
+		const ctx = assertAuth(admin);
+		const adminBucket = await getBucketStore().find(ADMIN_BUCKET_ID);
+		const passkeyRequired = adminBucket?.consolePasskeyRequired === true;
+		let callerHasPasskey = false;
+		if (adminBucket) {
+			const passkeys = await getPasskeyStore().listOf(
+				ADMIN_BUCKET_ID,
+				ctx.userId
+			);
+			callerHasPasskey = passkeys.some(
+				(passkey) => passkeyState(passkey, adminBucket) === 'works'
+			);
+		}
+		return {
+			mcpEnabled: ApplicationConfig['mcp.enabled'],
+			clientDocumentsEnabled:
+				ApplicationConfig['clientIdMetadataDocument.enabled'],
+			mcpEndpoint: MCP_RESOURCE,
+			issuer: ISSUER.replace(/\/$/, ''),
+			reservedClientId: ADMIN_MCP_CLIENT_ID,
+			passkeyRequired,
+			callerHasPasskey,
+			canManage: ctx.superAdmin
+		};
+	})
 	.get('/admin/api/mcp/clients', async ({ admin }) => {
 		const ctx = assertAuth(admin);
 		assertSuperAdmin(ctx);
 		return mcpClientPermissionStore.list();
 	})
+	.get('/admin/api/mcp/blocked-attempts', async ({ admin }) => {
+		const ctx = assertAuth(admin);
+		assertSuperAdmin(ctx);
+		return listBlockedMcpAttempts();
+	})
+	/*
+	 * Pre-submit inspection of a candidate client identity (specs/146): lets the console surface the
+	 * server's authoritative loopback warning before submission without weakening POST's 409 interlock.
+	 */
+	.post(
+		'/admin/api/mcp/clients/inspect',
+		async ({ admin, body }) => {
+			const ctx = assertAuth(admin);
+			assertSuperAdmin(ctx);
+
+			const value = validateValue(body.kind, body.value);
+			const alreadyPermitted = Boolean(
+				await mcpClientPermissionStore.find(value)
+			);
+			const inspected = await inspectIdentity(body.kind, value);
+			return {
+				kind: body.kind,
+				value,
+				alreadyPermitted,
+				loopbackOnly: inspected.loopbackOnly,
+				acknowledgementText: inspected.loopbackOnly
+					? LOOPBACK_ACKNOWLEDGEMENT
+					: null,
+				clientName: inspected.clientName,
+				redirectUrisCount: inspected.redirectUrisCount
+			};
+		},
+		{ body: InspectMcpClientBody }
+	)
 	.post(
 		'/admin/api/mcp/clients',
 		async ({ admin, body, set }) => {
@@ -144,7 +256,7 @@ export const mcpClientRoutes = new Elysia({ name: 'admin-mcp-clients' })
 				throw new AdminError(409, 'that identity is already permitted');
 			}
 
-			const loopbackOnly = await needsLoopbackAcknowledgement(body.kind, value);
+			const { loopbackOnly } = await inspectIdentity(body.kind, value);
 			if (loopbackOnly && body.acknowledgeLoopbackRisk !== true) {
 				throw new AdminError(409, LOOPBACK_ACKNOWLEDGEMENT, {
 					acknowledgementRequired: true

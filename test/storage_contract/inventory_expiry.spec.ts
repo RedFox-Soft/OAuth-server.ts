@@ -137,6 +137,11 @@ const REAPED_ON_EXPIRES_AT = [
 	 */
 	'mcpConfirmation',
 	/*
+	 * Bounded diagnostic summaries of refused administrative MCP connection attempts (specs/146).
+	 * Expiry advances to 24 hours after the latest occurrence so old refusals age out automatically.
+	 */
+	'mcpBlockedAttempts',
+	/*
 	 * A person's activity (specs/133). Like the error store, its expiry is advanced: every write moves it to 90 days
 	 * after the row's latest event, and it is personal data kept only for that long.
 	 */

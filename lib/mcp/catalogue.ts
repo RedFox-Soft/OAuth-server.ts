@@ -2636,10 +2636,31 @@ export const excludedConsoleOperations: readonly ExcludedConsoleOperation[] = [
 	 */
 	{
 		method: 'GET',
+		path: '/admin/api/mcp/connect',
+		absence: 'inapplicable',
+		reason:
+			'Connection instructions and readiness for human administrators setting up an agent in the console; an agent reaching /mcp is already connected.'
+	},
+	{
+		method: 'GET',
+		path: '/admin/api/mcp/blocked-attempts',
+		absence: 'withheld',
+		reason:
+			'Recent blocked administrative MCP attempts reveal attempted and permitted client identities, which must not be exposed to agents. Read it in the console.'
+	},
+	{
+		method: 'GET',
 		path: '/admin/api/mcp/clients',
 		absence: 'withheld',
 		reason:
 			'The list of client identities permitted to administer this instance. Withheld with the writes below: naming them tells an agent which identity to impersonate. Read it in the console.'
+	},
+	{
+		method: 'POST',
+		path: '/admin/api/mcp/clients/inspect',
+		absence: 'withheld',
+		reason:
+			'Probing whether a client identity is permitted or causing outbound document fetches for administrative admission stays console-only beside permitting and withdrawing identities.'
 	},
 	{
 		method: 'POST',

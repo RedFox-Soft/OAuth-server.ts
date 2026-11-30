@@ -313,9 +313,15 @@ because the plane's only scope is `openid` and a repeat consent would otherwise 
 shows one warning at most, and this one outranks the rest, the loopback warning included
 ([[consent-screen-decisions]]).
 
-The whole permission list is **withheld** from the agent surface, reads included. An agent granting
-another agent administrative access is a privilege escalation, and a list of permitted identities is a
-list worth impersonating.
+The whole permission list is **withheld** from the agent surface, reads included — together with the
+pre-submit inspection (`POST /admin/api/mcp/clients/inspect`) and recent blocked-attempts diagnostics
+(`GET /admin/api/mcp/blocked-attempts`, `STORE_AREAS.mcpBlockedAttempts`) added in 2026-11-30. An agent
+granting another agent administrative access is a privilege escalation, and a list of permitted or recently
+attempted identities is a list worth impersonating. Since 2026-11-30 the pre-submit inspection endpoint
+(`POST /admin/api/mcp/clients/inspect`) and recent blocked-attempt diagnostics
+(`GET /admin/api/mcp/blocked-attempts`, backed by `STORE_AREAS.mcpBlockedAttempts`) are withheld for
+the same reason, while `GET /admin/api/mcp/connect` gives every administrator copyable connection
+details without exposing the allowlist or diagnostics ([[admin-mcp-control-plane]]).
 
 ## Two mechanisms rejected, and why they looked cheaper
 

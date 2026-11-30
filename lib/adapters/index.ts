@@ -16,6 +16,7 @@ import {
 	ActivityStore as MemoryActivityStore,
 	BucketKeysStore as MemoryBucketKeysStore,
 	McpClientPermissionStore as MemoryMcpClientPermissionStore,
+	McpBlockedAttemptStore as MemoryMcpBlockedAttemptStore,
 	UserBucketStore as MemoryUserBucketStore,
 	AdminSessionStore as MemoryAdminSessionStore,
 	AdminAuditStore as MemoryAdminAuditStore,
@@ -73,6 +74,8 @@ import type {
 	ProtectedResourceStoreInstance,
 	McpClientPermissionStoreConstructor,
 	McpClientPermissionStoreInstance,
+	McpBlockedAttemptStoreConstructor,
+	McpBlockedAttemptStoreInstance,
 	MigrationLeaseStoreConstructor,
 	MigrationLeaseStoreInstance,
 	SchemaMigrationStoreConstructor,
@@ -140,6 +143,8 @@ let ContainerOwnershipStoreClass: ContainerOwnershipStoreConstructor =
 	MemoryContainerOwnershipStore;
 let McpClientPermissionStoreClass: McpClientPermissionStoreConstructor =
 	MemoryMcpClientPermissionStore;
+let McpBlockedAttemptStoreClass: McpBlockedAttemptStoreConstructor =
+	MemoryMcpBlockedAttemptStore;
 let ActivityStoreClass: ActivityStoreConstructor = MemoryActivityStore;
 let BucketStoreClass: UserBucketStoreConstructor = MemoryUserBucketStore;
 let AdminSessionStoreClass: AdminSessionStoreConstructor =
@@ -211,6 +216,7 @@ if (backend === 'postgres') {
 	ActivityStoreClass = postgres.ActivityStore;
 	BucketKeysStoreClass = postgres.BucketKeysStore;
 	McpClientPermissionStoreClass = postgres.McpClientPermissionStore;
+	McpBlockedAttemptStoreClass = postgres.McpBlockedAttemptStore;
 	BucketStoreClass = postgres.UserBucketStore;
 	AdminSessionStoreClass = postgres.AdminSessionStore;
 	AdminAuditStoreClass = postgres.AdminAuditStore;
@@ -255,6 +261,7 @@ if (backend === 'mongodb') {
 	ActivityStoreClass = mongodb.ActivityStore;
 	BucketKeysStoreClass = mongodb.BucketKeysStore;
 	McpClientPermissionStoreClass = mongodb.McpClientPermissionStore;
+	McpBlockedAttemptStoreClass = mongodb.McpBlockedAttemptStore;
 	BucketStoreClass = mongodb.UserBucketStore;
 	AdminSessionStoreClass = mongodb.AdminSessionStore;
 	AdminAuditStoreClass = mongodb.AdminAuditStore;
@@ -292,6 +299,8 @@ export let mcpConfirmationStore: McpConfirmationStoreInstance =
  */
 export let mcpClientPermissionStore: McpClientPermissionStoreInstance =
 	new McpClientPermissionStoreClass();
+export let mcpBlockedAttemptStore: McpBlockedAttemptStoreInstance =
+	new McpBlockedAttemptStoreClass();
 export let errorStore: ErrorStoreInstance = new ErrorStoreClass();
 /* Eagerly constructed like the stores above, because both secrets are resolved at module scope —
  * configs/application.ts for the nonce secret, configs/pairwiseSalt.ts for the salt — before any
@@ -817,5 +826,6 @@ export function resetStoresForTests(): void {
 	adminAuditStore = new AdminAuditStoreClass();
 	mcpConfirmationStore = new McpConfirmationStoreClass();
 	mcpClientPermissionStore = new McpClientPermissionStoreClass();
+	mcpBlockedAttemptStore = new McpBlockedAttemptStoreClass();
 	errorStore = new ErrorStoreClass();
 }

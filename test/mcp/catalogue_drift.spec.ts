@@ -137,7 +137,9 @@ describe('MCP tool catalogue', () => {
 		// itself — or another agent — administrative access. The read is withheld with the writes,
 		// because a list of permitted identities is a list of identities worth impersonating.
 		expect(withheld).toEqual([
+			'GET /admin/api/mcp/blocked-attempts',
 			'GET /admin/api/mcp/clients',
+			'POST /admin/api/mcp/clients/inspect',
 			'POST /admin/api/mcp/clients',
 			'PATCH /admin/api/mcp/clients/:entryId',
 			'DELETE /admin/api/mcp/clients/:entryId',
@@ -162,6 +164,8 @@ describe('MCP tool catalogue', () => {
 				.filter((e) => e.absence === 'inapplicable')
 				.map(key)
 		).toEqual([
+			/* Connection instructions for humans in the console; an agent calling /mcp is already connected (specs/146). */
+			'GET /admin/api/mcp/connect',
 			/* First-run setup's own confirmation, before any administrator exists (specs/116). */
 			'POST /admin/api/setup/keyring-confirmation',
 			'POST /admin/api/setup',

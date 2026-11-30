@@ -28,6 +28,8 @@ import { AccessToken } from 'lib/models/access_token.js';
 import ResourceServer from 'lib/helpers/resource_server.js';
 import { reachedAcr } from '../../helpers/acr_satisfaction.ts';
 import { assertSignInMeets } from '../../resources/sign_in_requirement.js';
+import { isMcpResource } from '../../mcp/resource_server.js';
+import { noteBlockedMcpAttempt } from '../../mcp/blocked_attempts.js';
 import type { DPoPProof } from 'lib/helpers/validate_dpop.js';
 import { resourceTokenGroups } from '../../bucket_groups/claim.js';
 import { issuerFor } from '../../configs/issuer.js';
@@ -114,10 +116,18 @@ export const handler = async function refreshTokenHandler(
 				await getResourceServerInfo(oidc, resource, oidc.client)
 			)
 		: undefined;
-	assertSignInMeets(resourceServer, {
-		acr: reachedAcr(refreshToken.payload),
-		authTime: refreshToken.payload.authTime
-	});
+	assertSignInMeets(
+		resourceServer,
+		{
+			acr: reachedAcr(refreshToken.payload),
+			authTime: refreshToken.payload.authTime
+		},
+		(unmet) => {
+			if (unmet.passkey && isMcpResource(resourceServer?.audience)) {
+				noteBlockedMcpAttempt('passkey_required', oidc.client.clientId);
+			}
+		}
+	);
 
 	const reused = async () =>
 		new InvalidGrant((await revokeReused(oidc, refreshToken)).reason);

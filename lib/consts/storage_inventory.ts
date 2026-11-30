@@ -224,6 +224,11 @@ export const STORE_AREAS = {
 	 * URL, or by a bare host when the entry covers everything that host publishes.
 	 */
 	mcpClientPermissions: 'mcpClientPermissions',
+	/*
+	 * Bounded, 24-hour diagnostic summaries of refused administrative MCP connection attempts (specs/146).
+	 * Keyed by a deterministic digest of `(reason, clientId)` so repeated attempts increment in place.
+	 */
+	mcpBlockedAttempts: 'mcpBlockedAttempts',
 	/* Recorded internal server faults, grouped by fingerprint. */
 	errorStore: 'errorStore',
 	/*
@@ -976,6 +981,18 @@ export const STORAGE_INVENTORY: readonly StorageArea[] = [
 		unowned(
 			'an operator decision about a client identity; belongs to no principal and no group'
 		)
+	),
+	/*
+	 * Bounded diagnostic summary of refused administrative MCP connection attempts (specs/146).
+	 * Reaped on `expiresAt` after 24 hours; indexed on `lastSeenAt` for reverse-chronological listing and cap eviction.
+	 */
+	storeArea(
+		STORE_AREAS.mcpBlockedAttempts,
+		'expiresAt',
+		unowned(
+			'diagnostic summary of refused administrative MCP connection attempts; belongs to no principal and no group'
+		),
+		[{ key: { lastSeenAt: 1 } }]
 	),
 	storeArea(
 		STORE_AREAS.userBuckets,

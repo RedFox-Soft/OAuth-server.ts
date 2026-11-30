@@ -14,6 +14,7 @@ import { ADMIN_BUCKET_ID } from '../admin/consts.js';
 import { meets, reachedAcr } from '../helpers/acr_satisfaction.ts';
 import { ADMIN_MCP_CLIENT_ID, MCP_RESOURCE, MCP_ROUTE } from './consts.js';
 import { mcpClientRefusal } from './admission.js';
+import { noteBlockedMcpAttempt } from './blocked_attempts.js';
 import { ISSUER } from '../configs/env.js';
 import { Client } from '../models/client.js';
 
@@ -202,6 +203,7 @@ export async function resolveMcpPrincipal(
 		adminBucket?.consolePasskeyRequired === true &&
 		!meets(signInAcr, 'phishing_resistant')
 	) {
+		noteBlockedMcpAttempt('passkey_required', accessToken.payload.clientId);
 		throw new McpUnauthorized('passkey_required');
 	}
 
@@ -233,8 +235,21 @@ async function assertClientPermitted(clientId: string | undefined) {
 	if (clientId === ADMIN_MCP_CLIENT_ID) return;
 
 	const client = await Client.tryFind(clientId);
-	if (!client) throw new McpUnauthorized('client_not_permitted');
+	if (!client) {
+		noteBlockedMcpAttempt('client_not_permitted', clientId);
+		throw new McpUnauthorized('client_not_permitted');
+	}
 
 	const refusal = await mcpClientRefusal(client);
-	if (refusal) throw new McpUnauthorized(refusal);
+	if (refusal) {
+		noteBlockedMcpAttempt(
+			client.registeredDynamically
+				? 'dcr_not_allowed'
+				: refusal === 'key_proof_required'
+					? 'key_proof_required'
+					: 'client_not_permitted',
+			clientId
+		);
+		throw new McpUnauthorized(refusal);
+	}
 }

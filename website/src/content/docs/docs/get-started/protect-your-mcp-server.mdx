@@ -201,8 +201,12 @@ register itself, then reach your resource exactly as above.
 
 This server's own **administrative** MCP plane at `/mcp` is stricter. A
 dynamically registered client can never administer the instance, whatever else is configured. A
-document-identified client can, but only after a super administrator names it under **Agent access** in
-the console. Other clients can keep using the reserved `admin-mcp` client id, which needs no entry.
+super administrator can turn on both administrative MCP and Client ID Metadata Documents in one step
+from **Agent access**, pick a known agent preset (such as Claude Code) with inline loopback-risk
+inspection, or permit any newly attempted host in one click from **Recent blocked attempts**. Every
+signed-in administrator can open **Agent access** to copy the canonical `/mcp` endpoint and
+ready-to-use setup snippets for Claude Code, VS Code, Cursor, Claude Desktop, or the built-in
+`admin-mcp` client.
 
 </Aside>
 

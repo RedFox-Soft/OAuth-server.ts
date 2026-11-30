@@ -405,11 +405,11 @@ export const ROUTES: readonly RouteSpec[] = [
 		instance: true
 	},
 	{ key: 'keys', pattern: ['keys'], section: 'keys', instance: true },
+	/* Every signed-in administrator connects their own agent here; super-admin controls live behind `can.instance` (specs/146). */
 	{
 		key: 'agentAccess',
 		pattern: ['agent-access'],
-		section: 'agent-access',
-		instance: true
+		section: 'agent-access'
 	},
 	{ key: 'faults', pattern: ['faults'], section: 'faults', instance: true },
 	{

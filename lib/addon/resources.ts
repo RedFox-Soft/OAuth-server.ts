@@ -5,6 +5,7 @@ import { mustChange } from './_warn.ts';
 import * as errors from '../helpers/errors.ts';
 import { MCP_RESOURCE_SERVER, isMcpResource } from '../mcp/resource_server.js';
 import { mcpClientRefusal } from '../mcp/admission.js';
+import { noteBlockedMcpAttempt } from '../mcp/blocked_attempts.js';
 import { resolveDeclaredResource } from '../resources/registry.js';
 import { namespaceOf, ROOT_NAMESPACE } from '../resources/namespace.js';
 import { scimBaseUrl } from '../provisioning/addresses.js';
@@ -128,9 +129,20 @@ export async function getResourceServerInfo(
 		if (
 			!ApplicationConfig['mcp.enabled'] ||
 			namespaceOf(oidc.bucket) !== ROOT_NAMESPACE ||
-			(Array.isArray(requested) && requested.length > 1) ||
-			(await mcpClientRefusal(client)) !== null
+			(Array.isArray(requested) && requested.length > 1)
 		) {
+			throw new errors.InvalidTarget();
+		}
+		const refusal = await mcpClientRefusal(client);
+		if (refusal !== null) {
+			noteBlockedMcpAttempt(
+				client.registeredDynamically
+					? 'dcr_not_allowed'
+					: refusal === 'key_proof_required'
+						? 'key_proof_required'
+						: 'client_not_permitted',
+				client.clientId
+			);
 			throw new errors.InvalidTarget();
 		}
 		const adminBucket = await getBucketStore().find(ADMIN_BUCKET_ID);

@@ -3124,6 +3124,46 @@ export interface McpClientPermissionStoreConstructor {
 	new (): McpClientPermissionStoreInstance;
 }
 
+export const BlockedMcpAttemptReason = t.Union([
+	t.Literal('client_not_permitted'),
+	t.Literal('cimd_disabled'),
+	t.Literal('dcr_not_allowed'),
+	t.Literal('key_proof_required'),
+	t.Literal('passkey_required'),
+	t.Literal('redirect_uri_mismatch')
+]);
+export type BlockedMcpAttemptReason = Static<typeof BlockedMcpAttemptReason>;
+
+export const McpBlockedAttempt = t.Object({
+	_id: t.String(),
+	reason: BlockedMcpAttemptReason,
+	clientId: t.Optional(t.String()),
+	permittable: t.Boolean(),
+	count: t.Number(),
+	firstSeenAt: t.Date(),
+	lastSeenAt: t.Date(),
+	expiresAt: t.Date()
+});
+export type McpBlockedAttempt = Static<typeof McpBlockedAttempt>;
+
+export interface McpBlockedAttemptStoreInstance {
+	record(entry: {
+		_id: string;
+		reason: BlockedMcpAttemptReason;
+		clientId?: string;
+		permittable: boolean;
+		now: Date;
+		expiresAt: Date;
+		maxEntries: number;
+	}): Promise<void>;
+	listRecent(now: Date, limit: number): Promise<McpBlockedAttempt[]>;
+	clearExpired(now: Date): Promise<void>;
+}
+
+export interface McpBlockedAttemptStoreConstructor {
+	new (): McpBlockedAttemptStoreInstance;
+}
+
 export const VerificationMethod = t.Union([
 	t.Literal('link'),
 	t.Literal('code')

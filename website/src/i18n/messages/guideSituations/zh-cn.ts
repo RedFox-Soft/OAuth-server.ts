@@ -1,6 +1,6 @@
 import type { GuideTexts } from '../../guide-texts.ts';
 
-export const source = '65266ce15c6f';
+export const source = '80039334f764';
 
 export default {
 	questions: {
@@ -413,10 +413,10 @@ export default {
 			goodToKnow: [
 				'智能体的权限与你的完全相同。',
 				'最危险的操作，例如删除项目，仍然只能在控制台中进行。',
-				'在超级管理员于服务器设置中开启之前，它处于关闭状态。FoxAuth Cloud 上已经开启。',
-				'智能体通过 FoxAuth 自带的 MCP 客户端连接，或者作为超级管理员许可的应用连接；自行注册的应用永远无法连接。'
+				'超级管理员可以直接在 Agent access 页面中一键开启管理用 MCP 和客户端 URL 文档。FoxAuth Cloud 上已经开启。',
+				'可在 Agent access 页面复制现成的宿主配置、选择已知智能体预设，或在最近被阻止的尝试中一键许可；自行动态注册的应用永远无法管理实例。'
 			],
-			actionLabel: '打开 MCP 工具'
+			actionLabel: '连接智能体'
 		},
 		social: {
 			title: '使用 Google、GitHub、Apple 或 Microsoft 登录',

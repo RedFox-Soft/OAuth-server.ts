@@ -32,6 +32,8 @@ import { Grant } from 'lib/models/grant.js';
 import ResourceServer from 'lib/helpers/resource_server.js';
 import { reachedAcr } from '../../helpers/acr_satisfaction.ts';
 import { assertSignInMeets } from '../../resources/sign_in_requirement.js';
+import { isMcpResource } from '../../mcp/resource_server.js';
+import { noteBlockedMcpAttempt } from '../../mcp/blocked_attempts.js';
 import { markRegistrationUsed } from '../../models/client/dynamic_registration.js';
 import type { DPoPProof } from 'lib/helpers/validate_dpop.js';
 import { resourceTokenGroups } from '../../bucket_groups/claim.js';
@@ -228,10 +230,18 @@ export const handler = async function authorizationCodeHandler(
 		);
 		at.resourceServer = new ResourceServer(resource, resourceServerInfo);
 		/* The API's sign-in requirement (specs/130), for a code issued before it was set or a sign-in that missed it. */
-		assertSignInMeets(at.resourceServer, {
-			acr: reachedAcr(code.payload),
-			authTime: code.payload.authTime
-		});
+		assertSignInMeets(
+			at.resourceServer,
+			{
+				acr: reachedAcr(code.payload),
+				authTime: code.payload.authTime
+			},
+			(unmet) => {
+				if (unmet.passkey && isMcpResource(at.resourceServer?.audience)) {
+					noteBlockedMcpAttempt('passkey_required', oidc.client.clientId);
+				}
+			}
+		);
 		/*
 		 * An API that requires a passkey states so on every access token it receives (specs/143 FR-006), even
 		 * when the client app did not ask for `phr`. ID tokens and refresh tokens keep spec 142's rule.

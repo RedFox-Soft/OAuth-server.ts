@@ -4,7 +4,7 @@ import type { GuideTexts } from '../../guide-texts.ts';
  * \u00AD is a soft hyphen. A lane is about 52 px wide on a phone, and not every browser hyphenates Russian, so a
  * long word in a lane or a step label gets its break point by hand.
  */
-export const source = '65266ce15c6f';
+export const source = '80039334f764';
 
 export default {
 	questions: {
@@ -516,10 +516,10 @@ export default {
 			goodToKnow: [
 				'Агент действует ровно с вашими правами.',
 				'Самые опасные действия, например удаление проекта, доступны только в консоли.',
-				'Эта возможность выключена, пока суперадминистратор не включит её в настройках сервера. В FoxAuth Cloud она включена.',
-				'Агент подключается через собственный MCP-клиент FoxAuth или как приложение, которое разрешил суперадминистратор; приложение, зарегистрировавшее себя само, не подключится никогда.'
+				'Суперадминистратор может включить административный MCP и URL-документы клиентов вместе прямо в разделе Agent access. В FoxAuth Cloud это уже включено.',
+				'Подключайтесь со страницы Agent access с помощью готовых конфигов, пресетов известных агентов или кнопки «Permit…» в списке недавних заблокированных попыток; динамически зарегистрированный клиент никогда не сможет администрировать сервер.'
 			],
-			actionLabel: 'Открыть инструменты MCP'
+			actionLabel: 'Подключить агента'
 		},
 		social: {
 			title: 'Вход через Google, GitHub, Apple или Microsoft',

@@ -31,3 +31,11 @@ export const UpdateMcpClientBody = t.Object(
 	},
 	{ additionalProperties: false }
 );
+
+export const InspectMcpClientBody = t.Object(
+	{
+		kind: t.Union([t.Literal('identifier'), t.Literal('host')]),
+		value: t.String({ minLength: 1 })
+	},
+	{ additionalProperties: false }
+);

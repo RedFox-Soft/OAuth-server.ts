@@ -231,7 +231,13 @@ export function Layout() {
 				{ key: 'teams', icon: <ApartmentOutlined />, label: 'Teams' },
 				{ key: 'audit', icon: <FileSearchOutlined />, label: 'Audit' },
 				/* Every administrator's since specs/091: over the projects their teams own. */
-				{ key: 'usage', icon: <LineChartOutlined />, label: 'Usage' }
+				{ key: 'usage', icon: <LineChartOutlined />, label: 'Usage' },
+				/* Every administrator connects an agent here; super-admin controls stay gated (specs/146). */
+				{
+					key: 'agent-access',
+					icon: <RobotOutlined />,
+					label: 'Agent access'
+				}
 			]
 		},
 		...(can.instance
@@ -247,11 +253,6 @@ export function Layout() {
 							},
 							{ key: 'settings', icon: <SettingOutlined />, label: 'Settings' },
 							{ key: 'keys', icon: <KeyOutlined />, label: 'Keys' },
-							{
-								key: 'agent-access',
-								icon: <RobotOutlined />,
-								label: 'Agent access'
-							},
 							{ key: 'faults', icon: <BugOutlined />, label: 'Faults' }
 						]
 					}
@@ -445,7 +446,7 @@ export function Layout() {
 			case 'keys':
 				return <Keys />;
 			case 'agentAccess':
-				return <McpClients />;
+				return <McpClients superAdmin={can.instance} />;
 			case 'faults':
 				return <Errors />;
 			default:

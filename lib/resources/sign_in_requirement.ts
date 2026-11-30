@@ -82,12 +82,16 @@ export function descriptionOf(unmet: UnmetRequirement): string {
  */
 export function assertSignInMeets(
 	resourceServer: { readonly signIn?: ResourceSignIn } | undefined,
-	facts: SignInFacts
+	facts: SignInFacts,
+	onUnmet?: (unmet: UnmetRequirement) => void
 ): void {
 	const unmet = signInRequirementUnmet(
 		resourceServer?.signIn,
 		facts,
 		epochTime()
 	);
-	if (unmet) throw new InvalidGrant(descriptionOf(unmet));
+	if (unmet) {
+		onUnmet?.(unmet);
+		throw new InvalidGrant(descriptionOf(unmet));
+	}
 }

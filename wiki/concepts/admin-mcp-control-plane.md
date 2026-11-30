@@ -329,6 +329,51 @@ So the published set is one per release, identical on every instance, and
 own `mcp.enabled` switch is different in kind: with it off, `featureGate` answers exactly as for a path
 the server does not serve, and there is no set to vary.
 
+## Agent onboarding, pre-submit inspection, and blocked-attempt diagnostics
+
+Since 2026-11-30 `/admin/agent-access` is open to every signed-in administrator (matching `/admin/usage`
+and rendering super-admin controls only when `can.instance` holds):
+
+- **`GET /admin/api/mcp/connect`** (`lib/admin/mcp-clients/routes.ts`) returns live effective readiness
+  (`mcpEnabled`, `clientDocumentsEnabled`), the canonical `${ISSUER}/mcp` endpoint, `admin-mcp`, and
+  whether `consolePasskeyRequired` is active and satisfied by the caller's working passkeys — never
+  exposing the allowlist or blocked attempts. Classified `inapplicable` in `lib/mcp/catalogue.ts`.
+- **One-place activation** on `lib/admin/ui/pages/McpClients.tsx` enables `mcp.enabled` and/or
+  `clientIdMetadataDocument.enabled` directly through the existing audited `PUT /admin/api/settings`.
+- **Known agent presets & pre-submit inspection**: static verified presets and host snippets live in
+  import-free `lib/consts/mcp_agent_presets.ts`; super-admin `POST /admin/api/mcp/clients/inspect`
+  (non-mutating POST in `excludedAdminRoutes`, `withheld` from agents) runs the same live metadata fetch
+  and loopback check as `POST /admin/api/mcp/clients` so the console shows `LOOPBACK_ACKNOWLEDGEMENT`
+  inline with an explicit checkbox while keeping the server's `409` interlock intact.
+- **Recent blocked attempts** (`STORE_AREAS.mcpBlockedAttempts` across Memory, MongoDB and PostgreSQL;
+  24h TTL, 50-entry cap, deduplicated by SHA-256 of `(reason, clientId)`): recorded fire-and-forget via
+  `noteBlockedMcpAttempt` (`lib/mcp/blocked_attempts.ts`) at six refusal sites (`lib/addon/resources.ts`,
+  `lib/mcp/principal.ts`, `lib/actions/authorization/check_client.ts`,
+  `lib/actions/authorization/check_redirect_uri.ts`, and `lib/actions/grants/authorization_code.ts` +
+  `refresh_token.ts`) with zero change to external caller responses. Read only by super administrators
+  via `GET /admin/api/mcp/blocked-attempts` (`withheld` from agents), offering a one-click **Permit…**
+  shortcut only for unpermitted valid HTTPS Client ID Metadata Document URLs.
+
+## Agent onboarding, pre-submit inspection, and blocked-attempt diagnostics
+
+Since 2026-11-30, `/admin/agent-access` is available to every signed-in administrator (matching
+`/admin/usage`), scoped by `can.instance`. Any administrator reads `GET /admin/api/mcp/connect` for the
+canonical `${ISSUER}/mcp` endpoint, live readiness of `mcp.enabled`, `clientIdMetadataDocument.enabled` and
+`consolePasskeyRequired`, whether they hold a working passkey, and copyable host snippets from
+`lib/consts/mcp_agent_presets.ts` — with zero exposure of the allowlist or blocked attempts. The route is
+excluded from the MCP catalogue as `inapplicable`.
+
+Super administrators additionally get one-place activation on `/admin/agent-access` (writing through the
+existing audited `PUT /admin/api/settings`), known-agent presets (`MCP_PERMIT_PRESETS`), read-only
+pre-submit inspection at `POST /admin/api/mcp/clients/inspect` (withheld from MCP, excluded from audit
+writes because it mutates nothing; preserves the `409` loopback interlock on `POST /admin/api/mcp/clients`),
+and `GET /admin/api/mcp/blocked-attempts` (withheld from MCP). Refused administrative-MCP attempts are
+recorded fire-and-forget into `STORE_AREAS.mcpBlockedAttempts` (24-hour TTL, max 50 distinct `(reason,
+clientId)` entries, sanitized and never storing tokens or redirect URIs) across six refusal sites
+(`lib/addon/resources.ts`, `lib/mcp/principal.ts`, `lib/actions/authorization/check_client.ts`,
+`lib/actions/authorization/check_redirect_uri.ts`, and `lib/actions/grants/authorization_code.ts` +
+`refresh_token.ts`), without changing any external HTTP refusal response.
+
 ## Related
 
 - [[admin-audit-trail]] — what an entry means, why audit-first, and the route table this catalogue copies.
