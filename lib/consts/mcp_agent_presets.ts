@@ -22,7 +22,13 @@ export interface McpHostSnippet {
 }
 
 export type McpConnectHostId =
-	'claude-code' | 'vscode' | 'cursor' | 'claude-desktop' | 'generic';
+	| 'claude-code'
+	| 'antigravity'
+	| 'vscode'
+	| 'cursor'
+	| 'claude-desktop'
+	| 'chatgpt'
+	| 'generic';
 
 export interface McpConnectHost {
 	readonly id: McpConnectHostId;
@@ -44,6 +50,42 @@ export const MCP_PERMIT_PRESETS: readonly McpPermitPreset[] = [
 		kind: 'identifier',
 		value: 'https://claude.ai/oauth/claude-code-client-metadata',
 		loopbackExpected: true
+	},
+	{
+		id: 'antigravity',
+		name: 'Antigravity',
+		description:
+			'Google Antigravity App, CLI and IDE extensions using its official Client ID Metadata Document.',
+		kind: 'identifier',
+		value: 'https://antigravity.google/oauth/client-metadata.json',
+		loopbackExpected: false
+	},
+	{
+		id: 'vscode',
+		name: 'VS Code',
+		description:
+			'Visual Studio Code using its official Client ID Metadata Document at vscode.dev.',
+		kind: 'identifier',
+		value: 'https://vscode.dev/oauth/client-metadata.json',
+		loopbackExpected: false
+	},
+	{
+		id: 'claude-desktop',
+		name: 'Claude',
+		description:
+			'Claude web and desktop connectors using the official Client ID Metadata Document.',
+		kind: 'identifier',
+		value: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+		loopbackExpected: false
+	},
+	{
+		id: 'chatgpt',
+		name: 'ChatGPT',
+		description:
+			'OpenAI ChatGPT connectors using the official Client ID Metadata Document (supports private_key_jwt).',
+		kind: 'identifier',
+		value: 'https://chatgpt.com/oauth/client.json',
+		loopbackExpected: false
 	}
 ];
 
@@ -72,6 +114,35 @@ export const MCP_CONNECT_HOSTS: readonly McpConnectHost[] = [
 			content:
 				'claude mcp add --transport http --client-id {clientId} foxauth {mcpEndpoint}'
 		}
+	},
+	{
+		id: 'antigravity',
+		name: 'Antigravity',
+		summary:
+			'Connects over Streamable HTTP with OAuth discovery and its official Client ID Metadata Document.',
+		supportsCimd: true,
+		supportsPreRegistered: false,
+		steps: [
+			'Add the server entry below to ~/.gemini/config/mcp_config.json (or .agents/mcp_config.json for one workspace).',
+			'Permit the Antigravity preset on Agent access if it is not already permitted.',
+			'Open /mcp (or MCP Servers in Antigravity) and sign in as your FoxAuth administrator account.'
+		],
+		cimdSnippet: {
+			label: 'mcp_config.json',
+			language: 'json',
+			content: JSON.stringify(
+				{
+					mcpServers: {
+						foxauth: {
+							serverUrl: '{mcpEndpoint}'
+						}
+					}
+				},
+				null,
+				2
+			)
+		},
+		preRegisteredSnippet: null
 	},
 	{
 		id: 'vscode',
@@ -146,6 +217,25 @@ export const MCP_CONNECT_HOSTS: readonly McpConnectHost[] = [
 		],
 		cimdSnippet: {
 			label: 'Remote MCP Server URL',
+			language: 'bash',
+			content: '{mcpEndpoint}'
+		},
+		preRegisteredSnippet: null
+	},
+	{
+		id: 'chatgpt',
+		name: 'ChatGPT',
+		summary:
+			'Connects as an MCP App / Connector using OAuth discovery and its official Client ID Metadata Document (with published JWKS for private_key_jwt).',
+		supportsCimd: true,
+		supportsPreRegistered: false,
+		steps: [
+			'Permit the ChatGPT preset on Agent access if it is not already permitted.',
+			'In ChatGPT, open Settings → Apps & Connectors → Create (Developer Mode) and paste the MCP endpoint URL below.',
+			'Choose OAuth authentication, create the connector, and complete administrator sign-in in your browser.'
+		],
+		cimdSnippet: {
+			label: 'MCP Server URL',
 			language: 'bash',
 			content: '{mcpEndpoint}'
 		},

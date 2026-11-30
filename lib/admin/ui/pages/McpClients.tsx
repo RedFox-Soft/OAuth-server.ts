@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
 	Alert,
+	Badge,
 	Button,
 	Card,
 	Checkbox,
@@ -9,17 +10,15 @@ import {
 	Input,
 	Modal,
 	Select,
+	Skeleton,
 	Space,
 	Switch,
 	Table,
+	Tabs,
 	Tag,
 	Typography
 } from 'antd';
-import {
-	CheckCircleOutlined,
-	PlusOutlined,
-	ReloadOutlined
-} from '@ant-design/icons';
+import { ApiOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { MCP_PERMIT_PRESETS } from '../../../consts/mcp_agent_presets.js';
 import { PageHeader } from '../frame/PageHeader.js';
 import { request } from '../frame/request.js';
@@ -28,15 +27,20 @@ import { useConfirm } from '../frame/confirm.js';
 import { RowActions } from '../frame/RowActions.js';
 import { Link } from '../frame/router.js';
 import { EmptyState, LoadFailed } from '../frame/states.js';
-import { McpConnectCard, type McpConnectView } from './McpConnectCard.js';
+import {
+	McpConnectDrawer,
+	McpConnectPanel,
+	type McpConnectView
+} from './McpConnectCard.js';
+import { agentMark, agentMarkForIdentity } from './agentMark.js';
 
 /*
  * Agent access & Connect an agent (specs/039, specs/146).
  *
  * Every signed-in administrator can reach this screen to copy the canonical MCP endpoint and
- * host setup snippets (`GET /admin/api/mcp/connect`). Only super administrators see and call
- * the instance-wide readiness controls, permitted client allowlist, pre-submit inspection, and
- * recent blocked-attempt diagnostics.
+ * host setup snippets (`GET /admin/api/mcp/connect`). For super administrators the setup guide
+ * stays on demand in a Drawer so the page stays focused on permitted client identities and
+ * recent blocked attempts; readiness banners appear only when action is needed.
  *
  * The loopback-risk acknowledgement text is never written here: it comes verbatim from the
  * server (`POST /admin/api/mcp/clients/inspect` and the `409` fallback on `POST /admin/api/mcp/clients`),
@@ -111,19 +115,6 @@ function capabilityStatus(
 	return 'on';
 }
 
-function statusTag(status: CapabilityStatus) {
-	switch (status) {
-		case 'on':
-			return <Tag color="green">On</Tag>;
-		case 'off':
-			return <Tag>Off</Tag>;
-		case 'pending_restart':
-			return <Tag color="orange">Restart needed</Tag>;
-		case 'not_in_force':
-			return <Tag color="orange">Not in force</Tag>;
-	}
-}
-
 function formatWhen(iso: string): string {
 	return new Date(iso).toLocaleString(undefined, {
 		day: 'numeric',
@@ -141,7 +132,11 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 	const [connect, setConnect] = useState<McpConnectView | null>(null);
 	const [connectLoading, setConnectLoading] = useState(true);
 	const [connectFailed, setConnectFailed] = useState<string | null>(null);
+	const [connectOpen, setConnectOpen] = useState(false);
 
+	const [activeTab, setActiveTab] = useState<'identities' | 'blocked'>(
+		'identities'
+	);
 	const [rows, setRows] = useState<PermissionView[]>([]);
 	const [loading, setLoading] = useState(superAdmin);
 	const [failed, setFailed] = useState<string | null>(null);
@@ -180,13 +175,6 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 		}
 	}, []);
 
-	const fetchSettings = useCallback(async () => {
-		if (!superAdmin) return;
-		const result = await request<SettingsState>('GET', '/admin/api/settings');
-		if (!result.ok) return;
-		setSettings(result.data);
-	}, [superAdmin]);
-
 	const fetchBlocked = useCallback(async () => {
 		if (!superAdmin) return;
 		try {
@@ -205,21 +193,67 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 		}
 	}, [superAdmin]);
 
-	const fetchPermissions = useCallback(async () => {
-		if (!superAdmin) return;
+	/*
+	 * Fire every read in parallel and commit the results in one React batch so the screen moves
+	 * from its initial loading state to its settled state in a single frame — never flashing an
+	 * "Enable MCP" banner while settings are still in flight. Every state write follows the await.
+	 */
+	const fetchAll = useCallback(async () => {
 		try {
-			const result = await request<PermissionView[]>('GET', base);
-			if (!result.ok) {
-				setFailed(result.error.message);
-				return;
+			const [connectRes, permsRes, settingsRes, blockedRes] = await Promise.all(
+				[
+					request<McpConnectView>('GET', '/admin/api/mcp/connect'),
+					superAdmin
+						? request<PermissionView[]>('GET', base)
+						: Promise.resolve(null),
+					superAdmin
+						? request<SettingsState>('GET', '/admin/api/settings')
+						: Promise.resolve(null),
+					superAdmin
+						? request<{ attempts: BlockedAttemptView[] }>(
+								'GET',
+								'/admin/api/mcp/blocked-attempts'
+							)
+						: Promise.resolve(null)
+				]
+			);
+
+			if (connectRes.ok) {
+				setConnectFailed(null);
+				setConnect(connectRes.data);
+			} else {
+				setConnectFailed(connectRes.error.message);
 			}
-			setFailed(null);
-			setRows(result.data);
-			await fetchSettings();
+
+			if (permsRes) {
+				if (permsRes.ok) {
+					setFailed(null);
+					setRows(permsRes.data);
+				} else {
+					setFailed(permsRes.error.message);
+				}
+			}
+
+			if (settingsRes?.ok) {
+				setSettings(settingsRes.data);
+			}
+
+			if (blockedRes) {
+				if (blockedRes.ok) {
+					setBlockedFailed(null);
+					setBlocked(blockedRes.data.attempts);
+				} else {
+					setBlockedFailed(blockedRes.error.message);
+				}
+			}
 		} finally {
-			setLoading(false);
+			setConnectLoading(false);
+			if (superAdmin) {
+				setLoading(false);
+				setBlockedLoading(false);
+			}
 		}
-	}, [superAdmin, fetchSettings]);
+	}, [superAdmin]);
 
 	const reloadAll = useCallback(async () => {
 		setConnectLoading(true);
@@ -227,12 +261,12 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 			setLoading(true);
 			setBlockedLoading(true);
 		}
-		await Promise.all([fetchConnect(), fetchPermissions(), fetchBlocked()]);
-	}, [superAdmin, fetchConnect, fetchPermissions, fetchBlocked]);
+		await fetchAll();
+	}, [superAdmin, fetchAll]);
 
 	useEffect(() => {
-		void Promise.all([fetchConnect(), fetchPermissions(), fetchBlocked()]);
-	}, [fetchConnect, fetchPermissions, fetchBlocked]);
+		void fetchAll();
+	}, [fetchAll]);
 
 	async function enableSettings(mode: 'both' | 'mcp' | 'cimd') {
 		setEnabling(mode);
@@ -436,415 +470,518 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 		inspected?.alreadyPermitted === true ||
 		(ackText !== null && !ackChecked);
 
-	const permitButton = superAdmin ? (
-		<Button
-			type="primary"
-			icon={<PlusOutlined />}
-			onClick={() => openModal()}
-		>
-			Permit an identity
-		</Button>
+	const headerTags = connect ? (
+		<>
+			{superAdmin && settings && mcpStatus === 'pending_restart' ? (
+				<Tag color="orange">Restart needed</Tag>
+			) : superAdmin && settings && mcpStatus === 'not_in_force' ? (
+				<Tag color="orange">Not in force</Tag>
+			) : connect.mcpEnabled ? (
+				<Tag color="green">Active</Tag>
+			) : (
+				<Tag>Off</Tag>
+			)}
+			{connect.mcpEnabled && !connect.clientDocumentsEnabled ? (
+				<Tag>Built-in client only</Tag>
+			) : null}
+			{connect.passkeyRequired ? (
+				superAdmin ? (
+					<Link href="/admin/administrators/sign-in">
+						<Tag color="blue">Passkey required</Tag>
+					</Link>
+				) : (
+					<Tag color="blue">Passkey required</Tag>
+				)
+			) : null}
+		</>
 	) : undefined;
+
+	const headerMeta = connect ? (
+		<Space
+			wrap
+			size={16}
+		>
+			<span>
+				Endpoint{' '}
+				<Typography.Text
+					code
+					copyable
+				>
+					{connect.mcpEndpoint}
+				</Typography.Text>
+			</span>
+			<span>
+				Built-in client{' '}
+				<Typography.Text
+					code
+					copyable
+				>
+					{connect.reservedClientId}
+				</Typography.Text>
+			</span>
+		</Space>
+	) : connectLoading ? (
+		<Skeleton.Input
+			active
+			size="small"
+			style={{ width: 280, height: 22 }}
+		/>
+	) : undefined;
+
+	const headerActions = superAdmin ? (
+		<>
+			<Button
+				icon={<ApiOutlined />}
+				disabled={!connect}
+				onClick={() => setConnectOpen(true)}
+			>
+				Connect an agent
+			</Button>
+			<Button
+				type="primary"
+				icon={<PlusOutlined />}
+				onClick={() => openModal()}
+			>
+				Permit an identity
+			</Button>
+		</>
+	) : undefined;
+
+	const banners: ReactNode[] = [];
+
+	if (superAdmin && settings) {
+		if (mcpStatus === 'pending_restart' || mcpStatus === 'not_in_force') {
+			banners.push(
+				<Alert
+					key="mcp-pending"
+					type="error"
+					showIcon
+					title="Administrative MCP is saved but not active yet"
+					description={
+						mcpStatus === 'pending_restart'
+							? 'mcp.enabled is saved but requires a server restart.'
+							: 'mcp.enabled is saved but not in force on this instance.'
+					}
+				/>
+			);
+		}
+		if (cimdStatus === 'pending_restart' || cimdStatus === 'not_in_force') {
+			banners.push(
+				<Alert
+					key="cimd-pending"
+					type="warning"
+					showIcon
+					title="URL client documents are saved but not active yet"
+					description={
+						cimdStatus === 'pending_restart'
+							? 'clientIdMetadataDocument.enabled is saved but requires a server restart.'
+							: 'clientIdMetadataDocument.enabled is saved but not in force on this instance.'
+					}
+				/>
+			);
+		}
+		if (mcpStatus === 'off' && cimdStatus === 'off') {
+			banners.push(
+				<Alert
+					key="both-off"
+					type="warning"
+					showIcon
+					title="Administrative MCP is switched off"
+					description="Enable both MCP and URL client documents for modern hosts (Claude Code, VS Code, Cursor, Claude Desktop), or MCP only for the built-in admin-mcp client."
+					action={
+						<Space wrap>
+							<Button
+								size="small"
+								type="primary"
+								loading={enabling === 'both'}
+								disabled={enabling !== null}
+								onClick={() => void enableSettings('both')}
+							>
+								Enable agent access
+							</Button>
+							<Button
+								size="small"
+								loading={enabling === 'mcp'}
+								disabled={enabling !== null}
+								onClick={() => void enableSettings('mcp')}
+							>
+								MCP only
+							</Button>
+						</Space>
+					}
+				/>
+			);
+		} else if (mcpStatus === 'off' && cimdStatus === 'on') {
+			banners.push(
+				<Alert
+					key="mcp-off"
+					type="warning"
+					showIcon
+					title="Administrative MCP is switched off"
+					description="URL client documents are on, but POST /mcp is not served until MCP is enabled."
+					action={
+						<Button
+							size="small"
+							type="primary"
+							loading={enabling === 'mcp'}
+							disabled={enabling !== null}
+							onClick={() => void enableSettings('mcp')}
+						>
+							Enable MCP
+						</Button>
+					}
+				/>
+			);
+		} else if (mcpStatus === 'on' && cimdStatus === 'off') {
+			banners.push(
+				<Alert
+					key="cimd-off"
+					type="warning"
+					showIcon
+					title="URL client documents are switched off"
+					description="The built-in admin-mcp client works already, but URL-identified hosts permitted below cannot connect until URL client documents are enabled."
+					action={
+						<Button
+							size="small"
+							type="primary"
+							loading={enabling === 'cimd'}
+							disabled={enabling !== null}
+							onClick={() => void enableSettings('cimd')}
+						>
+							Enable URL documents
+						</Button>
+					}
+				/>
+			);
+		}
+	}
+
+	if (!superAdmin && connect && !connect.mcpEnabled) {
+		banners.push(
+			<Alert
+				key="member-mcp-off"
+				type="warning"
+				showIcon
+				title="Administrative agent access is switched off"
+				description="Ask a super administrator to enable administrative MCP on this instance before connecting an agent."
+			/>
+		);
+	}
+
+	if (
+		connect?.mcpEnabled &&
+		connect.passkeyRequired &&
+		!connect.callerHasPasskey
+	) {
+		banners.push(
+			<Alert
+				key="passkey-needed"
+				type="warning"
+				showIcon
+				title="Add a passkey before connecting an agent"
+				description="This instance requires a passkey for console and administrative agent sign-in."
+				action={
+					<Link href="/admin/agent-access?account=passkeys">
+						<Button
+							size="small"
+							type="primary"
+						>
+							Add a passkey
+						</Button>
+					</Link>
+				}
+			/>
+		);
+	}
 
 	return (
 		<>
 			<PageHeader
 				title="Agent access"
-				actions={permitButton}
+				tags={headerTags}
+				meta={headerMeta}
+				actions={headerActions}
 			/>
-
-			{superAdmin ? (
-				<Card
-					title="Readiness"
-					style={{ marginBottom: 16 }}
-					extra={
-						mcpStatus === 'on' && cimdStatus === 'on' ? (
-							<Tag
-								icon={<CheckCircleOutlined />}
-								color="green"
-							>
-								All capabilities active
-							</Tag>
-						) : null
-					}
-				>
-					<Space
-						orientation="vertical"
-						size={12}
-						style={{ width: '100%' }}
-					>
-						<Flex
-							wrap="wrap"
-							gap={24}
-							align="center"
-						>
-							<Space size={8}>
-								<Typography.Text strong>Administrative MCP</Typography.Text>
-								{statusTag(mcpStatus)}
-							</Space>
-							<Space size={8}>
-								<Typography.Text strong>URL client documents</Typography.Text>
-								{statusTag(cimdStatus)}
-							</Space>
-							<Space size={8}>
-								<Typography.Text strong>Passkey sign-in</Typography.Text>
-								{connect?.passkeyRequired ? (
-									<Link href="/admin/administrators/sign-in">
-										<Tag color="blue">Required for console &amp; agents</Tag>
-									</Link>
-								) : (
-									<Tag>Optional</Tag>
-								)}
-							</Space>
-						</Flex>
-
-						{mcpStatus === 'pending_restart' || mcpStatus === 'not_in_force' ? (
-							<Alert
-								type="error"
-								showIcon
-								title="Administrative MCP is saved but not active yet"
-								description={
-									mcpStatus === 'pending_restart'
-										? 'mcp.enabled is saved but cannot be applied to a running server. Restart the server.'
-										: 'mcp.enabled is saved but not in force on this instance.'
-								}
-							/>
-						) : null}
-
-						{cimdStatus === 'pending_restart' ||
-						cimdStatus === 'not_in_force' ? (
-							<Alert
-								type="warning"
-								showIcon
-								title="URL client documents are saved but not active yet"
-								description={
-									cimdStatus === 'pending_restart'
-										? 'clientIdMetadataDocument.enabled is saved but cannot be applied to a running server. Restart the server.'
-										: 'clientIdMetadataDocument.enabled is saved but not in force on this instance.'
-								}
-							/>
-						) : null}
-
-						{mcpStatus === 'off' && cimdStatus === 'off' ? (
-							<Alert
-								type="error"
-								showIcon
-								title="No agent can reach this instance yet"
-								description={
-									<Space
-										orientation="vertical"
-										size={8}
-									>
-										<span>
-											Both administrative MCP and URL client identity documents
-											are off. Enable both to connect modern MCP hosts (Claude
-											Code, VS Code, Cursor, Claude Desktop), or enable MCP only
-											for the built-in <code>admin-mcp</code> client.
-										</span>
-										<Space wrap>
-											<Button
-												type="primary"
-												loading={enabling === 'both'}
-												disabled={enabling !== null}
-												onClick={() => void enableSettings('both')}
-											>
-												Enable agent access
-											</Button>
-											<Button
-												loading={enabling === 'mcp'}
-												disabled={enabling !== null}
-												onClick={() => void enableSettings('mcp')}
-											>
-												Enable MCP only (built-in client)
-											</Button>
-										</Space>
-									</Space>
-								}
-							/>
-						) : null}
-
-						{mcpStatus === 'on' && cimdStatus === 'off' ? (
-							<Alert
-								type="warning"
-								showIcon
-								title="URL-identified agent hosts cannot connect yet"
-								description={
-									<Space
-										orientation="vertical"
-										size={8}
-									>
-										<span>
-											The built-in <code>admin-mcp</code> client works already,
-											but URL-based client identity documents are off so entries
-											permitted below cannot take effect yet.
-										</span>
-										<Button
-											type="primary"
-											loading={enabling === 'cimd'}
-											disabled={enabling !== null}
-											onClick={() => void enableSettings('cimd')}
-										>
-											Enable URL client documents
-										</Button>
-									</Space>
-								}
-							/>
-						) : null}
-
-						{mcpStatus === 'off' && cimdStatus === 'on' ? (
-							<Alert
-								type="error"
-								showIcon
-								title="Administrative MCP is switched off"
-								description={
-									<Space
-										orientation="vertical"
-										size={8}
-									>
-										<span>
-											URL client documents are on, but <code>POST /mcp</code> is
-											not served until administrative MCP is enabled.
-										</span>
-										<Button
-											type="primary"
-											loading={enabling === 'mcp'}
-											disabled={enabling !== null}
-											onClick={() => void enableSettings('mcp')}
-										>
-											Enable administrative MCP
-										</Button>
-									</Space>
-								}
-							/>
-						) : null}
-					</Space>
-				</Card>
-			) : null}
 
 			{connectFailed !== null ? (
 				<LoadFailed
 					reason={connectFailed}
 					onRetry={() => void fetchConnect()}
 				/>
-			) : (
-				<McpConnectCard
-					connect={connect}
-					loading={connectLoading}
-				/>
-			)}
+			) : null}
+
+			{banners.length > 0 ? (
+				<Flex
+					vertical
+					gap={8}
+					style={{ marginBottom: 16 }}
+				>
+					{banners}
+				</Flex>
+			) : null}
 
 			{superAdmin ? (
 				<>
-					<Card
-						title="Permitted client identities"
-						style={{ marginBottom: 16 }}
-						extra={permitButton}
-					>
-						<Alert
-							type="info"
-							showIcon
-							style={{ marginBottom: 16 }}
-							title="Client identities permitted to administer this instance"
-							description="An agent connecting with one of these identities acts with the permissions of the administrator who signed in through it. The reserved admin-mcp client works without an entry here. A client that registered itself dynamically can never administer the instance, whatever this list says."
-						/>
-
-						{failed !== null ? (
-							<LoadFailed
-								reason={failed}
-								onRetry={() => void reloadAll()}
-							/>
-						) : (
-							<Table
-								rowKey="_id"
-								loading={loading}
-								dataSource={rows}
-								pagination={false}
-								locale={{
-									emptyText: (
-										<EmptyState
-											purpose="Nothing is permitted. No agent can administer this instance except through the reserved admin-mcp client."
-											create={permitButton}
-										/>
-									)
-								}}
-								columns={[
-									{
-										title: 'Identity',
-										dataIndex: '_id',
-										render: (value: string, row: PermissionView) => (
-											<Space
-												orientation="vertical"
-												size={0}
-											>
-												<Typography.Text code>{value}</Typography.Text>
-												<Space size={4}>
-													<Tag>
-														{row.kind === 'host' ? 'whole host' : 'one client'}
-													</Tag>
-													{row.loopbackAcknowledged ? (
-														<Tag color="orange">loopback risk accepted</Tag>
-													) : null}
-												</Space>
-											</Space>
-										)
-									},
-									{
-										title: 'Key proof',
-										dataIndex: 'requireKeyProof',
-										render: (requireKeyProof: boolean) =>
-											requireKeyProof ? (
-												<Tag color="blue">Required</Tag>
-											) : (
-												<Tag>Not required</Tag>
-											)
-									},
-									{
-										title: '',
-										key: 'actions',
-										render: (_: unknown, row: PermissionView) => (
-											<RowActions
-												name={row._id}
-												items={[
+					<Tabs
+						activeKey={activeTab}
+						onChange={(key) => setActiveTab(key as 'identities' | 'blocked')}
+						tabBarExtraContent={
+							activeTab === 'blocked' ? (
+								<Button
+									size="small"
+									icon={<ReloadOutlined />}
+									loading={blockedLoading}
+									onClick={() => {
+										setBlockedLoading(true);
+										void fetchBlocked();
+									}}
+								>
+									Refresh
+								</Button>
+							) : undefined
+						}
+						items={[
+							{
+								key: 'identities',
+								label:
+									rows.length > 0
+										? `Permitted identities (${rows.length})`
+										: 'Permitted identities',
+								children: (
+									<>
+										<Typography.Paragraph
+											type="secondary"
+											style={{ marginBottom: 12 }}
+										>
+											URL-identified clients allowed to administer this
+											instance. The built-in <code>admin-mcp</code> client works
+											without an entry here; dynamically registered clients are
+											never permitted.
+										</Typography.Paragraph>
+										{failed !== null ? (
+											<LoadFailed
+												reason={failed}
+												onRetry={() => void reloadAll()}
+											/>
+										) : (
+											<Table
+												rowKey="_id"
+												loading={loading}
+												dataSource={rows}
+												pagination={false}
+												locale={{
+													emptyText: (
+														<EmptyState purpose="No URL-identified clients are permitted yet. Only the built-in admin-mcp client can connect." />
+													)
+												}}
+												columns={[
 													{
-														key: 'keyProof',
-														label: row.requireKeyProof
-															? 'Stop requiring key proof…'
-															: 'Require key proof…',
-														group: 'state',
-														onClick: () =>
-															void setKeyProof(row, !row.requireKeyProof)
+														title: 'Identity',
+														dataIndex: '_id',
+														render: (value: string, row: PermissionView) => {
+															const mark = agentMarkForIdentity(value, 15);
+															return (
+																<Space
+																	orientation="vertical"
+																	size={2}
+																>
+																	<Space size={6}>
+																		{mark}
+																		<Typography.Text code>
+																			{value}
+																		</Typography.Text>
+																	</Space>
+																	<Space size={4}>
+																		<Tag>
+																			{row.kind === 'host'
+																				? 'whole host'
+																				: 'one client'}
+																		</Tag>
+																		{row.loopbackAcknowledged ? (
+																			<Tag color="orange">
+																				loopback risk accepted
+																			</Tag>
+																		) : null}
+																	</Space>
+																</Space>
+															);
+														}
 													},
 													{
-														key: 'withdraw',
-														label: 'Withdraw…',
-														group: 'danger',
-														onClick: () => void withdraw(row)
+														title: 'Key proof',
+														dataIndex: 'requireKeyProof',
+														render: (requireKeyProof: boolean) =>
+															requireKeyProof ? (
+																<Tag color="blue">Required</Tag>
+															) : (
+																<Tag>Not required</Tag>
+															)
+													},
+													{
+														title: '',
+														key: 'actions',
+														render: (_: unknown, row: PermissionView) => (
+															<RowActions
+																name={row._id}
+																items={[
+																	{
+																		key: 'keyProof',
+																		label: row.requireKeyProof
+																			? 'Stop requiring key proof…'
+																			: 'Require key proof…',
+																		group: 'state',
+																		onClick: () =>
+																			void setKeyProof(
+																				row,
+																				!row.requireKeyProof
+																			)
+																	},
+																	{
+																		key: 'withdraw',
+																		label: 'Withdraw…',
+																		group: 'danger',
+																		onClick: () => void withdraw(row)
+																	}
+																]}
+															/>
+														)
 													}
 												]}
 											/>
-										)
-									}
-								]}
-							/>
-						)}
-					</Card>
-
-					<Card
-						title="Recent blocked attempts"
-						extra={
-							<Button
-								size="small"
-								icon={<ReloadOutlined />}
-								loading={blockedLoading}
-								onClick={() => {
-									setBlockedLoading(true);
-									void fetchBlocked();
-								}}
-							>
-								Refresh
-							</Button>
-						}
-					>
-						{blockedFailed !== null ? (
-							<LoadFailed
-								reason={blockedFailed}
-								onRetry={() => {
-									setBlockedLoading(true);
-									void fetchBlocked();
-								}}
-							/>
-						) : (
-							<Table
-								rowKey="id"
-								loading={blockedLoading}
-								dataSource={blocked}
-								pagination={false}
-								locale={{
-									emptyText: (
-										<EmptyState purpose="No blocked agent attempts in the last 24 hours. When an unpermitted agent tries to connect to this server’s MCP endpoint, it appears here so you can inspect or permit it." />
-									)
-								}}
-								columns={[
-									{
-										title: 'What happened',
-										key: 'what',
-										render: (_: unknown, row: BlockedAttemptView) => (
-											<Space
-												orientation="vertical"
-												size={2}
-											>
-												<Typography.Text strong>{row.summary}</Typography.Text>
-												<Typography.Text
-													type="secondary"
-													style={{ fontSize: 12.5 }}
-												>
-													{row.remedy}
-												</Typography.Text>
-											</Space>
-										)
-									},
-									{
-										title: 'Client identity',
-										dataIndex: 'clientId',
-										render: (value: string | null) =>
-											value ? (
-												<Typography.Text code>{value}</Typography.Text>
-											) : (
-												<Typography.Text type="secondary">—</Typography.Text>
-											)
-									},
-									{
-										title: 'Attempts',
-										key: 'attempts',
-										width: 150,
-										render: (_: unknown, row: BlockedAttemptView) => (
-											<Space
-												orientation="vertical"
-												size={0}
-											>
-												<Typography.Text>
-													{row.count} {row.count === 1 ? 'attempt' : 'attempts'}
-												</Typography.Text>
-												<Typography.Text
-													type="secondary"
-													style={{ fontSize: 12 }}
-												>
-													{formatWhen(row.lastSeenAt)}
-												</Typography.Text>
-											</Space>
-										)
-									},
-									{
-										title: '',
-										key: 'action',
-										width: 120,
-										render: (_: unknown, row: BlockedAttemptView) => {
-											const candidateId = row.clientId;
-											if (row.canPermit && candidateId) {
-												return (
-													<Button
-														size="small"
-														type="primary"
-														onClick={() =>
-															openModal({
-																kind: 'identifier',
-																value: candidateId
-															})
+										)}
+									</>
+								)
+							},
+							{
+								key: 'blocked',
+								label: (
+									<Space size={6}>
+										<span>Blocked attempts</span>
+										{blocked.length > 0 ? (
+											<Badge
+												count={blocked.length}
+												size="small"
+											/>
+										) : null}
+									</Space>
+								),
+								children:
+									blockedFailed !== null ? (
+										<LoadFailed
+											reason={blockedFailed}
+											onRetry={() => {
+												setBlockedLoading(true);
+												void fetchBlocked();
+											}}
+										/>
+									) : (
+										<Table
+											rowKey="id"
+											loading={blockedLoading}
+											dataSource={blocked}
+											pagination={false}
+											locale={{
+												emptyText: (
+													<EmptyState purpose="No blocked agent attempts in the last 24 hours." />
+												)
+											}}
+											columns={[
+												{
+													title: 'What happened',
+													key: 'what',
+													render: (_: unknown, row: BlockedAttemptView) => (
+														<Space
+															orientation="vertical"
+															size={2}
+														>
+															<Typography.Text strong>
+																{row.summary}
+															</Typography.Text>
+															<Typography.Text
+																type="secondary"
+																style={{ fontSize: 12.5 }}
+															>
+																{row.remedy}
+															</Typography.Text>
+														</Space>
+													)
+												},
+												{
+													title: 'Client identity',
+													dataIndex: 'clientId',
+													render: (value: string | null) =>
+														value ? (
+															<Space size={6}>
+																{agentMarkForIdentity(value, 15)}
+																<Typography.Text code>{value}</Typography.Text>
+															</Space>
+														) : (
+															<Typography.Text type="secondary">
+																—
+															</Typography.Text>
+														)
+												},
+												{
+													title: 'Attempts',
+													key: 'attempts',
+													width: 150,
+													render: (_: unknown, row: BlockedAttemptView) => (
+														<Space
+															orientation="vertical"
+															size={0}
+														>
+															<Typography.Text>
+																{row.count}{' '}
+																{row.count === 1 ? 'attempt' : 'attempts'}
+															</Typography.Text>
+															<Typography.Text
+																type="secondary"
+																style={{ fontSize: 12 }}
+															>
+																{formatWhen(row.lastSeenAt)}
+															</Typography.Text>
+														</Space>
+													)
+												},
+												{
+													title: '',
+													key: 'action',
+													width: 120,
+													render: (_: unknown, row: BlockedAttemptView) => {
+														const candidateId = row.clientId;
+														if (row.canPermit && candidateId) {
+															return (
+																<Button
+																	size="small"
+																	type="primary"
+																	onClick={() =>
+																		openModal({
+																			kind: 'identifier',
+																			value: candidateId
+																		})
+																	}
+																>
+																	Permit…
+																</Button>
+															);
 														}
-													>
-														Permit…
-													</Button>
-												);
-											}
-											return row.alreadyPermitted ? (
-												<Tag color="green">Permitted</Tag>
-											) : null;
-										}
-									}
-								]}
-							/>
-						)}
-					</Card>
+														return row.alreadyPermitted ? (
+															<Tag color="green">Permitted</Tag>
+														) : null;
+													}
+												}
+											]}
+										/>
+									)
+							}
+						]}
+					/>
+
+					<McpConnectDrawer
+						open={connectOpen}
+						onClose={() => setConnectOpen(false)}
+						connect={connect}
+					/>
 
 					<Modal
 						open={open}
@@ -859,47 +996,45 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 						}}
 						destroyOnHidden
 					>
-						<Space
-							orientation="vertical"
-							size={12}
-							style={{ width: '100%', marginBottom: 12 }}
+						<Flex
+							wrap
+							gap={6}
+							align="center"
+							style={{ marginBottom: 14 }}
 						>
-							<div>
-								<Typography.Text
-									type="secondary"
-									style={{ display: 'block', marginBottom: 6 }}
+							<Typography.Text
+								type="secondary"
+								style={{ fontSize: 12.5 }}
+							>
+								Presets:
+							</Typography.Text>
+							{MCP_PERMIT_PRESETS.map((preset) => (
+								<Button
+									key={preset.id}
+									size="small"
+									icon={agentMark(preset.id, 14)}
+									onClick={() => {
+										form.setFieldsValue({
+											kind: preset.kind,
+											value: preset.value
+										});
+										void runInspect(preset.kind, preset.value);
+									}}
 								>
-									Known agent presets
-								</Typography.Text>
-								<Space wrap>
-									{MCP_PERMIT_PRESETS.map((preset) => (
-										<Button
-											key={preset.id}
-											size="small"
-											onClick={() => {
-												form.setFieldsValue({
-													kind: preset.kind,
-													value: preset.value
-												});
-												void runInspect(preset.kind, preset.value);
-											}}
-										>
-											{preset.name}
-										</Button>
-									))}
-									<Button
-										size="small"
-										type="dashed"
-										onClick={() => {
-											resetModalState();
-											form.setFieldsValue(DEFAULT_VALUES);
-										}}
-									>
-										Custom identity
-									</Button>
-								</Space>
-							</div>
-						</Space>
+									{preset.name}
+								</Button>
+							))}
+							<Button
+								size="small"
+								type="dashed"
+								onClick={() => {
+									resetModalState();
+									form.setFieldsValue(DEFAULT_VALUES);
+								}}
+							>
+								Custom
+							</Button>
+						</Flex>
 
 						<Form
 							form={form}
@@ -919,26 +1054,32 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 								<Select options={KIND_OPTIONS} />
 							</Form.Item>
 							<Form.Item
-								name="value"
 								label="Identity"
+								required
 								extra="For one client, the HTTPS URL of its client metadata document. For a whole host, the bare hostname."
-								rules={[{ required: true, message: 'an identity is required' }]}
 							>
-								<Input placeholder="https://app.example.com/oauth/client-metadata.json" />
-							</Form.Item>
-							<Form.Item>
-								<Button
-									size="small"
-									loading={inspecting}
-									onClick={() => {
-										const kind = form.getFieldValue('kind') as
-											'identifier' | 'host';
-										const value = String(form.getFieldValue('value') ?? '');
-										void runInspect(kind, value);
-									}}
-								>
-									Check identity
-								</Button>
+								<Space.Compact style={{ width: '100%' }}>
+									<Form.Item
+										name="value"
+										noStyle
+										rules={[
+											{ required: true, message: 'an identity is required' }
+										]}
+									>
+										<Input placeholder="https://app.example.com/oauth/client-metadata.json" />
+									</Form.Item>
+									<Button
+										loading={inspecting}
+										onClick={() => {
+											const kind = form.getFieldValue('kind') as
+												'identifier' | 'host';
+											const value = String(form.getFieldValue('value') ?? '');
+											void runInspect(kind, value);
+										}}
+									>
+										Check
+									</Button>
+								</Space.Compact>
 							</Form.Item>
 							<Form.Item
 								name="requireKeyProof"
@@ -1009,6 +1150,12 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 						</Form>
 					</Modal>
 				</>
+			) : connectLoading && !connect ? (
+				<Skeleton active />
+			) : connect ? (
+				<Card>
+					<McpConnectPanel connect={connect} />
+				</Card>
 			) : null}
 		</>
 	);
