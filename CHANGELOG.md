@@ -9,6 +9,56 @@ the retired `TASKS.md` and in the knowledge base at `wiki/`.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-01
+
+Protocol alignment with the late-2026 OAuth, MCP and IPSIE drafts — CIMD draft -03 auth method negotiation, ID-JAG
+draft -06 metadata, mTLS binding and key-bound client auth, OAuth 2.1 optional `redirect_uri` with PKCE, RFC 9470
+step-up without `openid` and `acr_values_supported` in RFC 8414 metadata, DPoP-bound tool calls and RFC 9728 DPoP
+metadata on `/mcp`, and strict HTTP Basic for SCIM secrets under `scim.strict` — alongside a streamlined Agent
+access UI, improved situation guide, and OAuth 2.1 `offline_access` fixes. No new storage areas and no schema
+migrations.
+
+### Added
+
+- **Protocol alignment with CIMD -03, ID-JAG -06, OAuth 2.1 -17, RFC 9470 and IPSIE SCIM.**
+  - **CIMD draft -03**: `validateClientDocument` now negotiates `token_endpoint_auth_methods_supported` (choosing
+    the first method mutually supported with the server, validating co-existence when `token_endpoint_auth_method`
+    is also present, refusing symmetric secret methods in either property, and rejecting documents with no supported
+    intersection as `invalid_client`), and invalidates the document cache on `onSettingsApplied`.
+  - **ID-JAG draft -06**: Discovery now advertises `id_jag_signing_alg_values_supported` (under
+    `tokenExchange.enabled`, narrowed under `ipsieSl1.enabled`) and honours an upstream IdP's
+    `id_jag_signing_alg_values_supported` when verifying incoming ID-JAGs; token exchange and `jwt-bearer` support
+    mTLS `cnf['x5t#S256']` confirmation binding on issuance and redemption; and key-bound ID-JAGs (DPoP or mTLS) are
+    accepted for `none` clients without separate client authentication at the resource authorization server.
+  - **OAuth 2.1 draft -17 §4.1.3**: `/token` allows omitting `redirect_uri` when the authorization code is protected
+    by PKCE (still enforcing an exact match whenever `redirect_uri` is supplied, and requiring it for non-PKCE codes).
+  - **RFC 9470 Step-Up Authentication**: `acr_values` and `max_age` are accepted on plain OAuth 2.0 `/auth` (and
+    PAR) requests without `scope=openid`; an unsatisfied `acr_values` on a non-OIDC request returns
+    `unmet_authentication_requirements`; and `acr_values_supported` is now published in RFC 8414
+    `/.well-known/oauth-authorization-server` metadata alongside OIDC Discovery.
+  - **IPSIE SCIM AL (`scim.strict`)**: while `scim.strict` is enabled, SCIM provisioning connection secrets are
+    accepted only via HTTP Basic (`client_secret_basic`), rejecting `client_secret_post` in the request body.
+- **DPoP-bound tool calls and RFC 9728 DPoP metadata on `/mcp`.** Tool re-dispatches from `/mcp` into admin routes
+  now carry the verified DPoP key thumbprint through the non-spoofable in-process `WeakMap` channel
+  (`lib/mcp/channel.ts`), enabling DPoP-bound access tokens across MCP tool calls while direct network requests to
+  `/admin/api/*` remain refused; `/.well-known/oauth-protected-resource/mcp` advertises
+  `dpop_signing_alg_values_supported` while `dpop.enabled` is on.
+
+### Changed
+
+- **Streamlined Agent access UI and verified agent presets.** `/admin/agent-access` moves readiness and built-in
+  client metadata into the page header, places Connect an agent in a drawer for super administrators, combines
+  Permitted identities and Blocked attempts into tabs, batches initial reads to eliminate flicker, adds agent icons,
+  and expands curated CIMD presets with Antigravity, VS Code, Claude and ChatGPT alongside Claude Code.
+- **Situation guide clarity.** Improved readability, grouping, search and diagram clarity across the "What do you need?"
+  guide.
+
+### Fixed
+
+- **OAuth 2.1 `offline_access` without `prompt=consent` and single-resource refresh preservation.** OAuth 2.1 / MCP
+  clients can now request `offline_access` without `prompt=consent` (confirming it on the consent screen), and
+  refresh token exchanges preserve a single granted `resource`.
+
 ## [2.3.0] - 2026-11-30
 
 Simpler administrative MCP onboarding: every signed-in administrator gets copyable agent configs at `/admin/agent-access`,
@@ -714,7 +764,8 @@ The first tagged release: everything the server accumulated before a version num
 - **Admin id_token** (spec 017). The console verifies its signature, `nonce`, expiry and audience.
 - **DPoP nonce secret** (spec 014). Provisioned at startup, so `requireNonce` can no longer answer 500.
 
-[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.0.1...v2.1.0

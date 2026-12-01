@@ -864,6 +864,22 @@ expiry and recency indexes, and declares no schema migration (`db:migrate` repor
   resource from an unpermitted client now fail with `invalid_target` before any login page is rendered, instead of
   routing into the default project sign-in flow.
 
+### Then 2.4.0
+
+2.4.0 adds no new storage areas and declares no schema migrations (`db:setup` and `db:migrate` are no-ops against a
+2.3.0 database).
+
+- **Plain OAuth 2.0 step-up parameters and metadata.** `/auth` and PAR now accept `acr_values` and `max_age` without
+  `scope=openid` (returning `unmet_authentication_requirements` if `acr_values` cannot be met), and
+  `/.well-known/oauth-authorization-server` now publishes `acr_values_supported`.
+- **CIMD draft -03 and ID-JAG draft -06.** Client metadata documents now negotiate `token_endpoint_auth_methods_supported`
+  (refusing documents whose methods have no intersection with the server); discovery publishes
+  `id_jag_signing_alg_values_supported` under `tokenExchange.enabled`, and ID-JAGs support mTLS `cnf['x5t#S256']`
+  binding and key-bound redemption without separate client authentication.
+- **DPoP on `/mcp` and `scim.strict` Basic-only.** DPoP-bound tokens now work across `/mcp` tool calls and
+  `/.well-known/oauth-protected-resource/mcp` advertises `dpop_signing_alg_values_supported` when `dpop.enabled` is on;
+  while `scim.strict` is enabled, SCIM connection secrets must be sent via HTTP Basic rather than in the request body.
+
 ## Check readiness and the issuer after the restart {#after-the-restart}
 
 ```bash
