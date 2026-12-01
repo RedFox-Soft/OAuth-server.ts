@@ -122,7 +122,11 @@ function buildBody(tool: McpTool, args: Record<string, unknown>): unknown {
 export async function dispatchTool(
 	tool: McpTool,
 	args: Record<string, unknown>,
-	credential: { authorization: string; dpop?: string }
+	credential: {
+		authorization: string;
+		dpop?: string;
+		dpopThumbprint?: string;
+	}
 ): Promise<DispatchResult> {
 	const url = `${ISSUER.replace(/\/$/, '')}${buildPath(tool, args)}${buildQuery(tool, args)}`;
 	const body = buildBody(tool, args);
@@ -139,7 +143,10 @@ export async function dispatchTool(
 				method: tool.method,
 				headers,
 				...(body !== undefined ? { body: JSON.stringify(body) } : {})
-			})
+			}),
+			credential.dpopThumbprint
+				? { dpopThumbprint: credential.dpopThumbprint }
+				: {}
 		)
 	);
 

@@ -1,7 +1,8 @@
 import { Elysia, t, type Context } from 'elysia';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 
-import { configuration } from '../configs/application.js';
+import { ApplicationConfig, configuration } from '../configs/application.js';
+import { dPoPSigningAlgValues } from '../configs/jwaAlgorithms.js';
 import { ISSUER } from '../configs/env.js';
 import { eventBus } from '../event_bus.js';
 import { noteAttack } from '../attack_reports/tally.js';
@@ -87,7 +88,10 @@ function metadata() {
 		authorization_servers: [issuer],
 		scopes_supported: requestedScope().split(' '),
 		bearer_methods_supported: ['header'],
-		resource_documentation: `${issuer}/admin`
+		resource_documentation: `${issuer}/admin`,
+		...(ApplicationConfig['dpop.enabled']
+			? { dpop_signing_alg_values_supported: dPoPSigningAlgValues }
+			: {})
 	};
 }
 
@@ -295,7 +299,10 @@ async function serve(
 			token: principal.accessTokenId,
 			clientId: principal.clientId,
 			scopes: [...principal.scopes],
-			resource: new URL(MCP_RESOURCE)
+			resource: new URL(MCP_RESOURCE),
+			...(principal.dpopThumbprint
+				? { extra: { dpopThumbprint: principal.dpopThumbprint } }
+				: {})
 		}
 	});
 }

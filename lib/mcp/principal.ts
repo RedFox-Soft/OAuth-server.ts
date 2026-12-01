@@ -31,6 +31,8 @@ export interface McpPrincipal {
 	readonly scopes: ReadonlySet<string>;
 	/* The reached authentication context of the sign-in that authorized this agent (specs/144). */
 	readonly signInAcr: string | null;
+	/* The verified DPoP key thumbprint when the request arrived with a valid DPoP proof. */
+	readonly dpopThumbprint?: string;
 }
 
 /*
@@ -113,29 +115,22 @@ export type ProofMethod = 'GET' | 'POST';
  * deactivated account or a reduced role takes effect on the very next tool call rather than at the
  * next reconnection.
  *
- * KNOWN LIMITATION — a sender-constrained (DPoP-bound) token cannot be used for tool calls.
- *
- * A DPoP proof is bound to one method and one URL: the client creates it for `POST /mcp`. When a tool
- * re-dispatches into an admin route, that request carries no proof and could not carry a valid one — a
- * proof for `PATCH /admin/api/...` is not something the client ever made. So step 4 below finds `jkt`
- * set with no proof and refuses.
- *
- * That fails closed, which is the right direction, but it does mean a client using DPoP cannot use this
- * surface while `dpop.enabled` is on. Fixing it properly means the re-dispatch trusting the entry
- * point's validation, and the only safe way to express that trust is a channel the network cannot reach
- * — not a header, which `adminApp` being publicly mounted would make spoofable. Left as a follow-up
- * rather than papered over, and asserted by `test/mcp/dpop_bound.spec.ts` so it is a known state rather
- * than a latent surprise. `dpop.enabled` is off by default.
+ * For DPoP-bound tokens: the `/mcp` entry point validates the DPoP proof against `POST /mcp` (or
+ * `GET /mcp`) and checks replay once. When a tool re-dispatches into an admin route via the
+ * non-spoofable in-process `WeakMap` (`lib/mcp/channel.ts`), `resolveAdmin` passes that verified
+ * thumbprint so the re-dispatch checks `accessToken.payload.jkt === verifiedDpopThumbprint` without
+ * expecting a new proof signed for `/admin/api/...`. Any direct call without a verified thumbprint
+ * validates the proof and replay in full (fail closed).
  */
 export async function resolveMcpPrincipal(
 	headers: McpCredentialHeaders,
 	/*
 	 * The method the proof was created for, not necessarily the one the request arrived on. `/mcp`
 	 * serves exactly these two and passes the literal its route registered; the admin plane resolves
-	 * tokens on verbs no proof is ever made for and collapses them before calling — see the limitation
-	 * note above for why that collapse is the caller's to make.
+	 * tokens on verbs no proof is ever made for and collapses them before calling.
 	 */
-	method: ProofMethod = 'POST'
+	method: ProofMethod = 'POST',
+	verifiedDpopThumbprint?: string
 ): Promise<McpPrincipal> {
 	/* `/mcp` is instance-wide, not mounted beneath a bucket; only the credential is read here. */
 	const oidc = new OIDCContext({
@@ -151,23 +146,23 @@ export async function resolveMcpPrincipal(
 	}
 
 	let dPoP: Awaited<ReturnType<typeof dpopValidate>>;
-	try {
-		// Bound to `/mcp` rather than to the request's own route: a proof is only ever created for the
-		// `/mcp` request itself — see the limitation note on this function.
-		dPoP = await dpopValidate(headers.dpop, {
-			accessTokenId,
-			method,
-			route: MCP_ROUTE,
-			// `/mcp` is served at the instance's own address only.
-			issuer: ISSUER
-		});
-	} catch (err) {
-		// A nonce challenge is a legitimate protocol step, not a rejection to flatten into the generic
-		// 401 — the caller is being told to retry with a nonce and must be able to see that.
-		if (err instanceof UseDpopNonce) throw err;
-		if (err instanceof InvalidDpopProof)
-			throw new McpUnauthorized('dpop_failed');
-		throw err;
+	if (verifiedDpopThumbprint === undefined) {
+		try {
+			dPoP = await dpopValidate(headers.dpop, {
+				accessTokenId,
+				method,
+				route: MCP_ROUTE,
+				// `/mcp` is served at the instance's own address only.
+				issuer: ISSUER
+			});
+		} catch (err) {
+			// A nonce challenge is a legitimate protocol step, not a rejection to flatten into the generic
+			// 401 — the caller is being told to retry with a nonce and must be able to see that.
+			if (err instanceof UseDpopNonce) throw err;
+			if (err instanceof InvalidDpopProof)
+				throw new McpUnauthorized('dpop_failed');
+			throw err;
+		}
 	}
 
 	const accessToken = await AccessToken.tryFind(accessTokenId);
@@ -179,11 +174,14 @@ export async function resolveMcpPrincipal(
 		throw new McpUnauthorized('wrong_audience');
 	}
 
+	const proofThumbprint = dPoP?.thumbprint ?? verifiedDpopThumbprint;
 	if (accessToken.payload.jkt) {
-		if (!dPoP || accessToken.payload.jkt !== dPoP.thumbprint) {
+		if (!proofThumbprint || accessToken.payload.jkt !== proofThumbprint) {
 			throw new McpUnauthorized('dpop_failed');
 		}
-		await validateReplay(accessToken.payload.clientId, dPoP);
+		if (dPoP) {
+			await validateReplay(accessToken.payload.clientId, dPoP);
+		}
 	}
 
 	const accountId = accessToken.payload.accountId;
@@ -214,7 +212,8 @@ export async function resolveMcpPrincipal(
 		accountId,
 		clientId: accessToken.payload.clientId,
 		scopes: new Set(accessToken.payload.scope?.split(' ').filter(Boolean)),
-		signInAcr
+		signInAcr,
+		...(proofThumbprint ? { dpopThumbprint: proofThumbprint } : {})
 	};
 }
 

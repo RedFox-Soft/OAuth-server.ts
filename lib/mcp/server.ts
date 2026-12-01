@@ -39,6 +39,7 @@ import { MCP_SERVER_NAME, MCP_RESOURCE } from './consts.js';
 export interface McpCredential {
 	readonly authorization: string;
 	readonly dpop?: string;
+	readonly dpopThumbprint?: string;
 }
 
 /*
@@ -255,8 +256,15 @@ export function buildMcpServer(ctx: McpRequestContext): McpServer {
 	);
 
 	const token = ctx.authInfo?.token;
+	const dpopThumbprint =
+		typeof ctx.authInfo?.extra?.dpopThumbprint === 'string'
+			? ctx.authInfo.extra.dpopThumbprint
+			: undefined;
 	const credential: McpCredential | undefined = token
-		? { authorization: `Bearer ${token}` }
+		? {
+				authorization: `Bearer ${token}`,
+				...(dpopThumbprint ? { dpopThumbprint } : {})
+			}
 		: undefined;
 
 	for (const { tool, config } of REGISTRATIONS) {

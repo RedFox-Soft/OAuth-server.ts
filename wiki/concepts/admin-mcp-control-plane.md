@@ -169,11 +169,13 @@ Two things make it work at all, and neither is obvious:
   use this surface.
 
 RFC 9728 metadata is **path-aware**: a resource at `/mcp` publishes at
-`/.well-known/oauth-protected-resource/mcp`, not the bare well-known root.
+`/.well-known/oauth-protected-resource/mcp`, not the bare well-known root, and includes
+`dpop_signing_alg_values_supported` when `dpop.enabled` is on.
 
 **The token is accepted only through `/mcp`** (since 2026-09-28). The bearer arm of `resolveAdmin`
-answers only for a request `dispatchTool` built and marked (`lib/mcp/channel.ts`, a `WeakSet<Request>`
-nothing arriving from the network can be in). Before, it answered on the publicly mounted `/admin/api/*`
+answers only for a request `dispatchTool` built and marked (`lib/mcp/channel.ts`, a `WeakMap<Request, DispatchedProof>`
+nothing arriving from the network can be in, also carrying any DPoP key thumbprint verified at `/mcp`
+so tool re-dispatches work with DPoP-bound tokens). Before, it answered on the publicly mounted `/admin/api/*`
 as well, and everything below — the withheld operations, the confirmation — lives in the transport, so
 the same token sent straight to the REST routes deleted a project (the old Project entity, a retired
 project since spec 099), permitted another client identity

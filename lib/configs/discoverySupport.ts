@@ -497,6 +497,14 @@ export const metadataClassification: Record<DiscoveryKey, MetadataAudience> = {
 		registeredBy: 'RFC 9207'
 	},
 	/*
+	 * RFC 9470 §6.1 uses `acr_values_supported` for OAuth 2.0 step-up discovery alongside OIDC Discovery,
+	 * and this server accepts `acr_values` on plain OAuth 2.0 authorization requests without `openid`.
+	 */
+	acr_values_supported: {
+		audience: 'both',
+		registeredBy: 'RFC 9470'
+	},
+	/*
 	 * Registered by an IETF draft rather than a published RFC, which is why the value names the draft
 	 * revision: the member's spelling is only as stable as the document that defines it, and a reader
 	 * checking this against a future RFC needs to know which text it was written from. OAuth-side
@@ -593,7 +601,6 @@ export const metadataClassification: Record<DiscoveryKey, MetadataAudience> = {
 	id_token_encryption_alg_values_supported: { audience: 'oidc' },
 	id_token_encryption_enc_values_supported: { audience: 'oidc' },
 	subject_types_supported: { audience: 'oidc' },
-	acr_values_supported: { audience: 'oidc' },
 	claims_supported: { audience: 'oidc' },
 	claims_parameter_supported: { audience: 'oidc' },
 	prompt_values_supported: { audience: 'oidc' },

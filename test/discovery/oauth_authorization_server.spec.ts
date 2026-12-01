@@ -9,7 +9,7 @@ const oauthMetadata = agent['.well-known']['oauth-authorization-server'];
 const oidcMetadata = agent['.well-known']['openid-configuration'];
 
 /*
- * The fourteen members whose registering specification is OpenID Connect and whose subject matter no
+ * The thirteen members whose registering specification is OpenID Connect and whose subject matter no
  * OAuth-registered member this server emits refers to. Spelled out rather than derived from the
  * classification table: a test that reads the table would agree with the table by construction and
  * prove nothing about it.
@@ -23,7 +23,6 @@ const OIDC_ONLY = [
 	'id_token_encryption_alg_values_supported',
 	'id_token_encryption_enc_values_supported',
 	'subject_types_supported',
-	'acr_values_supported',
 	'claims_supported',
 	'claims_parameter_supported',
 	'end_session_endpoint',
@@ -34,6 +33,7 @@ const OIDC_ONLY = [
 // The OAuth extensions this server implements, each registered by an IETF OAuth RFC or admitted
 // because an RFC 8414 member is unreadable without it (research D2).
 const OAUTH_EXTENSIONS = [
+	'acr_values_supported',
 	'pushed_authorization_request_endpoint',
 	// `require_pushed_authorization_requests` is deliberately absent: its value comes from
 	// ClientDefaults, defaults to false, and is not in MEANINGFUL_FALSE, so the falsy sweep removes it

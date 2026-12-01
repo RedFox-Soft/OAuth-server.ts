@@ -121,6 +121,28 @@ describe('MCP transport', () => {
 		expect(doc.authorization_servers.length).toBeGreaterThan(0);
 	});
 
+	it('advertises dpop_signing_alg_values_supported in RFC 9728 metadata only when dpop.enabled is on', async () => {
+		const prev = ApplicationConfig['dpop.enabled'];
+		try {
+			ApplicationConfig['dpop.enabled'] = false;
+			const withoutDpop = (await (
+				await elysia.handle(new Request(`http://e.ly${MCP_METADATA_ROUTE}`))
+			).json()) as Record<string, unknown>;
+			expect(withoutDpop.dpop_signing_alg_values_supported).toBeUndefined();
+
+			ApplicationConfig['dpop.enabled'] = true;
+			const withDpop = (await (
+				await elysia.handle(new Request(`http://e.ly${MCP_METADATA_ROUTE}`))
+			).json()) as Record<string, unknown>;
+			expect(withDpop.dpop_signing_alg_values_supported).toEqual([
+				'ES256',
+				'PS256'
+			]);
+		} finally {
+			ApplicationConfig['dpop.enabled'] = prev;
+		}
+	});
+
 	it('refuses an unauthenticated call with a 401 naming where to get a token', async () => {
 		const { status, payload } = await mcp('tools/list', {});
 		expect(status).toBe(401);

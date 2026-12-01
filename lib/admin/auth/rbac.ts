@@ -9,7 +9,7 @@ import type { Group, UserBucket } from '../../adapters/types.js';
 import type { PlanLimitDetail } from '../../consts/plans.js';
 import { ApplicationConfig } from '../../configs/application.js';
 import { meets } from '../../helpers/acr_satisfaction.ts';
-import { isDispatched } from '../../mcp/channel.js';
+import { dispatchedProof } from '../../mcp/channel.js';
 import {
 	ADMIN_BUCKET_ID,
 	ADMIN_SESSION_COOKIE,
@@ -436,11 +436,8 @@ export const resolveAdmin = new Elysia({ name: 'admin-resolve' }).derive(
 		// Bound to a local so the narrowing survives into the call below: `headers` is a bag of
 		// `string | undefined`, and `resolveMcpPrincipal` asks for a credential it can count on.
 		const authorization = headers.authorization;
-		if (
-			!authorization ||
-			!ApplicationConfig['mcp.enabled'] ||
-			!isDispatched(request)
-		) {
+		const dispatched = dispatchedProof(request);
+		if (!authorization || !ApplicationConfig['mcp.enabled'] || !dispatched) {
 			return { admin: null };
 		}
 		/*
@@ -472,7 +469,8 @@ export const resolveAdmin = new Elysia({ name: 'admin-resolve' }).derive(
 		try {
 			const principal = await resolveMcpPrincipal(
 				{ authorization, dpop: headers.dpop },
-				proofMethod
+				proofMethod,
+				dispatched.dpopThumbprint
 			);
 			return {
 				admin: await contextFor(

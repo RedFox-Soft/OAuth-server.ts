@@ -7,7 +7,12 @@ import {
 	beforeEach,
 	afterEach
 } from 'bun:test';
-import { SignJWT, exportJWK, generateKeyPair } from 'jose';
+import {
+	calculateJwkThumbprint,
+	SignJWT,
+	exportJWK,
+	generateKeyPair
+} from 'jose';
 
 import bootstrap from '../test_helper.js';
 import { eventBus } from 'lib/event_bus.js';
@@ -24,27 +29,24 @@ import { ApplicationConfig } from 'lib/configs/application.js';
 import { createAdministrator } from '../administrators.ts';
 
 /*
- * A KNOWN LIMITATION, pinned so it is a documented state rather than a latent surprise.
+ * DPoP-bound tokens on the MCP surface.
  *
- * A sender-constrained (DPoP-bound) token cannot be used for tool calls. A DPoP proof is bound to one
- * method and one URL — the client makes it for `POST /mcp` — and when a tool re-dispatches into an admin
- * route that request carries no proof and could not carry a valid one, because a proof for
- * `PATCH /admin/api/...` is not something the client ever created.
- *
- * So the re-dispatch finds `jkt` set with no proof and refuses. That is the safe direction: a bound token
- * is never silently accepted without proof of possession. It does mean DPoP-using clients cannot use this
- * surface while `dpop.enabled` is on, which is off by default.
- *
- * Fixing it means the re-dispatch trusting the entry point's validation, and the only safe way to express
- * that trust is a channel the network cannot reach — not a header, which `adminApp` being publicly
- * mounted would make spoofable. This spec exists so that work starts from a failing expectation rather
- * than from a bug report.
+ * The `/mcp` entry point validates the DPoP proof once against `POST /mcp` (or `GET /mcp`). When a tool
+ * re-dispatches into an admin route via the non-spoofable in-process `WeakMap` (`lib/mcp/channel.ts`),
+ * `resolveAdmin` verifies the access token's `jkt` against the already-validated key thumbprint without
+ * expecting a new proof signed for `/admin/api/...`. Direct network requests to `/admin/api/*` are never
+ * in that map and continue to refuse MCP tokens.
  */
 
 let rpcId = 0;
 
-async function callMcp(token: string, dpop?: string) {
-	const res = await elysia.handle(
+async function postMcpRequest(
+	method: string,
+	params: Record<string, unknown>,
+	token: string,
+	dpop?: string
+) {
+	return elysia.handle(
 		new Request(`http://e.ly${MCP_ROUTE}`, {
 			method: 'POST',
 			headers: {
@@ -56,26 +58,30 @@ async function callMcp(token: string, dpop?: string) {
 			body: JSON.stringify({
 				jsonrpc: '2.0',
 				id: ++rpcId,
-				method: 'tools/list',
-				params: {}
+				method,
+				params
 			})
 		})
 	);
+}
+
+async function callMcp(token: string, dpop?: string) {
+	const res = await postMcpRequest('tools/list', {}, token, dpop);
 	return res.status;
 }
 
-async function tokenFor(bound: boolean) {
+async function tokenFor(bound: boolean | string) {
 	const user = await createAdministrator('super', `dpop-${Math.random()}@x.io`);
+	const jkt =
+		typeof bound === 'string' ? bound : bound ? 'a-key-thumbprint' : undefined;
 	const at = new AccessToken({
 		client: await Client.find(ADMIN_MCP_CLIENT_ID),
 		accountId: user._id,
 		scope: 'openid',
-		// A thumbprint is what makes a token sender-constrained; its value is immaterial here, since the
-		// point is that no proof accompanies the re-dispatch.
-		...(bound ? { jkt: 'a-key-thumbprint' } : {})
+		...(jkt ? { jkt } : {})
 	});
 	at.setAudience(MCP_RESOURCE);
-	return await at.save();
+	return { token: await at.save(), user };
 }
 
 /*
@@ -101,10 +107,36 @@ async function proofWithHtu(token: string, htu: unknown) {
 		.sign(privateKey);
 }
 
+async function makeDpopKey() {
+	const { publicKey, privateKey } = await generateKeyPair('ES256', {
+		extractable: true
+	});
+	const jwk = await exportJWK(publicKey);
+	const thumbprint = await calculateJwkThumbprint(jwk, 'sha256');
+	return {
+		thumbprint,
+		signProof: (token: string, htu = `http://e.ly${MCP_ROUTE}`) =>
+			new SignJWT({
+				htu,
+				htm: 'POST',
+				ath: hash('sha256', token, 'base64url')
+			})
+				.setProtectedHeader({
+					alg: 'ES256',
+					typ: 'dpop+jwt',
+					jwk
+				})
+				.setJti(randomUUID())
+				.setIssuedAt()
+				.sign(privateKey)
+	};
+}
+
 /**
  * @proves A sender-constrained token presented without its proof is refused at the agent
- * surface, whatever the DPoP flag says, and a proof that names no usable URL is refused rather
- * than ignored.
+ * surface, whatever the DPoP flag says, a proof that names no usable URL is refused rather
+ * than ignored, and a valid DPoP-bound token executes tool re-dispatches while direct network
+ * calls to admin routes remain refused.
  */
 describe('sender-constrained tokens on the MCP surface', () => {
 	beforeAll(async () => {
@@ -118,19 +150,62 @@ describe('sender-constrained tokens on the MCP surface', () => {
 
 	it('accepts a bearer token that is not sender-constrained', async () => {
 		// The control: without this, the assertion below would pass for the wrong reason.
-		expect(await callMcp(await tokenFor(false))).toBe(200);
+		const { token } = await tokenFor(false);
+		expect(await callMcp(token)).toBe(200);
 	});
 
 	it('refuses a DPoP-bound token presented without a proof', async () => {
 		// Fails closed. A bound token is never accepted on possession the caller has not proved.
-		expect(await callMcp(await tokenFor(true))).toBe(401);
+		const { token } = await tokenFor(true);
+		expect(await callMcp(token)).toBe(401);
 	});
 
 	it('refuses a DPoP-bound token even with DPoP switched off', async () => {
 		// `dpop.enabled: false` stops the server *requiring* proofs; it does not make an already-bound
 		// token safe to accept unproven, and the binding on the token still has to be honoured.
 		ApplicationConfig['dpop.enabled'] = false;
-		expect(await callMcp(await tokenFor(true))).toBe(401);
+		const { token } = await tokenFor(true);
+		expect(await callMcp(token)).toBe(401);
+	});
+
+	it('executes a tool call with a valid DPoP-bound token and refuses a mismatched key or direct admin call', async () => {
+		const prev = ApplicationConfig['dpop.enabled'];
+		ApplicationConfig['dpop.enabled'] = true;
+		try {
+			const holder = await makeDpopKey();
+			const attacker = await makeDpopKey();
+			const { token, user } = await tokenFor(holder.thumbprint);
+
+			const wrongKey = await postMcpRequest(
+				'tools/call',
+				{ name: 'whoami', arguments: {} },
+				token,
+				await attacker.signProof(token)
+			);
+			expect(wrongKey.status).toBe(401);
+
+			const res = await postMcpRequest(
+				'tools/call',
+				{ name: 'whoami', arguments: {} },
+				token,
+				await holder.signProof(token)
+			);
+			expect(res.status).toBe(200);
+			const text = await res.text();
+			expect(text).toContain(user._id);
+
+			const direct = await elysia.handle(
+				new Request('http://e.ly/admin/api/me', {
+					headers: {
+						authorization: `DPoP ${token}`,
+						dpop: await holder.signProof(token, 'http://e.ly/admin/api/me')
+					}
+				})
+			);
+			expect(direct.status).toBe(401);
+		} finally {
+			ApplicationConfig['dpop.enabled'] = prev;
+		}
 	});
 
 	describe('a proof without a usable htu', () => {
@@ -150,13 +225,13 @@ describe('sender-constrained tokens on the MCP surface', () => {
 		});
 
 		it('a proof without htu is refused, with the DPoP failure as the recorded reason', async () => {
-			const token = await tokenFor(false);
+			const { token } = await tokenFor(false);
 			expect(await callMcp(token, await proofWithHtu(token, null))).toBe(401);
 			expect(reasons).toEqual(['dpop_failed']);
 		});
 
 		it('a proof whose htu is not a URL is refused, with the DPoP failure as the recorded reason', async () => {
-			const token = await tokenFor(false);
+			const { token } = await tokenFor(false);
 			expect(await callMcp(token, await proofWithHtu(token, 'not a url'))).toBe(
 				401
 			);
