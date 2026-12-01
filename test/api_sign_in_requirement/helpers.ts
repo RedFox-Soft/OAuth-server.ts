@@ -141,12 +141,13 @@ export function redeem(
 	);
 }
 
-export function renew(refreshToken: string, resource?: string) {
+export function renew(refreshToken: string, resource?: string, scope?: string) {
 	return agent.token.post(
 		{
 			grant_type: 'refresh_token',
 			refresh_token: refreshToken,
-			...(resource === undefined ? {} : { resource })
+			...(resource === undefined ? {} : { resource }),
+			...(scope === undefined ? {} : { scope })
 		},
 		{ headers: AuthorizationRequest.basicAuthHeader(AGENT, 'secret') }
 	);

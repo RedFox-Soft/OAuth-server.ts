@@ -95,8 +95,9 @@ function metadata() {
  * What a client is told to ask for: the descriptor's own scope, and `offline_access` while the instance offers
  * it. An agent works while its administrator is away, which is what `offline_access` means (OIDC Core §11);
  * without it the grant ends with the browser session it was made in, so an administrator who connected an
- * agent and then signed out of the console in the same browser disconnected the agent too. The MCP SDK adds
- * `prompt=consent` for it, as §11 requires. Read per request, because the supported scopes are a setting.
+ * agent and then signed out of the console in the same browser disconnected the agent too. Clients that do not
+ * send `prompt=consent` (standard in OAuth 2.1 / MCP) still confirm `offline_access` on the consent screen
+ * (`check_scope.ts`). Read per request, because the supported scopes are a setting.
  */
 export function requestedScope(): string {
 	return configuration.scopes.has('offline_access')

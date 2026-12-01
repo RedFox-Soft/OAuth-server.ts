@@ -94,7 +94,8 @@ describe('tokens for an API that requires a code or a recent sign-in', () => {
 
 		const first = await renew(refreshToken, FILES);
 		const retry = await renew(refreshToken, FILES);
-		const other = await renew(refreshToken);
+		/* Renewing without a resource for OIDC-only scope still succeeds. */
+		const other = await renew(refreshToken, undefined, 'openid');
 
 		expect(first.error?.value).toMatchObject({ error: 'invalid_grant' });
 		expect(retry.error?.value).toMatchObject({ error: 'invalid_grant' });

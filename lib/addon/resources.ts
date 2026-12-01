@@ -1,6 +1,6 @@
 import { getBucketStore } from '../adapters/index.js';
 import { ADMIN_BUCKET_ID } from '../admin/consts.js';
-import { ApplicationConfig } from '../configs/application.js';
+import { ApplicationConfig, configuration } from '../configs/application.js';
 import { mustChange } from './_warn.ts';
 import * as errors from '../helpers/errors.ts';
 import { MCP_RESOURCE_SERVER, isMcpResource } from '../mcp/resource_server.js';
@@ -48,8 +48,8 @@ export async function defaultResource(
 }
 
 export async function useGrantedResource(
-	_oidc: OIDCContext,
-	_model:
+	oidc: OIDCContext,
+	model:
 		| AuthorizationCode
 		| BackchannelAuthenticationRequest
 		| RefreshToken
@@ -58,7 +58,26 @@ export async function useGrantedResource(
 	// @param oidc - the request context (OIDCContext)
 	// @param model - depending on the request's grant_type this can be either an AuthorizationCode, BackchannelAuthenticationRequest,
 	//                RefreshToken, or DeviceCode model instance.
-	return false;
+	// When a grant carries a single RFC 8707 resource (e.g. an MCP server or declared API), keep
+	// targeting it on `grant_type=refresh_token` (and always for `/mcp`) when the client omits
+	// `resource` at `/token`, instead of silently downgrading to a UserInfo token without `aud`.
+	// For non-MCP APIs, an explicit narrowing to OIDC-only scopes (e.g. `scope=openid`) still renews
+	// a UserInfo token without touching the API.
+	const granted = model.payload.resource;
+	if (typeof granted !== 'string') return false;
+	if (isMcpResource(granted)) return true;
+
+	const params = oidc.params as
+		{ grant_type?: unknown; scope?: unknown } | undefined;
+	if (params?.grant_type !== 'refresh_token') return false;
+
+	const requestedScope = params.scope;
+	if (typeof requestedScope !== 'string' || !requestedScope.trim()) {
+		return true;
+	}
+	return requestedScope
+		.split(' ')
+		.some((scope) => scope.length > 0 && !configuration.scopes.has(scope));
 }
 
 export async function getResourceServerInfo(
