@@ -18,7 +18,7 @@ import { parseClientIdentifierUrl } from './identifier.js';
  * document's own:
  *
  *  1. The identifier's form, delegated to `identifier.ts`, before anything is resolved.
- *  2. One request, answered 200 or not at all. Draft -02 §5: the document "MUST be served with a 200 OK
+ *  2. One request, answered 200 or not at all. Draft -03 §5: the document "MUST be served with a 200 OK
  *     HTTP status code", the server "MUST treat all other HTTP status codes as an error response" and
  *     "MUST NOT automatically follow HTTP redirects". A document lives at its identifier; a redirect is a
  *     refusal, and its destination is never asked for.

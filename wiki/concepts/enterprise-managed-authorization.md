@@ -11,9 +11,9 @@ graph:
 
 # Enterprise-managed authorization (ID-JAG), token exchange and the JWT bearer grant
 
-Spec 108 made a project able to take both roles of MCP enterprise-managed authorization
+Spec 108 (updated to `draft-ietf-oauth-identity-assertion-authz-grant-06`) made a project able to take both roles of MCP enterprise-managed authorization
 (`io.modelcontextprotocol/enterprise-managed-authorization`, built on
-`draft-ietf-oauth-identity-assertion-authz-grant-04`, "ID-JAG"):
+`draft-ietf-oauth-identity-assertion-authz-grant-06`, "ID-JAG"):
 
 - **Receiving authorization server.** An agent presents an ID-JAG — a short JWT an enterprise identity
   provider signed: "this person, through this agent, may get a token from you for this MCP server" — with
@@ -117,9 +117,9 @@ the API's; named nowhere, nothing is granted (RFC 7521 §4.1), so an API that de
 The response carries `resource` because ID-JAG §4.4.1 says it "MUST include the granted resource", citing an
 RFC 8707 section that defines no response member (`:243`).
 
-DPoP: an ID-JAG with `cnf.jkt` needs a proof by that key; `jwt-dpop` (from the expired
-`draft-parecki-oauth-jwt-dpop-grant-01`, which ID-JAG cites normatively) is accepted for bound assertions and
-allowed to any client allowed `jwt-bearer` (`lib/models/client/checks.ts:39`).
+DPoP & mTLS (ID-JAG -06): an ID-JAG with `cnf.jkt` needs a DPoP proof by that key, and one with `cnf.x5t#S256` needs a matching mTLS client certificate (`mTLS.enabled`); `jwt-dpop` (from the expired
+`draft-parecki-oauth-jwt-dpop-grant-01`, which ID-JAG cites normatively) is accepted for DPoP-bound assertions and
+allowed to any client allowed `jwt-bearer` (`lib/models/client/checks.ts:39`). Discovery advertises `id_jag_signing_alg_values_supported` when `tokenExchange.enabled` is on, and verification prefers an upstream IdP's `id_jag_signing_alg_values_supported` over `id_token_signing_alg_values_supported`.
 
 Monthly activity counts the person as a `federated` sign-in, read off the grant type
 (`lib/activity/note.ts:91`).
@@ -161,13 +161,9 @@ the project's own keys, RS256 where the project holds an RSA key, since the outs
 algorithm (`:43`), and PS256 while the IPSIE SL1 profile is on (spec 112, [[ipsie-sl1-profile]]). Issuing an ID-JAG counts no monthly activity: no token for this project's resources is
 issued.
 
-## Deliberately stricter than MCP-EMA
+## Client authentication and key-bound ID-JAGs
 
-MCP-EMA lets a client known by its metadata document present an ID-JAG without authenticating (§5) and
-requires client authentication at the exchange only "if the IdP requires client authentication" for sign-in
-(§4). Both grants here refuse a client that does not authenticate (`unauthorized_client`): ID-JAG §9.1 says the
-profile "SHOULD only be supported for confidential clients", and without authentication the `client_id`
-binding binds nothing. An MCP client that is public on either side cannot use the feature.
+At the issuing token exchange, a client must authenticate (`unauthorized_client` for `none`). At the receiving resource authorization server (ID-JAG -06), an **unbound** ID-JAG or plain assertion still requires a client that authenticates (`unauthorized_client`), whereas a **key-bound** ID-JAG (`cnf.jkt` verified via DPoP or `cnf.x5t#S256` verified via mTLS) proves key possession in place of separate client authentication.
 
 ## Not done
 

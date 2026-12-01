@@ -9,12 +9,14 @@ const GATED_CLIENT: [keyof Client, string][] = [
 	['requireAuthTime', 'require_auth_time']
 ];
 
+/*
+ * Parameters that belong exclusively to OpenID Connect. `acr_values` and `max_age` are deliberately
+ * absent: RFC 9470 §4 defines them for OAuth 2.0 step-up authentication requests without `openid`.
+ */
 const GATED: (keyof PipelineParams)[] = [
-	'acr_values',
 	'claims',
 	'claims_locales',
 	'id_token_hint',
-	'max_age',
 	'nonce'
 ];
 

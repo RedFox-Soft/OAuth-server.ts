@@ -1,3 +1,5 @@
+import { onSettingsApplied } from '../configs/application.js';
+
 /*
  * How long a retrieved client description document may be reused.
  *
@@ -105,3 +107,9 @@ export function rememberDocument(
 export function clearDocumentCache(): void {
 	entries.clear();
 }
+
+/*
+ * Cached document metadata includes the auth method negotiated against this server's currently
+ * supported methods (draft-03 §5), so applying new settings drops cached entries immediately.
+ */
+onSettingsApplied(() => clearDocumentCache());

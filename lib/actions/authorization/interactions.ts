@@ -32,6 +32,7 @@ const ACR_REASONS = new Set([
 	'essential_acr',
 	'essential_acrs',
 	'sl1_acr_values',
+	'step_up_acr_values',
 	...CODE_REASONS
 ]);
 /*

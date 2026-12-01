@@ -140,7 +140,7 @@ function deriveClaimsSupported(config: Config): string[] {
 	return [...supported];
 }
 
-function deriveClientAuthMethods(config: Config): string[] {
+export function deriveClientAuthMethods(config: Config): string[] {
 	const methods = new Set<string>(config.clientAuthMethods);
 	if (config['mTLS.enabled'] && config['mTLS.tlsClientAuth']) {
 		methods.add('tls_client_auth');
@@ -193,6 +193,13 @@ export function calculateDiscovery(
 			keys?.signingAlgorithms
 				? (['HS256', ...keys.signingAlgorithms] as T[])
 				: root
+		);
+	/* ID-JAGs are signed only with the issuer's asymmetric keys (never HS256). */
+	const asymmetricSigning = <T extends string>(root: T[]): T[] =>
+		narrowed(
+			keys?.signingAlgorithms
+				? ([...keys.signingAlgorithms] as T[])
+				: root.filter((alg) => !alg.startsWith('HS'))
 		);
 	const requestObjectEncryption = keys?.encryptionAlgorithms
 		? ([...keys.encryptionAlgorithms, 'A128KW', 'A256KW', 'dir'] as ReturnType<
@@ -266,6 +273,10 @@ export function calculateDiscovery(
 		authorization_grant_profiles_supported: [ID_JAG_PROFILE],
 		/* ID-JAG §7.1, defined by draft-ietf-oauth-identity-chaining §3: this server issues ID-JAGs. */
 		identity_chaining_requested_token_types_supported: [ID_JAG_TOKEN_TYPE],
+		/* ID-JAG -06 §7.1: asymmetric JWS algorithms this issuer uses to sign ID-JAGs. */
+		id_jag_signing_alg_values_supported: asymmetricSigning(
+			idTokenSigningAlgValues()
+		),
 
 		scopes_supported: deriveScopes(config),
 		claims_supported: deriveClaimsSupported(config),
@@ -453,11 +464,15 @@ export const metadataClassification: Record<DiscoveryKey, MetadataAudience> = {
 	/* Not yet IANA-registered: both drafts request it, so the revision is the truthful registrar to name. */
 	authorization_grant_profiles_supported: {
 		audience: 'both',
-		registeredBy: 'draft-ietf-oauth-identity-assertion-authz-grant-04'
+		registeredBy: 'draft-ietf-oauth-identity-assertion-authz-grant-06'
 	},
 	identity_chaining_requested_token_types_supported: {
 		audience: 'both',
 		registeredBy: 'draft-ietf-oauth-identity-chaining-17'
+	},
+	id_jag_signing_alg_values_supported: {
+		audience: 'both',
+		registeredBy: 'draft-ietf-oauth-identity-assertion-authz-grant-06'
 	},
 	code_challenge_methods_supported: {
 		audience: 'both',
@@ -490,7 +505,7 @@ export const metadataClassification: Record<DiscoveryKey, MetadataAudience> = {
 	 */
 	client_id_metadata_document_supported: {
 		audience: 'both',
-		registeredBy: 'draft-ietf-oauth-client-id-metadata-document-02'
+		registeredBy: 'draft-ietf-oauth-client-id-metadata-document-03'
 	},
 	tls_client_certificate_bound_access_tokens: {
 		audience: 'both',
@@ -613,7 +628,8 @@ export const featuresKeyMap: Partial<Record<FeatureFlagKey, DiscoveryKey[]>> = {
 	],
 	'jwtBearer.enabled': ['authorization_grant_profiles_supported'],
 	'tokenExchange.enabled': [
-		'identity_chaining_requested_token_types_supported'
+		'identity_chaining_requested_token_types_supported',
+		'id_jag_signing_alg_values_supported'
 	],
 	'backchannelLogout.enabled': [
 		'backchannel_logout_supported',

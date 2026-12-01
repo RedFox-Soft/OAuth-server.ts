@@ -56,8 +56,9 @@ export async function issueIdJag(input: {
 	account: Account;
 	subject: Subject;
 	jkt: string | undefined;
+	x5t?: string | undefined;
 }): Promise<{ value: string; expiresIn: number }> {
-	const { bucket, vouching, account, subject, jkt } = input;
+	const { bucket, vouching, account, subject, jkt, x5t } = input;
 	const { connection } = vouching;
 	const expiresIn = ApplicationConfig['tokenExchange.idJagLifetime'];
 
@@ -70,6 +71,14 @@ export async function issueIdJag(input: {
 		const user = await getUserStore(account.bucketId).find(account.accountId);
 		if (user?.verified && user.email) email = user.email;
 	}
+
+	/*
+	 * ID-JAG -06: a valid DPoP proof (`jkt`) or mutual-TLS client certificate (`x5t#S256`) on the
+	 * exchange binds the grant to its key so the receiving server can verify possession.
+	 */
+	const cnf: Record<string, string> = {};
+	if (jkt) cnf.jkt = jkt;
+	if (x5t) cnf['x5t#S256'] = x5t;
 
 	const now = epochTime();
 	const payload: Record<string, unknown> = {
@@ -89,8 +98,7 @@ export async function issueIdJag(input: {
 		...(subject.acr === undefined ? {} : { acr: subject.acr }),
 		...(subject.amr === undefined ? {} : { amr: subject.amr }),
 		...(email ? { email, email_verified: true } : {}),
-		/* ID-JAG §9.8.1.1: a valid DPoP proof on the exchange binds the grant to its key. */
-		...(jkt ? { cnf: { jkt } } : {})
+		...(Object.keys(cnf).length ? { cnf } : {})
 	};
 
 	const keys = await keysFor(bucket);

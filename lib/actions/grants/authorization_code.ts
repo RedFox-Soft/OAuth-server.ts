@@ -65,7 +65,15 @@ export const handler = async function authorizationCodeHandler(
 		}
 	}
 
-	presence(oidc, 'code', 'redirect_uri');
+	presence(oidc, 'code');
+	/*
+	 * OAuth 2.1 §4.1.3 removes `redirect_uri` from the token request when PKCE binds the code.
+	 * Legacy non-PKCE requests (no `code_verifier`) still require `redirect_uri` upfront unless
+	 * single-URI omission filled it above.
+	 */
+	if (oidc.params.code_verifier === undefined) {
+		presence(oidc, 'redirect_uri');
+	}
 
 	const code = await AuthorizationCode.find(oidc.params.code, {
 		ignoreExpiration: true,
@@ -135,8 +143,17 @@ export const handler = async function authorizationCodeHandler(
 		throw new InvalidGrant('client mismatch');
 	}
 
-	if (code.payload.redirectUri !== oidc.params.redirect_uri) {
-		throw new InvalidGrant('authorization code redirect_uri mismatch');
+	/*
+	 * OAuth 2.1 §4.1.3: a code issued with PKCE may be redeemed without `redirect_uri`; when one is
+	 * supplied (OAuth 2.0 / OIDC Core §3.1.3.1), it must still match exactly. A code issued without
+	 * PKCE always requires `redirect_uri`.
+	 */
+	if (oidc.params.redirect_uri !== undefined) {
+		if (code.payload.redirectUri !== oidc.params.redirect_uri) {
+			throw new InvalidGrant('authorization code redirect_uri mismatch');
+		}
+	} else if (!code.payload.codeChallenge) {
+		presence(oidc, 'redirect_uri');
 	}
 
 	if (code.payload.consumed || !(await code.consume())) {

@@ -18,7 +18,8 @@ const Metadata = Type.Object({
 	grant_types_supported: Type.Array(Type.String()),
 	identity_chaining_requested_token_types_supported: Type.Optional(
 		Type.Array(Type.String())
-	)
+	),
+	id_jag_signing_alg_values_supported: Type.Optional(Type.Array(Type.String()))
 });
 
 async function openid() {
@@ -50,13 +51,17 @@ describe('the metadata of an instance that issues ID-JAGs', () => {
 		['OpenID discovery document', openid],
 		['authorization server metadata', oauth]
 	] as const) {
-		it(`advertises token exchange and the ID-JAG token type in the ${name}`, async () => {
+		it(`advertises token exchange, the ID-JAG token type, and ID-JAG signing algorithms in the ${name}`, async () => {
 			const metadata = shaped(Metadata, await read());
 
 			expect(metadata.grant_types_supported).toContain(EXCHANGE);
 			expect(
 				metadata.identity_chaining_requested_token_types_supported
 			).toEqual([ID_JAG_TOKEN_TYPE]);
+			expect(metadata.id_jag_signing_alg_values_supported).toContain('RS256');
+			expect(metadata.id_jag_signing_alg_values_supported).not.toContain(
+				'HS256'
+			);
 		});
 
 		it(`names no connected outside server in the ${name}`, async () => {
@@ -68,7 +73,7 @@ describe('the metadata of an instance that issues ID-JAGs', () => {
 	 * The grant itself stays advertised: it also issues upstream tokens from connected services (specs/118), which
 	 * no setting switches. Only the ID-JAG token type goes.
 	 */
-	it('advertises no ID-JAG token type when ID-JAG issuing is switched off', async () => {
+	it('advertises no ID-JAG metadata when ID-JAG issuing is switched off', async () => {
 		ApplicationConfig['tokenExchange.enabled'] = false;
 
 		const metadata = shaped(Metadata, await openid());
@@ -76,6 +81,7 @@ describe('the metadata of an instance that issues ID-JAGs', () => {
 		expect(
 			metadata.identity_chaining_requested_token_types_supported
 		).toBeUndefined();
+		expect(metadata.id_jag_signing_alg_values_supported).toBeUndefined();
 	});
 
 	it('refuses an ID-JAG request as an unacceptable token type when ID-JAG issuing is switched off', async () => {

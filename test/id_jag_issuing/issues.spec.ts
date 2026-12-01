@@ -9,11 +9,14 @@ import {
 	spyOn
 } from 'bun:test';
 import { decodeJwt } from 'jose';
+import { X509Certificate } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import bootstrap, { agent, type Setup } from '../test_helper.js';
 import { AuthorizationRequest } from '../AuthorizationRequest.js';
 import { getBucketGroupStore, getUserStore } from 'lib/adapters/index.js';
 import { DEFAULT_BUCKET_ID } from 'lib/admin/consts.ts';
+import { ApplicationConfig } from 'lib/configs/application.js';
 import { ISSUER } from 'lib/configs/env.js';
 import { OIDCContext } from 'lib/helpers/oidc_context.js';
 import { pairwiseIdentifier } from 'lib/addon/index.js';
@@ -255,6 +258,31 @@ describe('a token exchange for an ID-JAG', () => {
 		expect(decodeJwt(shaped(ExchangeBody, data).access_token).cnf).toEqual({
 			jkt: thumbprint
 		});
+	});
+
+	it('binds the ID-JAG to the client certificate thumbprint under mTLS (ID-JAG -06)', async () => {
+		const crt = new X509Certificate(
+			readFileSync('./test/jwks/client.crt', { encoding: 'ascii' })
+		);
+		const prev = ApplicationConfig['mTLS.enabled'];
+		ApplicationConfig['mTLS.enabled'] = true;
+		spyOn(OIDCContext.prototype, 'getClientCertificate').mockReturnValue(crt);
+		try {
+			const { id_token } = await signIn(setup, 'globex-agent', 'person-6');
+
+			const { status, data } = await exchange({
+				subjectToken: id_token,
+				audience: TICKETS_AS,
+				resource: TICKETS_MCP
+			});
+
+			expect(status).toBe(200);
+			expect(decodeJwt(shaped(ExchangeBody, data).access_token).cnf).toEqual({
+				'x5t#S256': 'A4DtL2JmUMhAsvJj5tKyn64SqzmuXbMrJa0n761y5v0'
+			});
+		} finally {
+			ApplicationConfig['mTLS.enabled'] = prev;
+		}
 	});
 
 	it('issues an ID-JAG from a refresh token without spending it', async () => {

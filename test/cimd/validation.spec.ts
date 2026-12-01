@@ -14,10 +14,15 @@ import { documentFor } from './document_host.js';
 
 const IDENTIFIER = 'https://app.example.com/oauth/client-metadata.json';
 
-function validate(body: unknown, identifier = IDENTIFIER) {
+function validate(
+	body: unknown,
+	identifier = IDENTIFIER,
+	supportedAuthMethods?: readonly string[]
+) {
 	return validateClientDocument(
 		typeof body === 'string' ? body : JSON.stringify(body),
-		identifier
+		identifier,
+		supportedAuthMethods
 	);
 }
 
@@ -190,5 +195,113 @@ describe('validating a client description document', () => {
 		if (result.ok) {
 			expect(result.metadata.token_endpoint_auth_method).toBe('none');
 		}
+	});
+
+	/*
+	 * Draft -03 §5: `token_endpoint_auth_methods_supported` is RECOMMENDED so one document can serve
+	 * authorization servers with different capabilities; the AS picks a mutually supported method and
+	 * refuses the client when none matches.
+	 */
+	it('selects the first mutually supported method from token_endpoint_auth_methods_supported', () => {
+		const result = validate(
+			documentFor(IDENTIFIER, {
+				token_endpoint_auth_method: undefined,
+				token_endpoint_auth_methods_supported: [
+					'tls_client_auth',
+					'private_key_jwt',
+					'none'
+				],
+				jwks_uri: 'https://app.example.com/jwks.json'
+			}),
+			IDENTIFIER,
+			['private_key_jwt', 'none']
+		);
+
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.metadata.token_endpoint_auth_method).toBe(
+				'private_key_jwt'
+			);
+			expect(
+				result.metadata.token_endpoint_auth_methods_supported
+			).toBeUndefined();
+		}
+	});
+
+	it('refuses a document whose token_endpoint_auth_methods_supported shares no method with the server', () => {
+		const result = validate(
+			documentFor(IDENTIFIER, {
+				token_endpoint_auth_method: undefined,
+				token_endpoint_auth_methods_supported: ['tls_client_auth']
+			}),
+			IDENTIFIER,
+			['private_key_jwt', 'none']
+		);
+
+		expect(result).toEqual({ ok: false, reason: 'unsupported_auth_method' });
+	});
+
+	it('refuses a document whose token_endpoint_auth_methods_supported contains a symmetric secret method', () => {
+		const result = validate(
+			documentFor(IDENTIFIER, {
+				token_endpoint_auth_method: undefined,
+				token_endpoint_auth_methods_supported: ['client_secret_basic', 'none']
+			}),
+			IDENTIFIER,
+			['client_secret_basic', 'none']
+		);
+
+		expect(result).toEqual({ ok: false, reason: 'symmetric_secret' });
+	});
+
+	it('refuses a malformed or empty token_endpoint_auth_methods_supported list', () => {
+		for (const bad of [[], 'none', [123], ['']]) {
+			const result = validate(
+				documentFor(IDENTIFIER, {
+					token_endpoint_auth_method: undefined,
+					token_endpoint_auth_methods_supported: bad
+				})
+			);
+			expect(result).toEqual({ ok: false, reason: 'bad_auth_methods' });
+		}
+	});
+
+	it('requires token_endpoint_auth_method to appear in token_endpoint_auth_methods_supported when both are present', () => {
+		const mismatch = validate(
+			documentFor(IDENTIFIER, {
+				token_endpoint_auth_method: 'none',
+				token_endpoint_auth_methods_supported: ['private_key_jwt'],
+				jwks_uri: 'https://app.example.com/jwks.json'
+			}),
+			IDENTIFIER,
+			['private_key_jwt', 'none']
+		);
+		expect(mismatch).toEqual({ ok: false, reason: 'auth_method_mismatch' });
+
+		const matching = validate(
+			documentFor(IDENTIFIER, {
+				token_endpoint_auth_method: 'none',
+				token_endpoint_auth_methods_supported: ['private_key_jwt', 'none'],
+				jwks_uri: 'https://app.example.com/jwks.json'
+			}),
+			IDENTIFIER,
+			['private_key_jwt', 'none']
+		);
+		expect(matching.ok).toBe(true);
+		if (matching.ok) {
+			expect(matching.metadata.token_endpoint_auth_method).toBe(
+				'private_key_jwt'
+			);
+		}
+	});
+
+	it('refuses the default none method when the server does not support none', () => {
+		const result = validate(
+			documentFor(IDENTIFIER, { token_endpoint_auth_method: undefined }),
+			IDENTIFIER,
+			['private_key_jwt']
+		);
+
+		expect(result).toEqual({ ok: false, reason: 'unsupported_auth_method' });
 	});
 });

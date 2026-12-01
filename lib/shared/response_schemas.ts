@@ -222,6 +222,11 @@ export const DiscoveryResponse = t.Object(
 		subject_types_supported: t.Optional(t.Array(t.String())),
 		code_challenge_methods_supported: t.Optional(t.Array(t.String())),
 		id_token_signing_alg_values_supported: t.Optional(t.Array(t.String())),
+		id_jag_signing_alg_values_supported: t.Optional(t.Array(t.String())),
+		authorization_grant_profiles_supported: t.Optional(t.Array(t.String())),
+		identity_chaining_requested_token_types_supported: t.Optional(
+			t.Array(t.String())
+		),
 		token_endpoint_auth_signing_alg_values_supported: t.Optional(
 			t.Array(t.String())
 		),

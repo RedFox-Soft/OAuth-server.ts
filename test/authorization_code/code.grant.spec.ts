@@ -202,17 +202,12 @@ describe('grant_type=authorization_code', () => {
 			expect(error.value).toHaveProperty('error', 'invalid_grant');
 		});
 
-		it('a client with several registered redirect URIs must send one', async function () {
+		it('allows omitting redirect_uri when the code is protected by PKCE (OAuth 2.1 §4.1.3)', async function () {
 			auth.params.redirect_uri = undefined;
 
-			const { error } = await auth.getToken(code);
-			if (!error) throw new Error('expected error response');
-			expect(error.status).toBe(400);
-			expect(error.value).toHaveProperty('error', 'invalid_request');
-			expect(error.value).toHaveProperty(
-				'error_description',
-				"missing required parameter 'redirect_uri'"
-			);
+			const { data, status } = await auth.getToken(code);
+			expect(status).toBe(200);
+			expect(data).toHaveProperty('access_token');
 		});
 
 		it('a code for a deleted account is refused', async function () {
@@ -258,20 +253,11 @@ describe('grant_type=authorization_code', () => {
 			code = redirectParameter(response, 'code');
 		});
 
-		it('a client with several registered redirect URIs must send one', async function () {
-			const spy = mock<ServerListener<'grant.error'>>();
-			eventBus.on('grant.error', spy);
-
+		it('allows omitting redirect_uri on /token when PKCE is used even with allowOmittingSingleRegisteredRedirectUri=false', async function () {
 			auth.params.redirect_uri = undefined;
-			const { error } = await auth.getToken(code);
-			if (!error) throw new Error('expected error response');
-			expect(error.status).toBe(400);
-			expect(spy).toBeCalledTimes(1);
-			expect(error.value).toHaveProperty('error', 'invalid_request');
-			expect(error.value).toHaveProperty(
-				'error_description',
-				"missing required parameter 'redirect_uri'"
-			);
+			const { data, status } = await auth.getToken(code);
+			expect(status).toBe(200);
+			expect(data).toHaveProperty('access_token');
 		});
 	});
 
@@ -528,14 +514,13 @@ describe('grant_type=authorization_code', () => {
 			);
 		});
 
-		it('refuses a token request with no redirect_uri when several are registered', async function () {
+		it('refuses a non-PKCE token request with no redirect_uri when several are registered', async function () {
 			const auth = new AuthorizationRequest({
 				client_id: 'client',
 				scope: 'openid'
 			});
 			const { error } = await agent.token.post(
 				{
-					code_verifier: auth.code_verifier,
 					grant_type: 'authorization_code',
 					code: 'blah'
 				},

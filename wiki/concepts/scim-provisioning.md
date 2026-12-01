@@ -64,9 +64,10 @@ new lifetime are in [[scim-credential-overlap]].
   until spec 116, a standing gap against the constitution's "client secrets MUST be stored hashed"; since
   then they are stored sealed with the keyring and the clause reads "hashed, or encrypted at rest where the
   protocol needs the value back" (constitution 3.3.0, [[secrets-encryption-at-rest]]).
-- **Basic and post alike** for a connection's secret (`lib/shared/token_auth.ts:170`): Entra lets its
+- **Basic and post alike (unless `scim.strict` is on)** for a connection's secret (`lib/shared/token_auth.ts:170`): Entra lets its
   administrator choose either, and a wrong guess surfaces as `invalid_client` on the customer's "Test
-  connection". Not both at once: a request carrying the secret in the header and the body is refused as
+  connection". Under `scim.strict` (OpenID IPSIE SCIM AL profile), sending `client_secret` in the token request body
+  is refused (`401 invalid_client`) and only HTTP Basic authentication is accepted. Not both at once: a request carrying the secret in the header and the body is refused as
   `invalid_request` (`lib/shared/token_auth.ts:84`, RFC 6749 §2.3), so Entra's "How credentials are sent" must be
   Header or Body, never Both — one of the pitfalls the directory guidance below carries (since spec 088).
 - **No `scope` in the client metadata.** Client metadata may name only scopes the server advertises, and

@@ -1,4 +1,5 @@
 import { sl1Algorithms } from '../sl1/rules.ts';
+import { ApplicationConfig } from '../configs/application.js';
 import { InvalidRequest, InvalidClientAuth } from '../helpers/errors.ts';
 import * as JWT from '../helpers/jwt.ts';
 import certificateThumbprint from '../helpers/certificate_thumbprint.js';
@@ -164,12 +165,23 @@ export async function tokenAuth(
 		tokenEndpointAuthSigningAlg: clientAuthSigningAlg
 	} = client;
 	/*
-	 * A provisioning connection's secret is accepted in the header or the body alike (specs/070 R2): Entra
-	 * lets its administrator choose either, and a wrong guess surfaces as `invalid_client` on the customer's
-	 * "Test connection", with nothing on this side to explain it. Only a connection's client carries the
-	 * digest, so every registered client keeps its one registered method.
+	 * A provisioning connection's secret is accepted in the header or the body alike while `scim.strict`
+	 * is off (specs/070 R2): Entra lets its administrator choose either, and a wrong guess surfaces as
+	 * `invalid_client` on the customer's "Test connection", with nothing on this side to explain it.
+	 * Under `scim.strict` (OpenID IPSIE SCIM AL profile), transmitting client credentials in the request
+	 * body is prohibited: only HTTP Basic authentication (`client_secret_basic`) is accepted.
 	 */
+	if (
+		client.provisioningConnectionId !== undefined &&
+		ApplicationConfig['scim.strict'] &&
+		params.client_secret !== undefined
+	) {
+		throw new InvalidClientAuth(
+			'SCIM client credentials must be sent using HTTP Basic authentication under scim.strict'
+		);
+	}
 	const secretEitherWay =
+		!ApplicationConfig['scim.strict'] &&
 		client.clientSecretDigest !== undefined &&
 		(auth.methods.includes('client_secret_basic') ||
 			auth.methods.includes('client_secret_post'));

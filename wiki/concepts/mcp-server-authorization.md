@@ -225,8 +225,15 @@ whole branch is gated on `clientIdMetadataDocument.enabled`, **off by default**
 (`lib/configs/application.ts:719`), because it lets an unauthenticated caller make this server issue an
 outbound request.
 
-**Written to draft -02 since spec 110** (2026-10-22); it was built to -00, which MCP 2026-07-28 still cites.
--01 and -02 only narrow what a server accepts, so following them serves a client written to either:
+**Updated to draft -03** (was built to -00, then -02 in spec 110; MCP 2026-07-28 still cites -00).
+-01, -02 and -03 tighten what a server accepts and add multi-method negotiation:
+
+- **Auth method negotiation** (-03 §5): recognizes `token_endpoint_auth_methods_supported` (array,
+  RECOMMENDED) in addition to `token_endpoint_auth_method` (singular). When both are present, the
+  singular value must appear in the array; symmetric secret methods (`client_secret_*`) are refused in
+  either; the server picks the first mutually supported method or refuses with `invalid_client` when
+  none is supported (and clears the document cache on `onSettingsApplied`). When neither is present,
+  the method defaults to `none` if supported.
 
 - **One request, 200 only** (-02 §5: "MUST NOT automatically follow HTTP redirects", every other status
   "an error response"). Until spec 110 up to four https redirects were followed and any 2xx accepted.

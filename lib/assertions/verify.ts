@@ -135,10 +135,17 @@ export async function verifyAssertion(
 		 */
 		throw refused('keys_unavailable');
 	}
-	/* OIDC Discovery §3: a provider that advertises no ID-token algorithm signs with RS256. */
-	const advertised = metadata.signingAlgValues.length
-		? metadata.signingAlgValues
-		: ['RS256'];
+	/*
+	 * ID-JAG -06 §7.1: an IdP may publish `id_jag_signing_alg_values_supported` separately from
+	 * `id_token_signing_alg_values_supported`. Prefer it for ID-JAGs when present; otherwise fall
+	 * back to the ID-token list and finally RS256 (OIDC Discovery §3).
+	 */
+	const advertised =
+		profile === 'id-jag' && metadata.idJagSigningAlgValues?.length
+			? metadata.idJagSigningAlgValues
+			: metadata.signingAlgValues.length
+				? metadata.signingAlgValues
+				: ['RS256'];
 	const algorithms = advertised.filter((alg) => ASYMMETRIC_ALGORITHMS.has(alg));
 	if (typeof header.alg !== 'string' || !algorithms.includes(header.alg)) {
 		throw refused('algorithm');

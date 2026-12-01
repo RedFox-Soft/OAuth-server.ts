@@ -749,7 +749,7 @@ export const ApplicationConfig = {
 	/*
 	 * features.clientIdMetadataDocument.enabled
 	 *
-	 * title: [`OAuth Client ID Metadata Documents`](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02) — the registration path the MCP authorization specification (2026-07-28) recommends for a client with no prior relationship
+	 * title: [`OAuth Client ID Metadata Documents`](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03) — the registration path the MCP authorization specification (2026-07-28) recommends for a client with no prior relationship
 	 *
 	 * description: Accepts an https URL carrying a path component as a `client_id`, retrieves the JSON
 	 * document it names, and uses it as that client's metadata — creating no client record. Off by

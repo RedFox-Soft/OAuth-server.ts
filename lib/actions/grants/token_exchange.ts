@@ -6,6 +6,7 @@ import {
 	ID_JAG_TOKEN_TYPE
 } from '../../consts/assertion_grants.js';
 import { ApplicationConfig } from '../../configs/application.js';
+import certificateThumbprint from '../../helpers/certificate_thumbprint.js';
 import { upstreamExchange } from '../../connected_services/upstream_exchange.js';
 import type { TokenResponse } from '../../shared/response_schemas.js';
 import type { DPoPProof } from 'lib/helpers/validate_dpop.js';
@@ -82,12 +83,16 @@ async function idJagExchange(oidc: OIDCContext<TokenParams>, dPoP: DPoPProof) {
 		scope: params.scope
 	});
 
+	const cert = ApplicationConfig['mTLS.enabled']
+		? oidc.getClientCertificate()
+		: undefined;
 	const { value, expiresIn } = await issueIdJag({
 		bucket: oidc.bucket,
 		vouching,
 		account: subject.account,
 		subject,
-		jkt: dPoP?.thumbprint
+		jkt: dPoP?.thumbprint,
+		x5t: cert ? certificateThumbprint(cert) : undefined
 	});
 	noteOutsideServerUse(vouching.connection._id, client.clientId);
 

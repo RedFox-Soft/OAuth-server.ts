@@ -341,4 +341,26 @@ describe('an ID-JAG from a provider the project has not trusted for it', () => {
 		await flushForTest();
 		expect((await errorStore.list()).total).toBe(before);
 	});
+
+	it('respects upstream id_jag_signing_alg_values_supported when verifying an ID-JAG (ID-JAG -06)', async () => {
+		const origin = uniqueOrigin('jag-algs');
+		const stub = await idpStub(origin);
+		stub.metadata.id_token_signing_alg_values_supported = ['RS256'];
+		stub.metadata.id_jag_signing_alg_values_supported = ['ES256'];
+		await defaultBucketWith([
+			upstreamProvider('jag-algs', origin, {
+				acceptsGlobalTokenRevocation: undefined,
+				acceptsIdentityAssertions: true
+			})
+		]);
+		stub.expectDiscovery();
+		const assertion = await idJag(stub, {
+			resource: TICKETS,
+			scope: 'tickets.read'
+		});
+
+		const res = await present({ assertion });
+
+		expect(refusal(res).error).toBe('invalid_grant');
+	});
 });

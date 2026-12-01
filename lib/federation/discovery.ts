@@ -25,6 +25,8 @@ export interface ProviderMetadata {
 	jwksUri: string;
 	/* Empty when the provider advertises none, which is not the same as "all of them". */
 	signingAlgValues: string[];
+	/* ID-JAG -06 §7.1: algorithms specifically advertised for signing ID-JAGs, separate from ID tokens. */
+	idJagSigningAlgValues?: string[];
 	codeChallengeMethods: string[];
 	tokenAuthMethods: string[];
 	/*
@@ -104,6 +106,10 @@ function parse(
 		signingAlgValues: stringsAt(
 			source,
 			'id_token_signing_alg_values_supported'
+		),
+		idJagSigningAlgValues: stringsAt(
+			source,
+			'id_jag_signing_alg_values_supported'
 		),
 		codeChallengeMethods: stringsAt(source, 'code_challenge_methods_supported'),
 		tokenAuthMethods: stringsAt(

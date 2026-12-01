@@ -2,13 +2,16 @@ import { describe, it, beforeAll, afterEach, expect } from 'bun:test';
 
 import { getUserStore } from 'lib/adapters/index.js';
 import { ApplicationConfig } from 'lib/configs/application.js';
+import { issueCredential } from 'lib/provisioning/service.js';
 import bootstrap from '../test_helper.js';
+import { basic, token } from '../provisioning/helpers.ts';
 import {
 	connect,
 	patchOf,
 	scim,
 	scimBucket,
 	scimUser,
+	slugOf,
 	type Connected
 } from './helpers.ts';
 
@@ -182,6 +185,41 @@ describe('real SCIM clients’ request forms', () => {
 
 			expect(lenient.json.interopProfileConformant).toBeUndefined();
 			expect(strict.json.interopProfileConformant).toBe(true);
+		});
+
+		it('refuses SCIM client_secret in the token request body under scim.strict while accepting HTTP Basic', async () => {
+			const { secret } = await issueCredential(
+				c.bucket,
+				c.connection._id,
+				{ kind: 'secret' },
+				async () => undefined
+			);
+			const clientId = `scim-${c.connection._id}`;
+			const tokenPath = `/${slugOf(c.bucket)}/token`;
+
+			const bodyLenient = await token(tokenPath, {
+				grant_type: 'client_credentials',
+				client_id: clientId,
+				client_secret: secret as string
+			});
+			expect(bodyLenient.status).toBe(200);
+
+			ApplicationConfig['scim.strict'] = true;
+
+			const bodyStrict = await token(tokenPath, {
+				grant_type: 'client_credentials',
+				client_id: clientId,
+				client_secret: secret as string
+			});
+			expect(bodyStrict.status).toBe(401);
+			expect(bodyStrict.json).toMatchObject({ error: 'invalid_client' });
+
+			const basicStrict = await token(
+				tokenPath,
+				{ grant_type: 'client_credentials' },
+				basic(clientId, secret as string)
+			);
+			expect(basicStrict.status).toBe(200);
 		});
 	});
 });

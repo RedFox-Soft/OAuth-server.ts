@@ -293,6 +293,29 @@ class LoginPromt extends Prompt {
 			details: (oidc) => ({ acr_values: oidc.params.acr_values })
 		},
 		{
+			reason: 'step_up_acr_values',
+			description: 'requested ACR could not be obtained',
+			/*
+			 * RFC 9470 §4: an OAuth 2.0 step-up request (no `openid` scope) carrying `acr_values` binds to the
+			 * requested authentication context class values; if the sign-in cannot satisfy any of them, the AS
+			 * MUST fail with `unmet_authentication_requirements` rather than silently issuing a weaker token.
+			 * OIDC requests (`scope` includes `openid`) keep OIDC Core §3.1.2.1's voluntary semantics unless
+			 * `ipsieSl1.enabled` or `claims.id_token.acr.essential` applies above.
+			 */
+			error: 'unmet_authentication_requirements',
+			check: (oidc) => {
+				const values = oidc.params.acr_values;
+				if (
+					typeof values !== 'string' ||
+					oidc.params.scope?.split(' ').includes('openid')
+				) {
+					return false;
+				}
+				return !satisfiesAny(values.split(' '), judgedAcr(oidc));
+			},
+			details: (oidc) => ({ acr_values: oidc.params.acr_values })
+		},
+		{
 			reason: 'app_passkey',
 			description: REQUIRE_PASSKEY_DESCRIPTION,
 			/*

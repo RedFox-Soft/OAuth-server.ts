@@ -1,6 +1,18 @@
-import { describe, beforeAll, it, expect } from 'bun:test';
+import {
+	describe,
+	beforeAll,
+	afterEach,
+	it,
+	expect,
+	mock,
+	spyOn
+} from 'bun:test';
+import { X509Certificate } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import bootstrap, { seedAccount } from '../test_helper.js';
+import { ApplicationConfig } from 'lib/configs/application.js';
+import { OIDCContext } from 'lib/helpers/oidc_context.js';
 import { shaped } from 'test/shape.js';
 import {
 	JWT_DPOP,
@@ -14,6 +26,11 @@ import {
 	present,
 	type Enterprise
 } from '../assertion_grants/helpers.js';
+
+const CLIENT_CERT = new X509Certificate(
+	readFileSync('./test/jwks/client.crt', { encoding: 'ascii' })
+);
+const CLIENT_CERT_S256 = 'A4DtL2JmUMhAsvJj5tKyn64SqzmuXbMrJa0n761y5v0';
 
 const DOCS = 'https://mcp.docs.pop.example/mcp';
 const SUBJECT = '00u-linked';
@@ -109,5 +126,99 @@ describe('an ID-JAG bound to a DPoP key', () => {
 
 		expect(res.status).toBe(400);
 		expect(shaped(OAuthError, res.error?.value).error).toBe('invalid_grant');
+	});
+
+	it('accepts a DPoP-bound ID-JAG from a public client without separate client authentication (ID-JAG -06)', async () => {
+		const { keypair, thumbprint } = await dpopKey();
+		const assertion = await idJag(acme.stub, {
+			client_id: 'spa',
+			sub: SUBJECT,
+			resource: DOCS,
+			scope: 'docs.read',
+			cnf: { jkt: thumbprint }
+		});
+
+		const res = await present({
+			assertion,
+			clientId: 'spa',
+			secret: null,
+			dpop: await dpopProof(keypair)
+		});
+
+		expect(res.status).toBe(200);
+		expect(shaped(TokenBody, res.data).token_type).toBe('DPoP');
+	});
+});
+
+describe('an ID-JAG bound to an mTLS client certificate (ID-JAG -06)', () => {
+	let acme: Enterprise;
+
+	beforeAll(async () => {
+		await bootstrap(import.meta.url, { config: 'id_jag_receiving' });
+		await declareApi(DOCS, ['docs.read']);
+		acme = await enterprise('mtls-pop');
+		seedAccount('person-mtls', {
+			email: 'person-mtls@acme.example',
+			federated: [
+				{ providerId: acme.provider.id, sub: SUBJECT, linkedAt: new Date() }
+			]
+		});
+	});
+
+	afterEach(() => {
+		mock.restore();
+		ApplicationConfig['mTLS.enabled'] = false;
+	});
+
+	async function certBound(clientId = 'agent', thumbprint = CLIENT_CERT_S256) {
+		return idJag(acme.stub, {
+			client_id: clientId,
+			sub: SUBJECT,
+			resource: DOCS,
+			scope: 'docs.read',
+			cnf: { 'x5t#S256': thumbprint }
+		});
+	}
+
+	it('is refused with invalid_grant when no client certificate is presented', async () => {
+		ApplicationConfig['mTLS.enabled'] = true;
+
+		const res = await present({ assertion: await certBound() });
+
+		expect(res.status).toBe(400);
+		expect(shaped(OAuthError, res.error?.value).error).toBe('invalid_grant');
+	});
+
+	it('is refused with invalid_grant when the client certificate thumbprint does not match', async () => {
+		ApplicationConfig['mTLS.enabled'] = true;
+		spyOn(OIDCContext.prototype, 'getClientCertificate').mockReturnValue(
+			CLIENT_CERT
+		);
+
+		const res = await present({
+			assertion: await certBound('agent', 'wrong-thumbprint')
+		});
+
+		expect(res.status).toBe(400);
+		expect(shaped(OAuthError, res.error?.value).error).toBe('invalid_grant');
+	});
+
+	it('is accepted for both confidential and public clients when the certificate matches', async () => {
+		ApplicationConfig['mTLS.enabled'] = true;
+		spyOn(OIDCContext.prototype, 'getClientCertificate').mockReturnValue(
+			CLIENT_CERT
+		);
+
+		const confidential = await present({
+			assertion: await certBound('agent')
+		});
+		expect(confidential.status).toBe(200);
+
+		const publicClient = await present({
+			assertion: await certBound('spa'),
+			clientId: 'spa',
+			secret: null
+		});
+		expect(publicClient.status).toBe(200);
 	});
 });

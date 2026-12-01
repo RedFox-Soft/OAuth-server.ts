@@ -16,6 +16,8 @@ import {
 	codeRequiredAndMissing,
 	REQUIRE_CODE_DESCRIPTION
 } from '../../client_policy/require_code.ts';
+import { ApplicationConfig } from '../../configs/application.js';
+import certificateThumbprint from '../../helpers/certificate_thumbprint.js';
 import { JWT_DPOP_GRANT } from '../../consts/assertion_grants.js';
 import ResourceServer from '../../helpers/resource_server.js';
 import type { DPoPProof } from 'lib/helpers/validate_dpop.js';
@@ -120,18 +122,6 @@ export async function jwtBearer(
 	const { client } = oidc;
 
 	/*
-	 * Deliberately stricter than the MCP profile, which lets a metadata-document client present an ID-JAG
-	 * without authenticating (MCP enterprise-managed authorization §5): ID-JAG §9.1 confines the profile to
-	 * confidential clients, and the `client_id` an ID-JAG binds is a value anyone can claim when nobody is
-	 * authenticated. The confidential-only list is not enforced at /token, so each grant checks.
-	 */
-	if (client.tokenEndpointAuthMethod === 'none') {
-		throw new UnauthorizedClient(
-			'the JWT bearer grant requires a client that authenticates'
-		);
-	}
-
-	/*
 	 * An application that requires a code (specs/127) is reached only through a sign-in here in which the person typed
 	 * one. An outside issuer's assertion is not such a sign-in, whatever it says about its own second factor.
 	 */
@@ -154,20 +144,53 @@ export async function jwtBearer(
 	);
 
 	/*
-	 * ID-JAG §9.8.1.2: an assertion bound to a key is redeemable only with a proof by that key, and `jwt-dpop`
-	 * exists only for bound assertions (draft-parecki-oauth-jwt-dpop-grant §4). A proof sent with an unbound
-	 * assertion still binds the token (ID-JAG §9.8.1.2.3), below.
+	 * ID-JAG -06: an assertion bound to a key — DPoP (`cnf.jkt`) or mutual TLS (`cnf.x5t#S256`) — is
+	 * redeemable only with a proof by that key, and `jwt-dpop` exists only for DPoP-bound assertions.
+	 * A proof sent with an unbound assertion still binds the resulting token below.
 	 */
 	const cnf: unknown = verified.claims.cnf;
 	const jkt =
 		typeof cnf === 'object' && cnf !== null && 'jkt' in cnf
 			? cnf.jkt
 			: undefined;
+	const x5t =
+		typeof cnf === 'object' && cnf !== null && 'x5t#S256' in cnf
+			? cnf['x5t#S256']
+			: undefined;
 	if (jkt === undefined && oidc.params.grant_type === JWT_DPOP_GRANT) {
 		throw new InvalidGrant('assertion:unbound');
 	}
-	if (jkt !== undefined && (!dPoP || dPoP.thumbprint !== jkt)) {
+	if (
+		jkt !== undefined &&
+		(typeof jkt !== 'string' || !dPoP || dPoP.thumbprint !== jkt)
+	) {
 		throw new InvalidGrant('assertion:proof');
+	}
+	const boundCert =
+		x5t !== undefined && ApplicationConfig['mTLS.enabled']
+			? oidc.getClientCertificate()
+			: undefined;
+	if (
+		x5t !== undefined &&
+		(typeof x5t !== 'string' ||
+			!boundCert ||
+			certificateThumbprint(boundCert) !== x5t)
+	) {
+		throw new InvalidGrant('assertion:proof');
+	}
+
+	/*
+	 * ID-JAG -06: a key-bound ID-JAG (DPoP or mTLS, verified above) proves key possession in place of
+	 * separate client authentication at the resource authorization server. An unbound ID-JAG or a plain
+	 * assertion still requires a client that authenticates, because an unauthenticated caller can claim
+	 * any `client_id` at will.
+	 */
+	const keyBoundIdJag =
+		verified.profile === 'id-jag' && (jkt !== undefined || x5t !== undefined);
+	if (client.tokenEndpointAuthMethod === 'none' && !keyBoundIdJag) {
+		throw new UnauthorizedClient(
+			'the JWT bearer grant requires a client that authenticates or a key-bound ID-JAG'
+		);
 	}
 
 	const identifier = chosenResource(
@@ -238,7 +261,9 @@ export async function jwtBearer(
 	});
 	token.resourceServer = resourceServer;
 
-	if (client.tlsClientCertificateBoundAccessTokens) {
+	if (boundCert) {
+		token.setThumbprint('x5t', boundCert);
+	} else if (client.tlsClientCertificateBoundAccessTokens) {
 		const cert = oidc.getClientCertificate();
 		if (!cert) {
 			throw new InvalidGrant('mutual TLS client certificate not provided');

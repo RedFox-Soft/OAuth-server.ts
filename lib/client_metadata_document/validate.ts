@@ -1,3 +1,5 @@
+import { ApplicationConfig } from '../configs/application.js';
+import { deriveClientAuthMethods } from '../configs/discoverySupport.js';
 import { snakeToCanonical } from '../models/client/wire.js';
 import { isLoopbackRedirect } from './identifier.js';
 
@@ -10,9 +12,9 @@ import { isLoopbackRedirect } from './identifier.js';
  *
  * Also deliberately separate from `validateClient`. This checks the rules that come from the document
  * *being* a document — the identifier equality, the required properties, the forbidden authentication
- * methods — and hands back plain metadata. Whether that metadata makes a usable client is the client
- * model's own question, asked afterwards, so a document cannot bypass a single check a registered
- * client faces.
+ * methods, and auth method negotiation (draft-03 §5) — and hands back plain metadata. Whether that
+ * metadata makes a usable client is the client model's own question, asked afterwards, so a document
+ * cannot bypass a single check a registered client faces.
  */
 
 export type DocumentFailure =
@@ -21,6 +23,9 @@ export type DocumentFailure =
 	| 'missing_property'
 	| 'identifier_mismatch'
 	| 'bad_redirect_uris'
+	| 'bad_auth_methods'
+	| 'auth_method_mismatch'
+	| 'unsupported_auth_method'
 	| 'symmetric_secret'
 	| 'secret_published'
 	| 'missing_jwks';
@@ -51,7 +56,10 @@ function usesSymmetricSecret(method: string): boolean {
 
 export function validateClientDocument(
 	body: string,
-	identifier: string
+	identifier: string,
+	supportedAuthMethods: readonly string[] = deriveClientAuthMethods(
+		ApplicationConfig
+	)
 ): DocumentResult {
 	let parsed: unknown;
 	try {
@@ -97,24 +105,6 @@ export function validateClientDocument(
 		return { ok: false, reason: 'bad_redirect_uris' };
 	}
 
-	const method = document.token_endpoint_auth_method;
-	if (typeof method === 'string') {
-		if (usesSymmetricSecret(method)) {
-			return { ok: false, reason: 'symmetric_secret' };
-		}
-		/*
-		 * A key-proving method with no published key location would be accepted here and then fail at
-		 * the token endpoint, where an operator has no way to trace the refusal back to the document.
-		 */
-		if (
-			method === 'private_key_jwt' &&
-			typeof document.jwks_uri !== 'string' &&
-			document.jwks === undefined
-		) {
-			return { ok: false, reason: 'missing_jwks' };
-		}
-	}
-
 	/*
 	 * §4.1: the secret properties "MUST NOT be used", listed beside private key material, which the client
 	 * model refuses too. Refused rather than dropped: a document that publishes a secret was written by
@@ -129,13 +119,76 @@ export function validateClientDocument(
 	}
 
 	/*
-	 * No shared secret can exist for a document client, so the registration default — a secret method —
-	 * could only ever fail, and it failed as a metadata error nobody at `/auth` could read. A document that
-	 * names no method describes a public client.
+	 * Draft -03 §5 (Client Authentication):
+	 * - `token_endpoint_auth_methods_supported` (array) is RECOMMENDED; `token_endpoint_auth_method`
+	 *   (string) is retained for backwards compatibility.
+	 * - When both are present, `token_endpoint_auth_method` MUST appear in `token_endpoint_auth_methods_supported`.
+	 * - Shared symmetric secret methods (`client_secret_*`) MUST NOT be used in either property.
+	 * - The authorization server selects a mutually supported method (in client preference order) and
+	 *   MUST reject the client if it supports none of the declared methods.
+	 * - When neither property is present, the method defaults to `none`.
 	 */
-	if (document.token_endpoint_auth_method === undefined) {
-		document.token_endpoint_auth_method = 'none';
+	const rawMethods = document.token_endpoint_auth_methods_supported;
+	const rawMethod = document.token_endpoint_auth_method;
+	const supported = new Set(supportedAuthMethods);
+
+	let declaredMethods: string[] | undefined;
+	if (rawMethods !== undefined) {
+		if (
+			!Array.isArray(rawMethods) ||
+			rawMethods.length === 0 ||
+			rawMethods.some(
+				(entry) => typeof entry !== 'string' || entry.trim().length === 0
+			)
+		) {
+			return { ok: false, reason: 'bad_auth_methods' };
+		}
+		if (rawMethods.some((entry: string) => usesSymmetricSecret(entry))) {
+			return { ok: false, reason: 'symmetric_secret' };
+		}
+		declaredMethods = rawMethods as string[];
 	}
+
+	if (rawMethod !== undefined) {
+		if (typeof rawMethod !== 'string' || rawMethod.trim().length === 0) {
+			return { ok: false, reason: 'bad_auth_methods' };
+		}
+		if (usesSymmetricSecret(rawMethod)) {
+			return { ok: false, reason: 'symmetric_secret' };
+		}
+		if (declaredMethods && !declaredMethods.includes(rawMethod)) {
+			return { ok: false, reason: 'auth_method_mismatch' };
+		}
+	}
+
+	let chosenMethod: string | undefined;
+	if (declaredMethods) {
+		chosenMethod = declaredMethods.find((entry) => supported.has(entry));
+	} else if (typeof rawMethod === 'string') {
+		chosenMethod = supported.has(rawMethod) ? rawMethod : undefined;
+	} else {
+		chosenMethod = supported.has('none') ? 'none' : undefined;
+	}
+
+	if (!chosenMethod) {
+		return { ok: false, reason: 'unsupported_auth_method' };
+	}
+
+	/*
+	 * A key-proving method with no published key location would be accepted here and then fail at
+	 * the token endpoint, where an operator has no way to trace the refusal back to the document.
+	 */
+	if (
+		(chosenMethod === 'private_key_jwt' ||
+			chosenMethod === 'self_signed_tls_client_auth') &&
+		typeof document.jwks_uri !== 'string' &&
+		document.jwks === undefined
+	) {
+		return { ok: false, reason: 'missing_jwks' };
+	}
+
+	document.token_endpoint_auth_method = chosenMethod;
+	delete document.token_endpoint_auth_methods_supported;
 
 	/*
 	 * A document that names no application type and offers only plain-http loopback redirect targets describes a

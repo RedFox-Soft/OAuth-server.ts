@@ -55,13 +55,12 @@ describe('requests without the openid scope', () => {
 	describe('openid scope gated parameters', () => {
 		// Each value must be well-formed enough to clear the TypeBox query-schema
 		// validation so the request actually reaches the openid-scope gate under
-		// test. `max_age` must be numeric; `claims` must be an object/ObjectString.
+		// test. `claims` must be an object/ObjectString.
+		// `acr_values` and `max_age` are allowed without `openid` per RFC 9470 §4.
 		const gatedValues = {
-			acr_values: 'foo',
 			claims: { id_token: { email: null } },
 			claims_locales: 'foo',
 			id_token_hint: 'foo',
-			max_age: 300,
 			nonce: 'foo'
 		};
 		Object.entries(gatedValues).forEach(([param, value]) => {
@@ -124,6 +123,60 @@ describe('requests without the openid scope', () => {
 					`openid scope must be requested for clients with ${clientProperty}`
 				);
 			});
+		});
+	});
+
+	describe('RFC 9470 step-up parameters without openid scope', () => {
+		beforeEach(() => {
+			/* Restore promptPending so prompt=none and login checks execute normally. */
+			mock.restore();
+		});
+
+		async function loginWithAcr(acr: string) {
+			const cookie = await setup.login({ scope: 'api:read' });
+			TestAdapter.for('Session').syncUpdate(setup.getSessionId(), { acr });
+			return cookie;
+		}
+
+		it('accepts max_age without openid scope and forces login when max_age=0', async function () {
+			const cookie = await loginWithAcr(configuration.acrMap.password);
+			const auth = new AuthorizationRequest({
+				scope: 'api:read',
+				max_age: 0,
+				prompt: 'none'
+			});
+
+			const { response } = await getAuth(auth, cookie);
+
+			expect(response.status).toBe(303);
+			auth.validateError(response, 'login_required');
+		});
+
+		it('accepts acr_values without openid scope when the session satisfies it', async function () {
+			const cookie = await loginWithAcr(configuration.acrMap.password);
+			const auth = new AuthorizationRequest({
+				scope: 'api:read',
+				acr_values: configuration.acrMap.password
+			});
+
+			const { response } = await getAuth(auth, cookie);
+
+			expect(response.status).toBe(303);
+			auth.validatePresence(response, ['code', 'state']);
+		});
+
+		it('returns unmet_authentication_requirements when acr_values without openid cannot be satisfied', async function () {
+			const cookie = await loginWithAcr(configuration.acrMap.password);
+			const auth = new AuthorizationRequest({
+				scope: 'api:read',
+				acr_values: configuration.acrMap.multi_factor,
+				prompt: 'none'
+			});
+
+			const { response } = await getAuth(auth, cookie);
+
+			expect(response.status).toBe(303);
+			auth.validateError(response, 'unmet_authentication_requirements');
 		});
 	});
 
