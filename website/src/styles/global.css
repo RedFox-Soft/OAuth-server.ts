@@ -175,29 +175,30 @@
 }
 
 /*
- * Language switching (src/components/LanguageSwitch.astro, src/i18n/language-script.ts). Everything
- * offered to a translated-language reader starts `hidden`; the head script stamps <html> with the
- * reader's language before the body is parsed, and these rules reveal exactly the one item for it.
- * Without the script none of them match, which is how an English reader — or anyone with scripts
- * off — gets the page as it always was.
+ * Language switching (src/components/LanguageSwitch.astro, src/i18n/language-script.ts).
+ * Language links are always visible and crawlable; only the "English-only" notice on untranslated
+ * pages stays hidden unless the head script detects a browser whose first language has a translation.
  */
-html:not([data-lang-offer]) .lang-switch:has(> a[hidden]) {
-	display: none !important;
+.lang-switch summary {
+	list-style: none;
 }
-html[data-lang-offer='ru'] [data-lang-switch='ru'][hidden],
-html[data-lang-offer='zh-cn'] [data-lang-switch='zh-cn'][hidden] {
-	display: inline-block;
+.lang-switch summary::-webkit-details-marker {
+	display: none;
 }
-.lang-notice {
+.lang-switch-menu {
+	list-style: none;
+	margin: 0;
+	padding: 0.25rem;
+}
+.lang-notice,
+[data-english-only-notice] {
 	display: none;
 }
 html[data-english-only] .lang-notice {
 	display: block;
 }
-html[data-english-only][data-lang-offer='ru']
-	[data-english-only-notice='ru'][hidden],
-html[data-english-only][data-lang-offer='zh-cn']
-	[data-english-only-notice='zh-cn'][hidden] {
+html[data-english-only='ru'] [data-english-only-notice='ru'],
+html[data-english-only='zh-cn'] [data-english-only-notice='zh-cn'] {
 	display: inline;
 }
 

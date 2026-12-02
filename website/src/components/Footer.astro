@@ -4,15 +4,25 @@ import Brand from './Brand.astro';
 import { CLOUD_SIGN_UP, CLOUD_SIGN_UP_REL } from '../data/cloud.ts';
 import { loadVersion } from '../data/version';
 import { chrome } from '../i18n/chrome.ts';
-import { localizedHref, localizedRoute } from '../i18n/locale.ts';
-import type { LocaleKey } from '../data/seo.ts';
+import { alternatesFor, localizedHref, localizedRoute } from '../i18n/locale.ts';
+import { LOCALES, normaliseRoute, type LocaleKey } from '../data/seo.ts';
 
 interface Props {
 	locale?: LocaleKey;
 }
 const { locale = 'en' } = Astro.props;
-const t = chrome(locale).footer;
+const chromeMessages = chrome(locale);
+const t = chromeMessages.footer;
 const v = loadVersion();
+
+const route = normaliseRoute(Astro.url.pathname);
+const routeAlternates = new Map(
+	(await alternatesFor(route)).map((alternate) => [alternate.locale.key, alternate.href])
+);
+const footerLanguages = LOCALES.map((item) => ({
+	locale: item,
+	href: routeAlternates.get(item.key) ?? localizedRoute('/', item.key)
+}));
 
 /*
  * The comparisons are listed individually rather than behind one "Compare" link. They target the
@@ -106,10 +116,40 @@ const columns = await Promise.all(
 		<div
 			class="mt-10 flex flex-col gap-4 border-t border-gray-200 pt-6 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between"
 		>
-			<Brand
-				size={24}
-				href={localizedRoute('/', locale)}
-			/>
+			<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+				<Brand
+					size={24}
+					href={localizedRoute('/', locale)}
+				/>
+				<nav
+					aria-label={chromeMessages.ariaLanguage}
+					class="flex flex-wrap items-center gap-3 text-sm"
+				>
+					{
+						footerLanguages.map((item) =>
+							item.locale.key === locale ? (
+								<span
+									aria-current="page"
+									lang={item.locale.lang}
+									class="font-semibold text-gray-900 dark:text-gray-100"
+								>
+									{item.locale.label}
+								</span>
+							) : (
+								<a
+									href={item.href}
+									hreflang={item.locale.lang}
+									lang={item.locale.lang}
+									data-lang-switch={item.locale.key}
+									class="text-gray-600 transition-colors hover:text-accent-700 dark:text-gray-400 dark:hover:text-accent-200"
+								>
+									{item.locale.label}
+								</a>
+							)
+						)
+					}
+				</nav>
+			</div>
 			<div class="text-sm text-gray-600 dark:text-gray-400">
 				<p>{t.about}</p>
 				<p class="mt-1">{t.siteVersion(v.lastTag, v.commit, v.unreleased)}</p>
