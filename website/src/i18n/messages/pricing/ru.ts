@@ -1,9 +1,9 @@
 import type english from './en.ts';
 
-export const source = 'c4f3006611ca';
+export const source = '77be8a564089';
 
 export default {
-	title: 'Цены и тарифы',
+	title: 'Тарифы: бесплатное облако и self-hosted',
 	description:
 		'FoxAuth Cloud бесплатен на время беты, без лимита пользователей. Enterprise, отдельный экземпляр, только по приглашению.',
 	eyebrow: 'Цены',

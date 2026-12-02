@@ -39,6 +39,7 @@ export interface ImageRecord {
 
 export type StructuredType =
 	| 'Organization'
+	| 'WebSite'
 	| 'SoftwareApplication'
 	| 'TechArticle'
 	| 'BlogPosting'

@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '5e08f29ecbef';
+export const source = 'a948801a0e6c';
 
 const plural = new Intl.PluralRules('ru');
 
@@ -13,11 +13,12 @@ function sourceCount(count: number): string {
 }
 
 export default {
-	title: 'Сравнение FoxAuth с Keycloak, Auth0 и другими',
+	title: 'Альтернатива Auth0, Keycloak и Ory Hydra',
 	description:
 		'Как FoxAuth соотносится с Keycloak, Auth0, Zitadel, authentik и Ory Hydra по хостингу, протоколам, администрированию и лицензии, с датой и источниками.',
 	eyebrow: 'Сравнение',
-	heading: 'Сверено с документацией каждого продукта.',
+	heading:
+		'Сравнение FoxAuth с Auth0, Keycloak, Ory Hydra, Zitadel и authentik.',
 	lead: 'В каждом сравнении перечислены страницы, которые мы прочитали, и дата, когда мы их читали. Если документация продукта не отвечала на вопрос, в строке так и написано: «not documented». Мы не гадаем.',
 	shortVersion: {
 		eyebrow: 'Если коротко',

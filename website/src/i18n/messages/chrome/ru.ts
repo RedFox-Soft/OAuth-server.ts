@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '294dd3facb68';
+export const source = '85bb7fbb612d';
 
 export default {
 	skipToContent: 'Перейти к содержанию',
@@ -28,6 +28,7 @@ export default {
 		features: 'Возможности',
 		pricing: 'Цены',
 		compare: 'Сравнение',
+		compareWith: (competitor: string) => `FoxAuth vs ${competitor}`,
 		blog: 'Блог',
 		getStarted: 'Начало работы',
 		deploy: 'Развёртывание',

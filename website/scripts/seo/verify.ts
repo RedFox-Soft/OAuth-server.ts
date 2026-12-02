@@ -24,6 +24,7 @@ import type { PageRecord, VerificationResult } from './types.ts';
 
 const STRUCTURED_TYPES = new Set([
 	'Organization',
+	'WebSite',
 	'SoftwareApplication',
 	'TechArticle',
 	'BlogPosting',
@@ -33,6 +34,7 @@ const STRUCTURED_TYPES = new Set([
 
 const REQUIRED_PROPS: Record<string, string[]> = {
 	Organization: ['name', 'url', 'logo'],
+	WebSite: ['name', 'url'],
 	SoftwareApplication: [
 		'name',
 		'applicationCategory',

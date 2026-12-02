@@ -12,6 +12,9 @@ interface Props {
 	title: string;
 	description: string;
 	image?: string;
+	ogType?: 'website' | 'article';
+	publishedTime?: string;
+	modifiedTime?: string;
 	jsonLd?: JsonLd | JsonLd[];
 	noindex?: boolean;
 	breadcrumbLeaf?: string;
@@ -23,6 +26,9 @@ const {
 	title,
 	description,
 	image,
+	ogType,
+	publishedTime,
+	modifiedTime,
 	jsonLd,
 	noindex,
 	breadcrumbLeaf,
@@ -44,6 +50,9 @@ const t = chrome(locale);
 			title={title}
 			description={description}
 			image={image}
+			ogType={ogType}
+			publishedTime={publishedTime}
+			modifiedTime={modifiedTime}
 			jsonLd={jsonLd}
 			noindex={noindex}
 			breadcrumbLeaf={breadcrumbLeaf}

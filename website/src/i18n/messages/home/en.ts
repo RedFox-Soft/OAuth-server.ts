@@ -7,20 +7,22 @@ export interface HomeFacts {
 }
 
 export default {
-	title: 'FoxAuth: the authorization server for the agent era',
+	title: 'FoxAuth: Self-Hosted OAuth 2.1, OIDC & MCP Auth Server',
 	description:
-		'One server for sign-in, APIs and AI agents: OAuth 2.1 and OpenID Connect, free on FoxAuth Cloud for up to 1,000,000 monthly active users per project.',
+		'Self-hosted & cloud OAuth 2.1, OpenID Connect and MCP authorization server in TypeScript. Free beta cloud with no user limits, or run on your servers.',
+	structuredOffer:
+		'Free on FoxAuth Cloud during the beta, with no limit on monthly active users, or free to run on your own servers',
 	hero: {
 		eyebrow: 'OAuth 2.1 · OpenID Connect · MCP',
-		heading: 'One server for your users, your APIs and your AI agents.',
-		lead: 'FoxAuth handles sign-in, enterprise identity providers, directory sync, banking-grade token security and authorization for AI agents. Behind these features are 30 standards that take a team years to build, and all of them are already built and tested. Start free on FoxAuth Cloud with up to 1,000,000 monthly active users per project, or run the server yourself.',
+		heading: 'OAuth 2.1 & OpenID Connect server for users, APIs and AI agents.',
+		lead: 'FoxAuth handles sign-in, enterprise identity providers, directory sync, banking-grade token security and authorization for AI agents. Behind these features are 30 standards that take a team years to build, and all of them are already built and tested. Start free on FoxAuth Cloud during the beta with no user limits, or run the server yourself.',
 		getStarted: 'Run it yourself',
 		freeAccount: 'Create a free account',
 		github: 'View on GitHub',
 		guideLead: 'Not sure which setup you need?',
 		guideLink: 'Answer two questions',
 		specifications: '30 specifications',
-		freeUsers: '1,000,000 MAU free',
+		freeUsers: 'Free beta · no user limit',
 		quickstartCaption: 'Two commands and a browser tab',
 		givesHeading: 'What those two commands give you',
 		gives: [
@@ -135,10 +137,16 @@ export default {
 		protectButton: 'Protect your MCP server',
 		allTools: (tools: number) => `All ${tools} MCP tools`
 	},
+	fromBlog: {
+		eyebrow: 'From the blog',
+		heading: 'Notes from building OAuth 2.1 and MCP in practice.',
+		lead: 'Deep dives on MCP protected resources, sender-constrained tokens and enterprise logout.',
+		allArticles: 'All blog articles'
+	},
 	start: {
 		eyebrow: 'Start',
 		heading: 'Start free, today.',
-		lead: 'Create a free account on FoxAuth Cloud, with up to 1,000,000 monthly active users per project, or run the server yourself this afternoon. Paid cloud plans are in development.',
+		lead: 'Create a free account on FoxAuth Cloud during the beta, with no limit on monthly active users, or run the server yourself this afternoon. Paid cloud plans are in development.',
 		freeAccount: 'Create a free account',
 		getStarted: 'Run it yourself',
 		docs: 'Read the docs'

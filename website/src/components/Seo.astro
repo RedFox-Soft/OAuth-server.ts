@@ -24,6 +24,9 @@ interface Props {
 	title: string;
 	description: string;
 	image?: string;
+	ogType?: 'website' | 'article';
+	publishedTime?: string;
+	modifiedTime?: string;
 	/* One block or several; breadcrumbs are added automatically below the top level. */
 	jsonLd?: JsonLd | JsonLd[];
 	/* Overrides the shared list — only for a page kept out of search for a reason of its own. */
@@ -32,7 +35,18 @@ interface Props {
 	breadcrumbLeaf?: string;
 	locale?: LocaleKey;
 }
-const { title, description, image, jsonLd, noindex, breadcrumbLeaf, locale = 'en' } = Astro.props;
+const {
+	title,
+	description,
+	image,
+	ogType = 'website',
+	publishedTime,
+	modifiedTime,
+	jsonLd,
+	noindex,
+	breadcrumbLeaf,
+	locale = 'en'
+} = Astro.props;
 
 const route = normaliseRoute(Astro.url.pathname);
 const canonical = new URL(route, Astro.site);
@@ -155,8 +169,24 @@ const plausible = import.meta.env.PUBLIC_PLAUSIBLE_DOMAIN;
 }
 <meta
 	property="og:type"
-	content="website"
+	content={ogType}
 />
+{
+	ogType === 'article' && publishedTime && (
+		<meta
+			property="article:published_time"
+			content={publishedTime}
+		/>
+	)
+}
+{
+	ogType === 'article' && modifiedTime && (
+		<meta
+			property="article:modified_time"
+			content={modifiedTime}
+		/>
+	)
+}
 <meta
 	property="og:site_name"
 	content="FoxAuth"

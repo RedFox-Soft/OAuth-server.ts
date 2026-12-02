@@ -1,12 +1,12 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '53295a62b05a';
+export const source = '3464c304ffbb';
 
 export default {
-	title: 'Что вам нужно?',
+	title: 'Гид по OAuth 2.1 и OIDC: выберите схему входа',
 	description:
-		'Ответьте на два вопроса и узнайте, какая схема входа вам подходит: что происходит на каждом шаге, что видит человек и какая кнопка всё настроит.',
+		'Интерактивный подбор схемы входа OAuth 2.1, OpenID Connect, passkeys, SCIM и MCP: два вопроса, пошаговая диаграмма и настройка в один клик.',
 	lead: 'Два вопроса, одна картинка и одна кнопка, которая всё настроит.',
 	tabs: {
 		legend: 'Раздел руководства',

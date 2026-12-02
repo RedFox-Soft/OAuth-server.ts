@@ -1,14 +1,14 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '5e08f29ecbef';
+export const source = 'a948801a0e6c';
 
 export default {
-	title: '与 Keycloak、Auth0 等对比',
+	title: 'Auth0 与 Keycloak 替代',
 	description:
 		'FoxAuth 与 Keycloak、Auth0、Zitadel、authentik 和 Ory Hydra 在托管、协议、管理和许可上的对比，注明日期和来源。',
 	eyebrow: '对比',
-	heading: '对照每个产品自己的文档核实。',
+	heading: 'FoxAuth 与 Auth0、Keycloak、Ory Hydra、Zitadel 和 authentik 对比。',
 	lead: '每篇对比都列出我们查阅过的页面和查阅日期。如果某个产品的文档没有回答某个问题，对应的行会写「not documented」（未记载）。我们不做猜测。',
 	shortVersion: {
 		eyebrow: '简而言之',

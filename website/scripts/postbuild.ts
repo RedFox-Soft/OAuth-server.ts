@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { SITE_ORIGIN, normaliseRoute } from '../src/data/seo.ts';
 import { backendLabels } from '../src/data/storage.ts';
 import { collectPages } from './seo/collect.ts';
@@ -8,6 +9,7 @@ import { writeImageSitemap } from './seo/image_sitemap.ts';
 import { writeLlmsFiles } from './seo/llms.ts';
 import { writeMarkdownAlternates } from './seo/markdown.ts';
 import { freshnessReport, freshnessWarning } from './seo/freshness.ts';
+import { resolveSiteRoot } from './seo/sources.ts';
 import { report, verify } from './seo/verify.ts';
 
 /*
@@ -45,6 +47,12 @@ async function main(): Promise<void> {
 
 	const alternates = await writeMarkdownAlternates(DIST, pages);
 	console.log(`seo: ${alternates} Markdown alternates`);
+
+	await sharp(join(resolveSiteRoot(), 'public', 'logo.svg'), { density: 300 })
+		.resize(512, 512)
+		.png()
+		.toFile(join(DIST, 'logo.png'));
+	console.log('seo: logo.png (512x512)');
 
 	/*
 	 * Cards are rendered here, not in the pre-build capture, because the page set is only known once

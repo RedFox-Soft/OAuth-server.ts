@@ -178,6 +178,7 @@ export const SECTION_ORDER: readonly SectionName[] = [
 
 export type StructuredType =
 	| 'Organization'
+	| 'WebSite'
 	| 'SoftwareApplication'
 	| 'TechArticle'
 	| 'BlogPosting'
@@ -295,7 +296,7 @@ export const STRUCTURED_COVERAGE: readonly CoverageEntry[] = [
 	{
 		prefix: '/',
 		exact: true,
-		requires: ['Organization', 'SoftwareApplication'],
+		requires: ['Organization', 'WebSite', 'SoftwareApplication'],
 		reason: 'The one page that says who publishes this and what the product is.'
 	}
 ];

@@ -5,11 +5,12 @@ import { rich } from '../../types.ts';
  * comes from each comparison's frontmatter, and in another language from messages/compareCards/.
  */
 export default {
-	title: 'Compare FoxAuth with Keycloak, Auth0 and others',
+	title: 'Auth0, Keycloak & Ory Hydra Alternatives',
 	description:
 		'How FoxAuth compares with Keycloak, Auth0, Zitadel, authentik and Ory Hydra on hosting, protocols, administration and licensing, dated and sourced.',
 	eyebrow: 'Compare',
-	heading: "Checked against each product's own documentation.",
+	heading:
+		'Compare FoxAuth with Auth0, Keycloak, Ory Hydra, Zitadel and authentik.',
 	lead: 'Each comparison lists the pages we read and the date we read them. Where a product\'s documentation did not answer a question, the row says "not documented". We do not guess.',
 	shortVersion: {
 		eyebrow: 'The short version',

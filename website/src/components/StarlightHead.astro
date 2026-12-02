@@ -34,12 +34,15 @@ const blocks: JsonLd[] = [
 		headline: title,
 		description,
 		canonical,
+		image: ogImage,
 		dateModified: lastmod,
 		inLanguage: fallback ? 'en' : Astro.locals.starlightRoute.lang
 	})
 ];
 const crumbs = crumbsFor(route, title);
 if (crumbs.length > 1) blocks.push(breadcrumbList(crumbs));
+
+const plausible = import.meta.env.PUBLIC_PLAUSIBLE_DOMAIN;
 ---
 
 <Default><slot /></Default>
@@ -73,6 +76,16 @@ if (crumbs.length > 1) blocks.push(breadcrumbList(crumbs));
 			set:html={JSON.stringify(block)}
 		/>
 	))
+}
+{
+	plausible && (
+		<script
+			is:inline
+			defer
+			data-domain={plausible}
+			src="https://plausible.io/js/script.js"
+		/>
+	)
 }
 {/* The language script, last as in Seo.astro: it reads the hreflang links above. */}
 <script

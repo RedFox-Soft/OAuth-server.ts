@@ -1,4 +1,10 @@
-import { SITE_ORIGIN, localeOf, stripLocale } from './seo.ts';
+import {
+	LOCALE_DEFINITIONS,
+	SITE_ORIGIN,
+	localeOf,
+	stripLocale,
+	type LocaleKey
+} from './seo.ts';
 import { chrome } from '../i18n/chrome.ts';
 
 /*
@@ -16,6 +22,14 @@ import { chrome } from '../i18n/chrome.ts';
  */
 
 const REPOSITORY = 'https://github.com/RedFox-Soft/OAuth-server.ts';
+const LOGO_PNG = new URL('/logo.png', SITE_ORIGIN).href;
+
+const PUBLISHER = {
+	'@type': 'Organization',
+	name: 'FoxAuth',
+	url: SITE_ORIGIN,
+	logo: { '@type': 'ImageObject', url: LOGO_PNG }
+};
 
 export interface JsonLd {
 	'@context': 'https://schema.org';
@@ -29,13 +43,26 @@ export function organization(): JsonLd {
 		'@type': 'Organization',
 		name: 'FoxAuth',
 		url: SITE_ORIGIN,
-		logo: new URL('/logo.svg', SITE_ORIGIN).href,
+		logo: LOGO_PNG,
 		sameAs: [REPOSITORY]
+	};
+}
+
+export function webSite(locale: LocaleKey = 'en'): JsonLd {
+	return {
+		'@context': 'https://schema.org',
+		'@type': 'WebSite',
+		name: 'FoxAuth',
+		alternateName: 'OAuth-server.ts',
+		url: new URL(locale === 'en' ? '/' : `/${locale}/`, SITE_ORIGIN).href,
+		inLanguage: LOCALE_DEFINITIONS[locale].lang
 	};
 }
 
 export interface SoftwareApplicationInput {
 	version?: string;
+	locale?: LocaleKey;
+	offerDescription?: string;
 }
 
 /*
@@ -43,7 +70,9 @@ export interface SoftwareApplicationInput {
  * without naming the licence in its own copy.
  */
 export function softwareApplication({
-	version
+	version,
+	locale = 'en',
+	offerDescription
 }: SoftwareApplicationInput): JsonLd {
 	return {
 		'@context': 'https://schema.org',
@@ -52,7 +81,8 @@ export function softwareApplication({
 		alternateName: 'OAuth-server.ts',
 		applicationCategory: 'SecurityApplication',
 		operatingSystem: 'Docker, Linux, macOS, Windows',
-		url: SITE_ORIGIN,
+		url: new URL(locale === 'en' ? '/' : `/${locale}/`, SITE_ORIGIN).href,
+		inLanguage: LOCALE_DEFINITIONS[locale].lang,
 		downloadUrl: REPOSITORY,
 		license: new URL('/license/', SITE_ORIGIN).href,
 		...(version ? { softwareVersion: version } : {}),
@@ -61,6 +91,7 @@ export function softwareApplication({
 			price: '0',
 			priceCurrency: 'USD',
 			description:
+				offerDescription ??
 				'Free on FoxAuth Cloud during the beta, with no limit on monthly active users, or free to run on your own servers'
 		}
 	};
@@ -71,6 +102,7 @@ export interface TechArticleInput {
 	headline: string;
 	description: string;
 	canonical: string;
+	image?: string;
 	dateModified?: string;
 	/* The page's <html lang>. */
 	inLanguage?: string;
@@ -80,6 +112,7 @@ export function techArticle({
 	headline,
 	description,
 	canonical,
+	image,
 	dateModified,
 	inLanguage
 }: TechArticleInput): JsonLd {
@@ -89,8 +122,9 @@ export function techArticle({
 		headline,
 		description,
 		url: canonical,
-		author: { '@type': 'Organization', name: 'FoxAuth' },
-		publisher: { '@type': 'Organization', name: 'FoxAuth' },
+		...(image ? { image } : {}),
+		author: { '@type': 'Organization', name: 'FoxAuth', url: SITE_ORIGIN },
+		publisher: PUBLISHER,
 		...(dateModified ? { dateModified } : {}),
 		...(inLanguage ? { inLanguage } : {})
 	};
@@ -101,6 +135,7 @@ export interface BlogPostingInput {
 	headline: string;
 	description: string;
 	canonical: string;
+	image?: string;
 	datePublished: string;
 	dateModified?: string;
 	inLanguage?: string;
@@ -117,6 +152,7 @@ export function blogPosting({
 	headline,
 	description,
 	canonical,
+	image,
 	datePublished,
 	dateModified,
 	inLanguage
@@ -127,8 +163,9 @@ export function blogPosting({
 		headline,
 		description,
 		url: canonical,
-		author: { '@type': 'Organization', name: 'FoxAuth' },
-		publisher: { '@type': 'Organization', name: 'FoxAuth' },
+		...(image ? { image } : {}),
+		author: { '@type': 'Organization', name: 'FoxAuth', url: SITE_ORIGIN },
+		publisher: PUBLISHER,
 		datePublished,
 		...(dateModified ? { dateModified } : {}),
 		...(inLanguage ? { inLanguage } : {})

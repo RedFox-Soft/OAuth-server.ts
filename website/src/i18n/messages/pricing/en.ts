@@ -9,7 +9,7 @@
  *    so "Yes, with caveats" is a failure — the caveats have to be in the sentence.
  */
 export default {
-	title: 'Pricing',
+	title: 'Pricing: Free Cloud & Self-Hosted OAuth 2.1',
 	description:
 		'FoxAuth Cloud is free during the beta, with no limit on users. Enterprise, an instance of your own, is by invitation.',
 	eyebrow: 'Pricing',

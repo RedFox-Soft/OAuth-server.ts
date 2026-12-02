@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolveSiteRoot } from './sources.ts';
 
 /*
  * Per-page last-modified dates, from git.
@@ -16,10 +16,7 @@ import { fileURLToPath } from 'node:url';
  * Results are cached, so the ~35 files cost one `git log` each per build.
  */
 
-// Not import.meta.dir/dirname: this module is also loaded from astro.config.mjs through Vite's
-// module runner, which inlines it without either.
-const HERE = fileURLToPath(new URL('.', import.meta.url));
-const ROOT = resolve(HERE, '../../..');
+const ROOT = resolve(resolveSiteRoot(), '..');
 
 export class MissingGitHistory extends Error {
 	constructor(file: string) {

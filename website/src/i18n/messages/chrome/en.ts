@@ -28,6 +28,7 @@ export default {
 		features: 'Features',
 		pricing: 'Pricing',
 		compare: 'Compare',
+		compareWith: (competitor: string) => `FoxAuth vs ${competitor}`,
 		blog: 'Blog',
 		getStarted: 'Get started',
 		deploy: 'Deploy',

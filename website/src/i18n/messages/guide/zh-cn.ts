@@ -1,12 +1,12 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '53295a62b05a';
+export const source = '3464c304ffbb';
 
 export default {
-	title: '你需要什么？',
+	title: 'OAuth 2.1 登录方案选择指南',
 	description:
-		'回答两个问题，看看哪种登录方案适合你：每一步发生什么、用户看到什么，以及一键完成设置的按钮。',
+		'交互式 OAuth 2.1、OIDC、通行密钥、SCIM 与 MCP 方案选择指南：回答两个问题，查看分步流程与一键配置。',
 	lead: '两个问题，一张图，一个按钮帮你完成设置。',
 	tabs: {
 		legend: '指南的哪一部分',

@@ -4,10 +4,11 @@ import Site from '../layouts/Site.astro';
 import Section from '../components/ui/Section.astro';
 import Eyebrow from '../components/ui/Eyebrow.astro';
 import Button from '../components/ui/Button.astro';
+import Card from '../components/ui/Card.astro';
 import StaleTranslationNotice from '../components/StaleTranslationNotice.astro';
-import { LOCALE_DEFINITIONS, SITE_ORIGIN, type LocaleKey } from '../data/seo.ts';
+import { LOCALE_DEFINITIONS, SITE_ORIGIN, cardSlug, type LocaleKey } from '../data/seo.ts';
 import { blogPosting } from '../data/structured.ts';
-import { effectiveDate, type BlogPost } from '../data/blog.ts';
+import { effectiveDate, publishedPosts, type BlogPost } from '../data/blog.ts';
 import { localizedHref, localizedRoute } from '../i18n/locale.ts';
 import { messagesFor } from '../i18n/messages.ts';
 import english from '../i18n/messages/blog/en.ts';
@@ -22,6 +23,7 @@ const t = messagesFor('blog', english, locale);
 const { Content } = await render(post.entry);
 const { title, description, publishedAt, updatedAt } = post.data;
 const route = localizedRoute(`/blog/${post.slug}/`, locale);
+const ogImage = new URL(`/og/${cardSlug(route)}.png`, SITE_ORIGIN).href;
 
 /*
  * `headline` is the visible h1 verbatim, because the guardrail checks every claimed string against
@@ -31,10 +33,25 @@ const jsonLd = blogPosting({
 	headline: title,
 	description,
 	canonical: new URL(route, SITE_ORIGIN).href,
+	image: ogImage,
 	datePublished: publishedAt,
 	dateModified: updatedAt,
 	inLanguage: LOCALE_DEFINITIONS[locale].lang
 });
+
+const ownTags = new Set(post.data.tags);
+const relatedPosts = (await publishedPosts(locale))
+	.filter((candidate) => candidate.slug !== post.slug)
+	.sort((a, b) => {
+		const sharedA = a.data.tags.filter((tag) => ownTags.has(tag)).length;
+		const sharedB = b.data.tags.filter((tag) => ownTags.has(tag)).length;
+		if (sharedA !== sharedB) return sharedB - sharedA;
+		if (a.data.publishedAt !== b.data.publishedAt) {
+			return a.data.publishedAt < b.data.publishedAt ? 1 : -1;
+		}
+		return a.slug.localeCompare(b.slug);
+	})
+	.slice(0, 3);
 
 /*
  * Past the freshness limit the article tells the reader so, in place of nothing. It never fails the
@@ -52,6 +69,9 @@ const guide = await localizedHref('/docs/get-started/docker-compose/', locale);
 <Site
 	title={`${title} | FoxAuth`}
 	description={description}
+	ogType="article"
+	publishedTime={publishedAt}
+	modifiedTime={updatedAt ?? publishedAt}
 	jsonLd={jsonLd}
 	breadcrumbLeaf={title}
 	locale={locale}
@@ -112,6 +132,30 @@ const guide = await localizedHref('/docs/get-started/docker-compose/', locale);
 	</Section>
 
 	<Section narrow>
+		{
+			relatedPosts.length > 0 && (
+				<div class="mb-10">
+					<h2
+						id="related-articles"
+						class="text-2xl font-[650] tracking-tight"
+					>
+						{t.post.relatedHeading}
+					</h2>
+					<div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+						{relatedPosts.map((item) => (
+							<Card href={localizedRoute(`/blog/${item.slug}/`, locale)}>
+								<h3 class="text-base font-[650] tracking-tight text-balance">
+									{item.data.title}
+								</h3>
+								<p class="mt-2 text-xs text-gray-600 dark:text-gray-400">
+									{item.data.description}
+								</p>
+							</Card>
+						))}
+					</div>
+				</div>
+			)
+		}
 		<div class="flex flex-wrap gap-3">
 			<Button
 				href={localizedRoute('/blog/', locale)}

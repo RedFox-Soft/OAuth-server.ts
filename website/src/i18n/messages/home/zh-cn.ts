@@ -2,23 +2,26 @@ import { rich } from '../../types.ts';
 import type english from './en.ts';
 import type { HomeFacts } from './en.ts';
 
-export const source = 'a47e9f8cd394';
+export const source = '7e508bcea2d4';
 
 export default {
-	title: 'FoxAuth：面向智能体时代的授权服务器',
+	title: 'FoxAuth：OAuth 2.1 与 MCP 服务器',
 	description:
-		'用户登录、API 与 AI 智能体共用一个 OAuth 2.1 / OIDC 服务器，FoxAuth Cloud 每个项目每月免费 100 万活跃用户。',
+		'自托管与云端 OAuth 2.1、OIDC 与 MCP 授权服务器，基于 TypeScript；云端测试期免费不限用户。',
+	structuredOffer:
+		'FoxAuth Cloud 测试期间免费且不限月活跃用户数，也可免费自托管运行',
 	hero: {
 		eyebrow: 'OAuth 2.1 · OpenID Connect · MCP',
-		heading: '一个服务器，服务你的用户、API 和 AI 智能体。',
-		lead: 'FoxAuth 提供用户登录、企业身份提供商接入、目录同步、银行级令牌安全，以及 AI 智能体授权。这些功能背后是 30 项标准，一个团队要花数年才能做完，而这里已经全部实现并经过测试。在 FoxAuth Cloud 上免费开始，每个项目每月最多 1,000,000 名活跃用户；也可以自己运行服务器。',
+		heading:
+			'面向用户、API 与 AI 智能体的 OAuth 2.1 和 OpenID Connect 服务器。',
+		lead: 'FoxAuth 提供用户登录、企业身份提供商接入、目录同步、银行级令牌安全，以及 AI 智能体授权。这些功能背后是 30 项标准，一个团队要花数年才能做完，而这里已经全部实现并经过测试。在 FoxAuth Cloud 测试期免费开始，不限月活跃用户数；也可以自己运行服务器。',
 		getStarted: '自己运行',
 		freeAccount: '创建免费账户',
 		github: '在 GitHub 上查看',
 		guideLead: '不确定需要哪种配置？',
 		guideLink: '回答两个问题',
 		specifications: '30 项规范',
-		freeUsers: '1,000,000 MAU 免费',
+		freeUsers: '测试期免费 · 不限用户数',
 		quickstartCaption: '两条命令，一个浏览器标签页',
 		givesHeading: '这两条命令为你准备好了什么',
 		gives: [
@@ -130,10 +133,16 @@ export default {
 		protectButton: '保护你的 MCP 服务器',
 		allTools: (tools: number) => `全部 ${tools} 个 MCP 工具`
 	},
+	fromBlog: {
+		eyebrow: '博客精选',
+		heading: 'OAuth 2.1 与 MCP 实战笔记。',
+		lead: '深入讲解 MCP 受保护资源、DPoP 令牌绑定与企业登出协议。',
+		allArticles: '查看全部文章'
+	},
 	start: {
 		eyebrow: '开始',
 		heading: '今天就免费开始。',
-		lead: '在 FoxAuth Cloud 创建免费账户，每个项目每月最多 1,000,000 名活跃用户；或者今天下午就自己运行服务器。付费云方案正在开发中。',
+		lead: '在 FoxAuth Cloud 创建免费账户，测试期间不限月活跃用户数；或者今天下午就自己运行服务器。付费云方案正在开发中。',
 		freeAccount: '创建免费账户',
 		getStarted: '自己运行',
 		docs: '阅读文档'

@@ -127,7 +127,7 @@ function assertedStringsOf(block: Record<string, unknown>): string[] {
 		// A licence named by its URL is excluded like any other URL; a licence named in words must be on the page.
 		if (typeof block.license === 'string' && !URL.canParse(block.license))
 			push(block.license);
-	} else if (type === 'Organization') {
+	} else if (type === 'Organization' || type === 'WebSite') {
 		push(block.name);
 	} else if (type === 'TechArticle') {
 		push(block.headline);

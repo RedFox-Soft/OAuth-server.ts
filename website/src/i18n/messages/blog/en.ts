@@ -3,7 +3,7 @@ import { rich } from '../../types.ts';
 export default {
 	eyebrow: 'Blog',
 	index: {
-		heading: 'OAuth in practice',
+		heading: 'OAuth 2.1, OIDC & MCP Engineering Blog',
 		description:
 			'Notes on OAuth 2.1, OpenID Connect and running your own authorization server, written by the team building FoxAuth as we hit things worth writing down.',
 		lead: 'What we learned building an authorization server, written down while it is still fresh. The posts cover protocol decisions, the traps that cost us a day, and the operational questions the reference documentation does not answer.',
@@ -31,6 +31,7 @@ export default {
 		aged: (days: number) =>
 			` This article was last revised ${days} days ago, and the server has changed since. The behaviour it describes may be out of date. The documentation is current.`,
 		allArticles: 'All articles',
+		relatedHeading: 'Related articles',
 		tryIt: 'Try it yourself'
 	},
 	feed: {

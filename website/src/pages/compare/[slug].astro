@@ -8,7 +8,7 @@ import Section from '../../components/ui/Section.astro';
 import Eyebrow from '../../components/ui/Eyebrow.astro';
 import CompareTable from '../../components/CompareTable.astro';
 import FaqSection from '../../components/FaqSection.astro';
-import { SITE_ORIGIN } from '../../data/seo.ts';
+import { SITE_ORIGIN, cardSlug } from '../../data/seo.ts';
 import { faqPage, techArticle } from '../../data/structured.ts';
 import { ageInDays, isStale } from '../../../scripts/seo/freshness.ts';
 
@@ -35,6 +35,9 @@ const {
 	groups
 } = entry.data;
 
+const route = `/compare/${entry.id}/`;
+const ogImage = new URL(`/og/${cardSlug(route)}.png`, SITE_ORIGIN).href;
+
 /*
  * The comparison pages are articles making dated, sourced claims about another product, so
  * they carry the same TechArticle the documentation does — `headline` is the visible h1,
@@ -44,7 +47,8 @@ const jsonLd = [
 	techArticle({
 		headline: title,
 		description,
-		canonical: new URL(`/compare/${entry.id}/`, SITE_ORIGIN).href,
+		canonical: new URL(route, SITE_ORIGIN).href,
+		image: ogImage,
 		dateModified: lastChecked
 	})
 ];
@@ -65,8 +69,10 @@ const stale = isStale(lastChecked);
 ---
 
 <Site
-	title={`${title} | FoxAuth`}
+	title={title.includes('FoxAuth') ? title : `${title} | FoxAuth`}
 	description={description}
+	ogType="article"
+	modifiedTime={lastChecked}
 	jsonLd={jsonLd}
 	breadcrumbLeaf={title}
 >

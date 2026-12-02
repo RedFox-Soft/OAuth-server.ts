@@ -22,7 +22,10 @@ const v = loadVersion();
  */
 const comparisons = (await getCollection('compare'))
 	.sort((a, b) => a.data.competitor.localeCompare(b.data.competitor))
-	.map((entry) => ({ href: `/compare/${entry.id}/`, label: entry.data.competitor }));
+	.map((entry) => ({
+		href: `/compare/${entry.id}/`,
+		label: t.compareWith(entry.data.competitor)
+	}));
 
 const columns = await Promise.all(
 	[

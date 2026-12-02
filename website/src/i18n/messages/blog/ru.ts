@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = '09d84c8451a0';
+export const source = '1abbae6de5fd';
 
 const plural = new Intl.PluralRules('ru');
 
@@ -15,7 +15,7 @@ function days(count: number): string {
 export default {
 	eyebrow: 'Блог',
 	index: {
-		heading: 'OAuth на практике',
+		heading: 'Блог об OAuth 2.1, OIDC и безопасности MCP',
 		description:
 			'Заметки команды FoxAuth об OAuth 2.1, OpenID Connect и собственном сервере авторизации. Мы пишем о том, что по ходу работы стоило записать.',
 		lead: 'Здесь мы по горячим следам записываем то, что узнали, пока строили сервер авторизации. Статьи рассказывают о решениях по протоколу, о ловушках, стоивших нам целого дня, и о вопросах эксплуатации, на которые справочная документация не отвечает.',
@@ -43,6 +43,7 @@ export default {
 		aged: (count: number) =>
 			` Последний раз статья правилась ${days(count)} назад, а сервер с тех пор изменился. Описанное поведение могло устареть. Актуальное описание есть в документации.`,
 		allArticles: 'Все статьи',
+		relatedHeading: 'Похожие статьи',
 		tryIt: 'Попробовать самому'
 	},
 	feed: {

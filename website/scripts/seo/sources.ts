@@ -12,9 +12,15 @@ import { localeOf, stripLocale, type LocaleKey } from '../../src/data/seo.ts';
  * and a date that ignored that would be worse than none.
  */
 
-// Not import.meta.dir: this module is also loaded from astro.config.mjs through Vite's module
-// runner, which does not define it.
-const SITE = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
+export function resolveSiteRoot(): string {
+	const cwd = process.cwd();
+	if (existsSync(resolve(cwd, 'astro.config.mjs'))) return cwd;
+	const nested = resolve(cwd, 'website');
+	if (existsSync(resolve(nested, 'astro.config.mjs'))) return nested;
+	return resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
+}
+
+const SITE = resolveSiteRoot();
 const ROOT = resolve(SITE, '..');
 
 export interface RouteSources {
@@ -75,9 +81,10 @@ const MESSAGE_GROUPS: Record<string, string[]> = {
 	'/features/': ['features'],
 	'/pricing/': ['pricing'],
 	'/contact/': ['contact'],
+	'/people-records/': ['peopleRecords'],
 	'/compare/': ['compare', 'compareCards'],
 	'/blog/': ['blog'],
-	'/guide/': ['guide']
+	'/guide/': ['guide', 'guideSituations']
 };
 
 /*

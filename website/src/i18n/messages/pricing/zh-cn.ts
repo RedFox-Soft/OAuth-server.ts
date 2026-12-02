@@ -1,9 +1,9 @@
 import type english from './en.ts';
 
-export const source = 'c4f3006611ca';
+export const source = '77be8a564089';
 
 export default {
-	title: '定价',
+	title: '定价：免费云与自托管方案',
 	description:
 		'FoxAuth Cloud 在测试期间免费，不限用户数。Enterprise 是你自己的独立实例，仅限受邀。',
 	eyebrow: '定价',

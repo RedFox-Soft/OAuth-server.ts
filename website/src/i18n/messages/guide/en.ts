@@ -6,9 +6,9 @@ import { rich } from '../../types.ts';
  * guide-texts.ts.
  */
 export default {
-	title: 'What do you need?',
+	title: 'OAuth 2.1 & OIDC Setup Guide: Choose Your Flow',
 	description:
-		'Answer two questions and see which sign-in setup fits: what happens step by step, what the person sees, and one button that sets it up.',
+		'Interactive OAuth 2.1, OpenID Connect, passkey, SCIM and MCP setup guide: answer two questions to see the exact auth flow and one-click configuration.',
 	lead: 'Two questions, one picture, and one button that sets it up.',
 	tabs: {
 		legend: 'Which part of the guide',
