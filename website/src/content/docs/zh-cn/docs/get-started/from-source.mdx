@@ -37,7 +37,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
    POSTGRES_URL=postgres://user:password@localhost:5432/oauth
    ```
 
-   如果同时设置两个连接字符串，服务器会拒绝启动，而不是从中挑一个；参见 [PostgreSQL](/zh-cn/docs/deploy/postgresql/)。Bun 会自动加载 `.env`，其他都无需配置。每个变量的说明见[环境变量参考](/docs/reference/environment/)。`ISSUER` 是此服务器的规范公开 URL：它是每个令牌的 `iss`、发现文档中每个端点的基址，也是管理控制台客户端的重定向目标。在进行下一步之前，就把 `ISSUER` 设成最终值。
+   如果同时设置两个连接字符串，服务器会拒绝启动，而不是从中挑一个；参见 [PostgreSQL](/docs/deploy/postgresql/)。Bun 会自动加载 `.env`，其他都无需配置。每个变量的说明见[环境变量参考](/docs/reference/environment/)。`ISSUER` 是此服务器的规范公开 URL：它是每个令牌的 `iss`、发现文档中每个端点的基址，也是管理控制台客户端的重定向目标。在进行下一步之前，就把 `ISSUER` 设成最终值。
 
 3. 初始化数据库：
 
@@ -105,7 +105,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 
   `%d` 是 systemd 对凭据目录的写法，与 `$CREDENTIALS_DIRECTORY` 是同一路径。
 
-只选其中一种。如果同时提供了 `KEYRING` 和密钥环文件，服务器会拒绝启动。如果两者都没有，服务器照常运行，但以未加密的形式存储机密，控制台会对此发出警告。请把密钥环的副本与数据库备份分开保存：没有密钥环，就无法读取备份中的机密。如何轮换密钥、密钥丢失后怎么办，见[密钥环](/zh-cn/docs/deploy/upgrade/#keyring)。
+只选其中一种。如果同时提供了 `KEYRING` 和密钥环文件，服务器会拒绝启动。如果两者都没有，服务器照常运行，但以未加密的形式存储机密，控制台会对此发出警告。请把密钥环的副本与数据库备份分开保存：没有密钥环，就无法读取备份中的机密。如何轮换密钥、密钥丢失后怎么办，见[密钥环](/docs/deploy/upgrade/#keyring)。
 
 ## 控制台的前提与设置何时生效 {#notes}
 

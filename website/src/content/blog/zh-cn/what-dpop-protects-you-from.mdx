@@ -268,4 +268,4 @@ DPoP 的成本有三项，签名不在其中。第一，客户端需要一把密
 
 我答不上来的问题是，浏览器接下来会怎么做。Device Bound Session Credentials（DBSC）原是 Chrome 的提案，现在是一份 W3C 工作草案。它想给 cookie 同样的属性：绑定到密钥。在它那里，密钥由浏览器而不是页面持有。页面与浏览器之间的这条边界，DPoP 跨不过去。如果 DBSC 落地，并且发展出支持 API 令牌的方式，今天客户端里的大量 DPoP 代码就会变成平台替你做的事。如果它只停留在 cookie 上，DPoP 就仍是浏览器客户端在不用客户端证书的情况下唯一能用的发送方约束。我会按第二种情况去构建，第一种真发生了我会很高兴。
 
-如果你想看看 DPoP 在一个运行中的服务器里是什么样子：在 FoxAuth 里，先为整个服务器开启 DPoP，再通过客户端属性 `dpop_bound_access_tokens` 为每个客户端开启。是否要求 nonce 是一项设置。重放开关就是上文说的那个，刻意不放在控制台里。[设置参考](/docs/reference/settings/)列出了这些选项，[端点参考](/docs/reference/endpoints/)说明了哪些端点接受证明，[威胁模型](/zh-cn/docs/security/threat-model/)则记录了每项检查是为了阻止什么。
+如果你想看看 DPoP 在一个运行中的服务器里是什么样子：在 FoxAuth 里，先为整个服务器开启 DPoP，再通过客户端属性 `dpop_bound_access_tokens` 为每个客户端开启。是否要求 nonce 是一项设置。重放开关就是上文说的那个，刻意不放在控制台里。[设置参考](/docs/reference/settings/)列出了这些选项，[端点参考](/docs/reference/endpoints/)说明了哪些端点接受证明，[威胁模型](/docs/security/threat-model/)则记录了每项检查是为了阻止什么。

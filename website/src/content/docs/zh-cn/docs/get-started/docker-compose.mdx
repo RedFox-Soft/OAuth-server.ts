@@ -40,7 +40,7 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 | ------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mongo` | `mongo:8`                                    | 数据存储，位于名为 `mongo-data` 的卷上，带有一个 `mongosh` ping 健康检查，其他服务会等待它通过                                                                                                                          |
 | `setup` | `ghcr.io/redfox-soft/oauth-server-ts:latest` | 运行 `bun run db:setup` 和 `bun run db:migrate` 后退出：创建集合、索引、初始 RS256 签名密钥、管理面板的种子数据，并执行所有 schema 迁移                                                                                 |
-| `oauth` | `ghcr.io/redfox-soft/oauth-server-ts:latest` | 服务器本身，监听 3000 端口，仅在 `setup` 成功完成后才启动。它把名为 `foxauth-keyring` 的卷挂载到 `/app/keyring`，首次运行的设置页面会把用来加密所存机密的[密钥环](/zh-cn/docs/deploy/docker-compose/#keyring)保存在那里 |
+| `oauth` | `ghcr.io/redfox-soft/oauth-server-ts:latest` | 服务器本身，监听 3000 端口，仅在 `setup` 成功完成后才启动。它把名为 `foxauth-keyring` 的卷挂载到 `/app/keyring`，首次运行的设置页面会把用来加密所存机密的[密钥环](/docs/deploy/docker-compose/#keyring)保存在那里 |
 
 服务器等待 `setup` 完成，原因有二。如果没有 `setup` 预置的保留的管理员项目和 `admin-panel` 客户端，控制台的登录会重定向到一个没有任何 `Client` 文档能匹配的客户端。在这种状态下，首次运行的设置页面依然可用，这会让问题看起来像是登录 bug。服务器还会拒绝在迁移尚未运行的数据库上启动，这就是 `setup` 在 `db:setup` 之后运行 `db:migrate` 的原因。这两条命令都可以安全地重复执行，因此在拉取更新的镜像后重新运行 `docker compose up`，也就是升级的方式；如果发布说明提到某个无法撤销的迁移，请先做备份。
 
@@ -67,6 +67,6 @@ docker compose up
 - 密钥集：`http://localhost:3000/jwks`。
 - 一个永不受限流的存活探针：`http://localhost:3000/health`，以及对应的就绪探针 `http://localhost:3000/ready`，后者还会访问数据库。
 
-`docker-compose.yml` 运行的是 MongoDB。它旁边的 `docker-compose.postgres.yml` 是基于 PostgreSQL 的同样三个服务，用 `docker compose -f docker-compose.postgres.yml up` 启动。两个文件二选一，不要组合使用。哪个变量选择哪种数据库，参见 [PostgreSQL](/zh-cn/docs/deploy/postgresql/)。
+`docker-compose.yml` 运行的是 MongoDB。它旁边的 `docker-compose.postgres.yml` 是基于 PostgreSQL 的同样三个服务，用 `docker compose -f docker-compose.postgres.yml up` 启动。两个文件二选一，不要组合使用。哪个变量选择哪种数据库，参见 [PostgreSQL](/docs/deploy/postgresql/)。
 
-如需更贴近生产环境的 Compose 文件（固定镜像标签、外部数据库，以及前置的 TLS 代理），请参见[使用 Docker Compose 部署](/zh-cn/docs/deploy/docker-compose/)。
+如需更贴近生产环境的 Compose 文件（固定镜像标签、外部数据库，以及前置的 TLS 代理），请参见[使用 Docker Compose 部署](/docs/deploy/docker-compose/)。

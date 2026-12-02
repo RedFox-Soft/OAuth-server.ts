@@ -37,19 +37,15 @@ export async function localizedHref(
 			: href;
 	}
 	const route = normaliseRoute(path);
-	return (await translatedRoutes(locale)).has(route) || isDocsRoute(route)
+	return (await translatedRoutes(locale)).has(route)
 		? `/${locale}${route}${hash ? `#${hash}` : ''}`
 		: href;
 }
 
 /*
- * Docs sections that are not translated still exist under the language prefix, as Starlight's
- * fallback pages — English body, translated navigation — so a link from translated docs stays in
- * the reader's language.
+ * Untranslated docs sections (/docs/deploy/, /docs/administer/, /docs/security/) stay unprefixed
+ * so links go straight to their canonical English URLs rather than Starlight fallback duplicates.
  */
-function isDocsRoute(route: string): boolean {
-	return route.startsWith('/docs/') && !route.startsWith('/docs/reference/');
-}
 
 /* The marketing pages that have a version in every published language. */
 export const TRANSLATED_PAGES: readonly string[] = [

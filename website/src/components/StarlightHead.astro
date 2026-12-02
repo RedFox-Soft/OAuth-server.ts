@@ -21,7 +21,7 @@ const fallback = isDocsFallback(route);
 const source = fallback ? stripLocale(route) : route;
 const canonical = new URL(source, Astro.site).href;
 
-const ogImage = new URL(`/og/${cardSlug(route)}.png`, Astro.site).href;
+const ogImage = new URL(`/og/${cardSlug(source)}.png`, Astro.site).href;
 
 const { sourceFile, dataSources } = sourcesFor(route);
 const lastmod = lastModified(sourceFile, dataSources);

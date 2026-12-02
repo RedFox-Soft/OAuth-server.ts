@@ -27,7 +27,7 @@ import ScreenshotFigure from '../../../../../components/ScreenshotFigure.astro';
 
 1. **选择团队**。创建项目的对话框会询问它归入哪个团队，默认是控制台顶部选中的那个团队。第一个客户端放在你的个人团队里就可以。该团队只有你一个成员，所以需要与他人共享的工作应放在常规团队中：在 **Teams** 下创建一个，或者以后再把项目移过去。
 
-2. 在 **Projects** 下点击 **New project** **创建项目**。它需要一个名称和一个地址：一个路径（会成为其令牌中签发者的最后一部分），或者在实例提供时选择一个子域名，例如 `acme.auth.example.com`。子域名是实例主机名下一级的名称。超级管理员还可以为项目指定一个独立的主机名。[Project addresses](/zh-cn/docs/administer/project-addresses/) 页面比较了这三种地址。请慎重选择：签发者标识符是对每个按它配置的客户端作出的承诺，以后更改地址会影响该项目中的每个应用，因此会先预览影响并要求确认。新项目默认不开放注册，除非你选择 **Anyone who can reach the sign-in page**；以后可以在它的 **Sign-in** 标签页上更改。
+2. 在 **Projects** 下点击 **New project** **创建项目**。它需要一个名称和一个地址：一个路径（会成为其令牌中签发者的最后一部分），或者在实例提供时选择一个子域名，例如 `acme.auth.example.com`。子域名是实例主机名下一级的名称。超级管理员还可以为项目指定一个独立的主机名。[Project addresses](/docs/administer/project-addresses/) 页面比较了这三种地址。请慎重选择：签发者标识符是对每个按它配置的客户端作出的承诺，以后更改地址会影响该项目中的每个应用，因此会先预览影响并要求确认。新项目默认不开放注册，除非你选择 **Anyone who can reach the sign-in page**；以后可以在它的 **Sign-in** 标签页上更改。
 
    Projects 表在 **Address** 列中显示每个项目的地址。保留的项目在这一列显示的是 _served at the root_（在根路径提供服务），而不是路径，因为它们沿用不带路径的签发者。只有超级管理员可以向默认的 `redfox` 项目添加应用，任何人都不能向管理员项目添加应用。
 

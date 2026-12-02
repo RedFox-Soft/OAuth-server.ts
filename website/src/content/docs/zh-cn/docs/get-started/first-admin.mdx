@@ -54,7 +54,7 @@ FoxAuth Cloud 没有初始设置页面。打开 `https://auth.foxauth.dev/admin/
 
 无论哪种情况，页面都只显示这一次密钥环，并提供 **Copy** 和 **Download** 按钮。请把它保存在密码管理器或机密管理器中，并与数据库备份分开存放：没有密钥环，就无法读取备份中的机密。勾选 **I have saved this key apart from my database backups** 之前，**Continue** 按钮不可用。
 
-在密钥环启用并确认已备份之前，控制台会在每个页面上提醒超级管理员。**Keys** 页面上的 **Encryption at rest** 卡片显示密钥环的状态。如果实例是在有这一步之前设置的，超级管理员可以在同一张卡片中生成密钥环。各个平台如何提供密钥环、如何轮换密钥、密钥丢失后怎么办，见[密钥环](/zh-cn/docs/deploy/upgrade/#keyring)。
+在密钥环启用并确认已备份之前，控制台会在每个页面上提醒超级管理员。**Keys** 页面上的 **Encryption at rest** 卡片显示密钥环的状态。如果实例是在有这一步之前设置的，超级管理员可以在同一张卡片中生成密钥环。各个平台如何提供密钥环、如何轮换密钥、密钥丢失后怎么办，见[密钥环](/docs/deploy/upgrade/#keyring)。
 
 <ScreenshotFigure
 	name="admin-projects"
@@ -93,7 +93,7 @@ FoxAuth Cloud 没有初始设置页面。打开 `https://auth.foxauth.dev/admin/
 
 控制台的超级管理员功能覆盖实例本身：服务器设置、签名密钥、SMTP、管理员账户和故障存储。超级管理员的身份，就是保留的 **Super administrators** 团队的成员资格。这一成员资格的授予和撤回各自是独立的操作：**Administrators** 页面上的 **Make super administrator…** 和 **Withdraw super administration…**，对智能体而言则是 `admin_super_grant` 和 `admin_super_withdraw`。最后一个活跃成员既不能被撤回，也不能被停用。
 
-其他任何管理员都可以创建项目、项目中的应用和 API，以及团队。他们可以通过电子邮件邀请他人加入自己的常规团队，并读取自己所属团队的审计日志和 **Usage** 页面。所有权按团队划分：属于某个项目的所属团队，就是获得其访问权限的方式。详见[团队与项目所有权](/zh-cn/docs/administer/teams/)。
+其他任何管理员都可以创建项目、项目中的应用和 API，以及团队。他们可以通过电子邮件邀请他人加入自己的常规团队，并读取自己所属团队的审计日志和 **Usage** 页面。所有权按团队划分：属于某个项目的所属团队，就是获得其访问权限的方式。详见[团队与项目所有权](/docs/administer/teams/)。
 
 每一个改变状态的操作，无论来自控制台还是智能体，都会在变更发生之前写入只追加的审计日志，记录操作者、操作和目标。该存储不提供任何更新或删除接口。
 

@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import {
 	LOCALE_DEFINITIONS,
 	SITE_ORIGIN,
+	isDocsFallback,
 	normaliseRoute,
 	stripLocale
 } from './data/seo.ts';
@@ -47,8 +48,32 @@ function isHreflang(entry: {
 	);
 }
 
+function rewriteSidebarLinks(
+	entries: { type: string; href?: string; entries?: unknown[] }[]
+): void {
+	for (const entry of entries) {
+		if (entry.type === 'link' && entry.href && isDocsFallback(entry.href)) {
+			entry.href = stripLocale(entry.href);
+		} else if (entry.type === 'group' && Array.isArray(entry.entries)) {
+			rewriteSidebarLinks(
+				entry.entries as { type: string; href?: string; entries?: unknown[] }[]
+			);
+		}
+	}
+}
+
 export const onRequest = defineRouteMiddleware(async (context) => {
 	const route = context.locals.starlightRoute;
+
+	rewriteSidebarLinks(
+		route.sidebar as { type: string; href?: string; entries?: unknown[] }[]
+	);
+	if (route.pagination.prev && isDocsFallback(route.pagination.prev.href)) {
+		route.pagination.prev.href = stripLocale(route.pagination.prev.href);
+	}
+	if (route.pagination.next && isDocsFallback(route.pagination.next.href)) {
+		route.pagination.next.href = stripLocale(route.pagination.next.href);
+	}
 
 	if (route.isFallback) {
 		const english = new URL(
