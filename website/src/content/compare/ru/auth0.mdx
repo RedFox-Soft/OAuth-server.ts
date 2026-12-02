@@ -53,7 +53,8 @@ groups:
         verdict: different
         why: 'FoxAuth — программное обеспечение, которым вы владеете; Auth0 — сервис, который вы настраиваете.'
       - dimension: Где хранятся данные
-        us: { status: yes, text: 'Ваша собственная база PostgreSQL или MongoDB.' }
+        us:
+          { status: yes, text: 'Ваша собственная база PostgreSQL или MongoDB.' }
         them:
           {
             status: no,
@@ -344,7 +345,7 @@ groups:
           }
         verdict: different
         why: 'Auth0 сохраняет больше деталей о входе (включая город) и умеет стримить логи в SIEM, но хранит их от 1 до 30 дней по тарифу и показывает только 2 дня в карточке. FoxAuth хранит 90 дней на любом тарифе вместе с отказами прокси, но пока без экспорта.'
-        note: 'Документация карточки пользователя указывает: «The History tab displays a log of the user''s account activity for the past 2 days.»'
+        note: "Документация карточки пользователя указывает: «The History tab displays a log of the user's account activity for the past 2 days.»"
       - dimension: Отказ в парольном входе адресам, подбирающим пароли
         us:
           {
