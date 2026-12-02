@@ -42,5 +42,48 @@ export default {
 	lastChecked: {
 		before: 'Last checked ',
 		after: (sources: number) => ` · ${sources} sources`
+	},
+	page: {
+		eyebrow: 'Compare',
+		dueForReview: 'Due for review.',
+		staleBefore: ' Last checked ',
+		staleMiddle: (days: number) => `, ${days} days ago. `,
+		staleAfter: (competitor: string) =>
+			`Claims about ${competitor} may have gone out of date since. `,
+		freshBefore: 'Last checked ',
+		freshAfter: ' against the linked sources. ',
+		changesNotice: (competitor: string) =>
+			`${competitor} changes. Where its documentation did not say, this page says so instead of guessing. Found something out of date? Tell us at `,
+		shortAnswerEyebrow: 'The short answer',
+		chooseCompetitor: (competitor: string) => `Choose ${competitor} if…`,
+		chooseFoxAuth: 'Choose FoxAuth if…',
+		sideBySideEyebrow: 'Side by side',
+		sideBySideHeading: 'Every row has a verdict and the reason for it',
+		faqEyebrow: 'Questions',
+		faqHeading: 'What people ask before they switch',
+		sourcesEyebrow: 'Sources',
+		sourcesHeading: 'What we read',
+		tryIt: 'Try it yourself',
+		allFeatures: 'All features'
+	},
+	table: {
+		legendAria: 'Legend',
+		status: {
+			yes: 'Built in',
+			flag: 'Behind a flag, preview or add-on',
+			no: 'Not available',
+			unknown: 'Not documented',
+			na: 'Not applicable'
+		},
+		verdictEven: 'Even',
+		verdictDifferent: 'Different goals',
+		rowVerdicts: 'Row verdicts:',
+		summaryEven: 'even',
+		summaryDifferent: 'different goals',
+		summaryNote:
+			'A count is not a recommendation: weigh the rows that matter to you.',
+		colDimension: 'Dimension',
+		colVerdict: 'Verdict',
+		whatTheirDocsSay: 'What their docs say'
 	}
 };

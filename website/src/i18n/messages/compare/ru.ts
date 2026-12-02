@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = 'a948801a0e6c';
+export const source = 'a017f470436c';
 
 const plural = new Intl.PluralRules('ru');
 
@@ -10,6 +10,15 @@ function sourceCount(count: number): string {
 	if (form === 'one') return `${count} источник`;
 	if (form === 'few') return `${count} источника`;
 	return `${count} источников`;
+}
+
+const dayPlural = new Intl.PluralRules('ru');
+
+function daysAgo(count: number): string {
+	const form = dayPlural.select(count);
+	if (form === 'one') return `${count} день`;
+	if (form === 'few') return `${count} дня`;
+	return `${count} дней`;
 }
 
 export default {
@@ -50,5 +59,48 @@ export default {
 	lastChecked: {
 		before: 'Последняя проверка: ',
 		after: (sources: number) => ` · ${sourceCount(sources)}`
+	},
+	page: {
+		eyebrow: 'Сравнение',
+		dueForReview: 'Пора перепроверить.',
+		staleBefore: ' Последняя проверка: ',
+		staleMiddle: (days: number) => `, ${daysAgo(days)} назад. `,
+		staleAfter: (competitor: string) =>
+			`Утверждения о ${competitor} могли устареть. `,
+		freshBefore: 'Последняя проверка: ',
+		freshAfter: ' по указанным ниже источникам. ',
+		changesNotice: (competitor: string) =>
+			`${competitor} развивается. Там, где в его документации не было ответа, мы честно пишем об этом вместо догадок. Заметили неточность? Напишите нам на `,
+		shortAnswerEyebrow: 'Короткий ответ',
+		chooseCompetitor: (competitor: string) => `Выбирайте ${competitor}, если…`,
+		chooseFoxAuth: 'Выбирайте FoxAuth, если…',
+		sideBySideEyebrow: 'По пунктам',
+		sideBySideHeading: 'В каждой строке — вывод и причина',
+		faqEyebrow: 'Вопросы',
+		faqHeading: 'Что спрашивают перед переходом',
+		sourcesEyebrow: 'Источники',
+		sourcesHeading: 'Что мы читали',
+		tryIt: 'Попробовать самому',
+		allFeatures: 'Все возможности'
+	},
+	table: {
+		legendAria: 'Обозначения',
+		status: {
+			yes: 'Встроено',
+			flag: 'За флагом, в preview или за доплату',
+			no: 'Нет',
+			unknown: 'Не описано в документации',
+			na: 'Не применимо'
+		},
+		verdictEven: 'Наравне',
+		verdictDifferent: 'Разные задачи',
+		rowVerdicts: 'Итоги по строкам:',
+		summaryEven: 'наравне',
+		summaryDifferent: 'разные задачи',
+		summaryNote:
+			'Подсчёт — не рекомендация: смотрите на строки, важные именно вам.',
+		colDimension: 'Критерий',
+		colVerdict: 'Вывод',
+		whatTheirDocsSay: 'Что сказано в документации'
 	}
 } satisfies typeof english;

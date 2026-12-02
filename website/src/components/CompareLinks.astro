@@ -11,8 +11,9 @@
  * The anchor text is the competitor's name, always. "Read more" tells a search engine nothing about
  * what is on the other end, and tells a reader scanning the page nothing either.
  */
-import { getCollection } from 'astro:content';
+import { englishComparisons } from '../data/compare.ts';
 import { chrome } from '../i18n/chrome.ts';
+import { localizedHref } from '../i18n/locale.ts';
 import type { LocaleKey } from '../data/seo.ts';
 import { listParts } from '../data/storage.ts';
 
@@ -25,24 +26,23 @@ interface Props {
 const { variant = 'prose', class: className, locale = 'en' } = Astro.props;
 const t = chrome(locale).compareLinks;
 
-const entries = (await getCollection('compare')).sort((a, b) =>
-	a.data.competitor.localeCompare(b.data.competitor)
+const entries = await Promise.all(
+	(await englishComparisons()).map(async (entry) => ({
+		slug: entry.slug,
+		competitor: entry.data.competitor,
+		href: await localizedHref(`/compare/${entry.slug}/`, locale)
+	}))
 );
 
-/*
- * Comparison articles are English-only, so the links always point at the English pages. In another
- * language the names are joined the way that language lists things («A, B и C», «A、B 和 C»), which
- * Intl.ListFormat knows and a hard-coded ", " and " and " does not.
- */
 const parts =
 	locale === 'en'
 		? undefined
 		: listParts(
-				entries.map((entry) => entry.id),
+				entries.map((entry) => entry.slug),
 				'conjunction',
 				locale
 			);
-const byId = new Map(entries.map((entry) => [entry.id, entry]));
+const bySlug = new Map(entries.map((entry) => [entry.slug, entry]));
 
 const linkClass =
 	'font-medium text-accent-700 underline underline-offset-2 hover:text-accent-800 dark:text-accent-200 dark:hover:text-accent-100';
@@ -55,10 +55,10 @@ const linkClass =
 			{parts.map((part) =>
 				part.type === 'element' ? (
 					<a
-						href={`/compare/${part.value}/`}
+						href={bySlug.get(part.value)?.href}
 						class={linkClass}
 					>
-						{byId.get(part.value)?.data.competitor}
+						{bySlug.get(part.value)?.competitor}
 					</a>
 				) : (
 					part.value
@@ -72,10 +72,10 @@ const linkClass =
 			{entries.map((entry, index) => (
 				<Fragment>
 					<a
-						href={`/compare/${entry.id}/`}
+						href={entry.href}
 						class={linkClass}
 					>
-						{entry.data.competitor}
+						{entry.competitor}
 					</a>
 					{index < entries.length - 2 ? ', ' : index === entries.length - 2 ? ' and ' : ''}
 				</Fragment>
@@ -87,10 +87,10 @@ const linkClass =
 			{entries.map((entry) => (
 				<li>
 					<a
-						href={`/compare/${entry.id}/`}
+						href={entry.href}
 						class={linkClass}
 					>
-						{entry.data.competitor}
+						{entry.competitor}
 					</a>
 				</li>
 			))}

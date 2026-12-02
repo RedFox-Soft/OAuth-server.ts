@@ -1,0 +1,18 @@
+---
+import type { GetStaticPaths } from 'astro';
+import ComparePage from '../../../views/ComparePage.astro';
+import { comparisonsFor, type CompareEntry } from '../../../data/compare.ts';
+
+export const getStaticPaths: GetStaticPaths = async () =>
+	(await comparisonsFor('ru')).map((comparison) => ({
+		params: { slug: comparison.slug },
+		props: { comparison }
+	}));
+
+interface Props {
+	comparison: CompareEntry;
+}
+const { comparison } = Astro.props;
+---
+
+<ComparePage comparison={comparison} locale="ru" />

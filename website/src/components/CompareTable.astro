@@ -1,5 +1,8 @@
 ---
 import Badge from './ui/Badge.astro';
+import type { LocaleKey } from '../data/seo.ts';
+import { messagesFor } from '../i18n/messages.ts';
+import english from '../i18n/messages/compare/en.ts';
 
 type Status = 'yes' | 'flag' | 'no' | 'unknown' | 'na';
 type Verdict = 'us' | 'them' | 'even' | 'different';
@@ -21,9 +24,11 @@ interface Row {
 interface Props {
 	competitor: string;
 	groups: { label: string; rows: Row[] }[];
+	locale?: LocaleKey;
 }
 
-const { competitor, groups } = Astro.props;
+const { competitor, groups, locale = 'en' } = Astro.props;
+const t = messagesFor('compare', english, locale).table;
 
 /*
  * One glyph per status, the same in every cell, so a column can be scanned without reading. The
@@ -31,22 +36,22 @@ const { competitor, groups } = Astro.props;
  * in the row's note so the table stays a table.
  */
 const STATUS: Record<Status, { glyph: string; label: string; tone: string }> = {
-	yes: { glyph: '●', label: 'Built in', tone: 'text-accent-700 dark:text-accent-200' },
+	yes: { glyph: '●', label: t.status.yes, tone: 'text-accent-700 dark:text-accent-200' },
 	flag: {
 		glyph: '◐',
-		label: 'Behind a flag, preview or add-on',
+		label: t.status.flag,
 		tone: 'text-accent-700 dark:text-accent-200'
 	},
-	no: { glyph: '○', label: 'Not available', tone: 'text-gray-400 dark:text-gray-500' },
-	unknown: { glyph: '?', label: 'Not documented', tone: 'text-gray-400 dark:text-gray-500' },
-	na: { glyph: '—', label: 'Not applicable', tone: 'text-gray-400 dark:text-gray-500' }
+	no: { glyph: '○', label: t.status.no, tone: 'text-gray-400 dark:text-gray-500' },
+	unknown: { glyph: '?', label: t.status.unknown, tone: 'text-gray-400 dark:text-gray-500' },
+	na: { glyph: '—', label: t.status.na, tone: 'text-gray-400 dark:text-gray-500' }
 };
 
 const verdictLabel: Record<Verdict, string> = {
 	us: 'FoxAuth',
 	them: competitor,
-	even: 'Even',
-	different: 'Different goals'
+	even: t.verdictEven,
+	different: t.verdictDifferent
 };
 
 const tally = groups
@@ -63,7 +68,7 @@ const tally = groups
 <div class="not-prose">
 	<dl
 		class="mb-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-gray-400"
-		aria-label="Legend"
+		aria-label={t.legendAria}
 	>
 		{
 			(Object.keys(STATUS) as Status[]).map((key) => (
@@ -78,11 +83,13 @@ const tally = groups
 	</dl>
 
 	<p class="mb-4 text-sm text-gray-600 dark:text-gray-400">
-		Row verdicts: <strong class="text-gray-900 dark:text-gray-100">{tally.us}</strong> FoxAuth ·
-		<strong class="text-gray-900 dark:text-gray-100">{tally.them}</strong>
-		{competitor} · <strong class="text-gray-900 dark:text-gray-100">{tally.even}</strong> even ·
-		<strong class="text-gray-900 dark:text-gray-100">{tally.different}</strong> different goals. A
-		count is not a recommendation: weigh the rows that matter to you.
+		{t.rowVerdicts}{' '}
+		<strong class="text-gray-900 dark:text-gray-100">{tally.us}</strong> FoxAuth ·{' '}
+		<strong class="text-gray-900 dark:text-gray-100">{tally.them}</strong>{' '}
+		{competitor} · <strong class="text-gray-900 dark:text-gray-100">{tally.even}</strong>{' '}
+		{t.summaryEven} ·{' '}
+		<strong class="text-gray-900 dark:text-gray-100">{tally.different}</strong>{' '}
+		{t.summaryDifferent}. {t.summaryNote}
 	</p>
 
 	<div
@@ -91,10 +98,10 @@ const tally = groups
 		<table class="w-full min-w-[56rem] border-collapse text-sm">
 			<thead>
 				<tr class="border-b border-gray-200 text-left dark:border-gray-700">
-					<th scope="col" class="w-[18%] px-4 py-3 font-semibold">Dimension</th>
+					<th scope="col" class="w-[18%] px-4 py-3 font-semibold">{t.colDimension}</th>
 					<th scope="col" class="w-[24%] px-4 py-3 font-semibold">FoxAuth</th>
 					<th scope="col" class="w-[24%] px-4 py-3 font-semibold">{competitor}</th>
-					<th scope="col" class="px-4 py-3 font-semibold">Verdict</th>
+					<th scope="col" class="px-4 py-3 font-semibold">{t.colVerdict}</th>
 				</tr>
 			</thead>
 			{
@@ -136,7 +143,7 @@ const tally = groups
 									{row.note && (
 										<details class="mt-1.5 text-xs text-gray-600 dark:text-gray-400">
 											<summary class="cursor-pointer text-accent-700 dark:text-accent-200">
-												What their docs say
+												{t.whatTheirDocsSay}
 											</summary>
 											<p class="mt-1">{row.note}</p>
 										</details>

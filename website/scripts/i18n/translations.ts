@@ -9,7 +9,7 @@ import { englishSourceOf, siteRoot } from '../../src/i18n/source-hash.ts';
  * report compares it with.
  */
 
-export type TranslationKind = 'messages' | 'blog' | 'docs';
+export type TranslationKind = 'messages' | 'blog' | 'docs' | 'compare';
 
 export interface Translation {
 	/* Relative to website/, with forward slashes. */
@@ -89,6 +89,22 @@ export function translationOf(path: string): Translation | undefined {
 	}
 
 	if (
+		parts.length === 5 &&
+		parts[0] === 'src' &&
+		parts[1] === 'content' &&
+		parts[2] === 'compare' &&
+		isTranslatedLocale(parts[3]) &&
+		parts[4].endsWith('.mdx')
+	) {
+		return {
+			file,
+			english: `src/content/compare/${parts[4]}`,
+			locale: parts[3],
+			kind: 'compare'
+		};
+	}
+
+	if (
 		parts.length >= 5 &&
 		parts[0] === 'src' &&
 		parts[1] === 'content' &&
@@ -120,6 +136,7 @@ export function listTranslations(): Translation[] {
 		for (const pattern of [
 			`src/i18n/messages/*/${locale}.ts`,
 			`src/content/blog/${locale}/*.mdx`,
+			`src/content/compare/${locale}/*.mdx`,
 			`src/content/docs/${locale}/**/*.{md,mdx}`
 		]) {
 			for (const path of scan(pattern)) {

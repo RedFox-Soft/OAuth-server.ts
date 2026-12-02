@@ -151,7 +151,7 @@ function main(): void {
 		if (!translation) {
 			refused.push(
 				`${file}: not a translation — expected src/i18n/messages/<group>/<locale>.ts, ` +
-					'src/content/blog/<locale>/<slug>.mdx or src/content/docs/<locale>/…'
+					'src/content/blog/<locale>/<slug>.mdx, src/content/compare/<locale>/<slug>.mdx or src/content/docs/<locale>/…'
 			);
 			continue;
 		}

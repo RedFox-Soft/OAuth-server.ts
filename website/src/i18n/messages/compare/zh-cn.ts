@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = 'a948801a0e6c';
+export const source = 'a017f470436c';
 
 export default {
 	title: 'Auth0 与 Keycloak 替代',
@@ -39,5 +39,47 @@ export default {
 	lastChecked: {
 		before: '最后核实于 ',
 		after: (sources: number) => ` · ${sources} 个来源`
+	},
+	page: {
+		eyebrow: '对比',
+		dueForReview: '需要重新核实。',
+		staleBefore: ' 最后核实于 ',
+		staleMiddle: (days: number) => `（${days} 天前）。`,
+		staleAfter: (competitor: string) =>
+			`关于 ${competitor} 的说法可能已经过时。`,
+		freshBefore: '最后核实于 ',
+		freshAfter: '，对照文末所列来源。',
+		changesNotice: (competitor: string) =>
+			`${competitor} 在不断更新。对方文档没有写明的地方，本页会直接说明而非猜测。发现过时之处？请发邮件至 `,
+		shortAnswerEyebrow: '简短结论',
+		chooseCompetitor: (competitor: string) => `选择 ${competitor}，如果……`,
+		chooseFoxAuth: '选择 FoxAuth，如果……',
+		sideBySideEyebrow: '逐项对比',
+		sideBySideHeading: '每一行都有结论和理由',
+		faqEyebrow: '常见问题',
+		faqHeading: '迁移前常问的问题',
+		sourcesEyebrow: '参考来源',
+		sourcesHeading: '我们查阅过的页面',
+		tryIt: '亲自试试',
+		allFeatures: '全部功能'
+	},
+	table: {
+		legendAria: '图例',
+		status: {
+			yes: '内置',
+			flag: '需开启开关、预览版或附加付费',
+			no: '不支持',
+			unknown: '文档未说明',
+			na: '不适用'
+		},
+		verdictEven: '持平',
+		verdictDifferent: '目标不同',
+		rowVerdicts: '逐行结论：',
+		summaryEven: '项持平',
+		summaryDifferent: '项目标不同',
+		summaryNote: '计数不是推荐：请按对你重要的维度权衡。',
+		colDimension: '维度',
+		colVerdict: '结论',
+		whatTheirDocsSay: '对方文档原文'
 	}
 } satisfies typeof english;

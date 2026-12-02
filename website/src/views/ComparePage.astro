@@ -1,0 +1,202 @@
+---
+import { render } from 'astro:content';
+import Site from '../layouts/Site.astro';
+import Button from '../components/ui/Button.astro';
+import Card from '../components/ui/Card.astro';
+import Section from '../components/ui/Section.astro';
+import Eyebrow from '../components/ui/Eyebrow.astro';
+import CompareTable from '../components/CompareTable.astro';
+import FaqSection from '../components/FaqSection.astro';
+import StaleTranslationNotice from '../components/StaleTranslationNotice.astro';
+import { LOCALE_DEFINITIONS, SITE_ORIGIN, cardSlug, type LocaleKey } from '../data/seo.ts';
+import { faqPage, techArticle } from '../data/structured.ts';
+import type { CompareEntry } from '../data/compare.ts';
+import { localizedHref, localizedRoute } from '../i18n/locale.ts';
+import { messagesFor } from '../i18n/messages.ts';
+import english from '../i18n/messages/compare/en.ts';
+import { ageInDays, isStale } from '../../scripts/seo/freshness.ts';
+
+interface Props {
+	comparison: CompareEntry;
+	locale: LocaleKey;
+}
+const { comparison, locale } = Astro.props;
+const t = messagesFor('compare', english, locale).page;
+const { Content } = await render(comparison.entry);
+const {
+	title,
+	competitor,
+	description,
+	lastChecked,
+	sources,
+	bottomLine,
+	faq,
+	chooseThem,
+	chooseUs,
+	groups
+} = comparison.data;
+
+const route = localizedRoute(`/compare/${comparison.slug}/`, locale);
+const ogImage = new URL(`/og/${cardSlug(route)}.png`, SITE_ORIGIN).href;
+
+const jsonLd = [
+	techArticle({
+		headline: title,
+		description,
+		canonical: new URL(route, SITE_ORIGIN).href,
+		image: ogImage,
+		dateModified: lastChecked,
+		inLanguage: LOCALE_DEFINITIONS[locale].lang
+	})
+];
+if (faq && faq.length > 0) jsonLd.push(faqPage(faq));
+
+const staleDays = ageInDays(lastChecked);
+const stale = isStale(lastChecked);
+const getStarted = await localizedHref('/docs/get-started/docker-compose/', locale);
+const featuresHref = await localizedHref('/features/', locale);
+---
+
+<Site
+	title={title.includes('FoxAuth') ? title : `${title} | FoxAuth`}
+	description={description}
+	ogType="article"
+	modifiedTime={lastChecked}
+	jsonLd={jsonLd}
+	breadcrumbLeaf={title}
+	locale={locale}
+>
+	<Section narrow>
+		<Eyebrow>{t.eyebrow}</Eyebrow>
+		<h1 class="text-4xl font-[650] leading-[1.15] tracking-tight text-balance">{title}</h1>
+		<p class="mt-5 text-lg text-gray-600 dark:text-gray-400">{description}</p>
+		{
+			comparison.stale && (
+				<StaleTranslationNotice
+					locale={locale}
+					english={`/compare/${comparison.slug}/`}
+					class="mt-4"
+				/>
+			)
+		}
+		<p
+			class:list={[
+				'mt-6 rounded-card border p-4 text-sm',
+				stale
+					? 'border-accent-300 bg-accent-50 text-gray-700 dark:border-accent-700 dark:bg-accent-950 dark:text-gray-200'
+					: 'border-gray-200 bg-gray-50 text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400'
+			]}
+		>
+			{
+				stale ? (
+					<Fragment>
+						<strong>{t.dueForReview}</strong>
+						{t.staleBefore}
+						<span data-last-checked={lastChecked}>{lastChecked}</span>
+						{t.staleMiddle(staleDays)}
+						{t.staleAfter(competitor)}
+					</Fragment>
+				) : (
+					<Fragment>
+						{t.freshBefore}
+						<span data-last-checked={lastChecked}>{lastChecked}</span>
+						{t.freshAfter}
+					</Fragment>
+				)
+			}
+			{t.changesNotice(competitor)}<a
+				href="mailto:hello@foxauth.dev?subject=Comparison%20correction"
+				class="font-medium text-accent-700 dark:text-accent-200">hello@foxauth.dev</a
+			>.
+		</p>
+	</Section>
+
+	<Section tone="muted">
+		<Eyebrow>{t.shortAnswerEyebrow}</Eyebrow>
+		<p class="max-w-3xl text-xl leading-snug font-[650] tracking-tight text-balance">
+			{bottomLine}
+		</p>
+		<div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+			<Card>
+				<h2 class="text-lg font-[650] tracking-tight">{t.chooseCompetitor(competitor)}</h2>
+				<ul class="mt-3 flex flex-col gap-2 text-sm text-gray-700 dark:text-gray-300">
+					{
+						chooseThem.map((item) => (
+							<li class="flex gap-2">
+								<span class="text-gray-400 dark:text-gray-500" aria-hidden="true">
+									→
+								</span>
+								<span>{item}</span>
+							</li>
+						))
+					}
+				</ul>
+			</Card>
+			<Card tone="accent">
+				<h2 class="text-lg font-[650] tracking-tight">{t.chooseFoxAuth}</h2>
+				<ul class="mt-3 flex flex-col gap-2 text-sm text-gray-700 dark:text-gray-300">
+					{
+						chooseUs.map((item) => (
+							<li class="flex gap-2">
+								<span class="text-accent-700 dark:text-accent-200" aria-hidden="true">
+									→
+								</span>
+								<span>{item}</span>
+							</li>
+						))
+					}
+				</ul>
+			</Card>
+		</div>
+	</Section>
+
+	<Section>
+		<Eyebrow>{t.sideBySideEyebrow}</Eyebrow>
+		<h2 class="mb-6 text-2xl font-[650] tracking-tight">
+			{t.sideBySideHeading}
+		</h2>
+		<CompareTable competitor={competitor} groups={groups} locale={locale} />
+	</Section>
+
+	<Section narrow tone="muted">
+		<div class="prose max-w-none dark:prose-invert">
+			<Content />
+		</div>
+	</Section>
+
+	{
+		faq && faq.length > 0 && (
+			<Section narrow>
+				<Eyebrow>{t.faqEyebrow}</Eyebrow>
+				<h2 class="text-3xl font-[650] tracking-tight text-balance">
+					{t.faqHeading}
+				</h2>
+				<FaqSection items={faq} class="mt-8" />
+			</Section>
+		)
+	}
+
+	<Section narrow>
+		<Eyebrow>{t.sourcesEyebrow}</Eyebrow>
+		<h2 class="text-2xl font-[650] tracking-tight">{t.sourcesHeading}</h2>
+		<ul class="mt-4 flex flex-col gap-2">
+			{
+				sources.map((source) => (
+					<li>
+						<a
+							href={source}
+							class="break-all text-sm text-accent-700 dark:text-accent-200"
+							rel="nofollow noopener"
+						>
+							{source}
+						</a>
+					</li>
+				))
+			}
+		</ul>
+		<div class="mt-8 flex flex-wrap gap-3">
+			<Button href={getStarted}>{t.tryIt}</Button>
+			<Button href={featuresHref} variant="secondary">{t.allFeatures}</Button>
+		</div>
+	</Section>
+</Site>

@@ -68,13 +68,24 @@ export const collections = {
 	 * reading, because their products move.
 	 */
 	compare: defineCollection({
-		loader: glob({ base: './src/content/compare', pattern: '**/*.mdx' }),
+		loader: glob({
+			base: './src/content/compare',
+			pattern: ['**/*.mdx', ...unpublished.map((key) => `!${key}/**`)]
+		}),
 		schema: z.object({
 			title: z.string(),
-			competitor: z.string(),
+			competitor: z.string().optional(),
 			description: z.string(),
-			lastChecked: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-			sources: z.array(z.url()),
+			/* The hash of the English file a translation was made from (src/i18n/source-hash.ts). */
+			source: z
+				.string()
+				.regex(/^[0-9a-f]{12}$/)
+				.optional(),
+			lastChecked: z
+				.string()
+				.regex(/^\d{4}-\d{2}-\d{2}$/)
+				.optional(),
+			sources: z.array(z.url()).optional(),
 			/* One sentence a reader can act on before reading a single row. */
 			bottomLine: z.string(),
 			chooseThem: z.array(z.string()).min(1),

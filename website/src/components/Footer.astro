@@ -1,5 +1,5 @@
 ---
-import { getCollection } from 'astro:content';
+import { englishComparisons } from '../data/compare.ts';
 import Brand from './Brand.astro';
 import { CLOUD_SIGN_UP, CLOUD_SIGN_UP_REL } from '../data/cloud.ts';
 import { loadVersion } from '../data/version';
@@ -30,12 +30,10 @@ const footerLanguages = LOCALES.map((item) => ({
  * them here gives every one a site-wide link whose anchor text is the product a reader is searching
  * for. Read from the collection, so a new comparison appears without editing this file.
  */
-const comparisons = (await getCollection('compare'))
-	.sort((a, b) => a.data.competitor.localeCompare(b.data.competitor))
-	.map((entry) => ({
-		href: `/compare/${entry.id}/`,
-		label: t.compareWith(entry.data.competitor)
-	}));
+const comparisons = (await englishComparisons()).map((entry) => ({
+	href: `/compare/${entry.slug}/`,
+	label: t.compareWith(entry.data.competitor)
+}));
 
 const columns = await Promise.all(
 	[

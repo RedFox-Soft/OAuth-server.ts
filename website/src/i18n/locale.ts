@@ -9,6 +9,7 @@ import {
 	type LocaleKey
 } from '../data/seo.ts';
 import { publishedPosts } from '../data/blog.ts';
+import { comparisonsFor } from '../data/compare.ts';
 
 /* `/features/` in Russian is `/ru/features/`; English is unprefixed. */
 export function localizedRoute(
@@ -88,6 +89,9 @@ async function collectTranslatedRoutes(
 	}
 	for (const post of await publishedPosts(locale)) {
 		routes.add(`/blog/${post.slug}/`);
+	}
+	for (const comparison of await comparisonsFor(locale)) {
+		routes.add(`/compare/${comparison.slug}/`);
 	}
 	return routes;
 }
