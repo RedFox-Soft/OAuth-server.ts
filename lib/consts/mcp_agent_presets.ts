@@ -6,6 +6,22 @@
  * URL-identified host can be discovered directly from Recent blocked attempts on the Agent access page.
  */
 
+export const MCP_AGENT_METADATA_URLS = {
+	claudeCode: 'https://claude.ai/oauth/claude-code-client-metadata',
+	antigravity: 'https://antigravity.google/oauth/client-metadata.json',
+	vscode: 'https://vscode.dev/oauth/client-metadata.json',
+	claudeDesktop: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+	chatgpt: 'https://chatgpt.com/oauth/client.json'
+} as const;
+
+export const MCP_AGENT_DOMAINS = {
+	claude: ['claude.ai', 'anthropic.com'],
+	antigravity: ['antigravity.google'],
+	cursor: ['cursor.sh', 'cursor.com'],
+	vscode: ['vscode.dev', 'visualstudio.com', 'github.dev'],
+	chatgpt: ['openai.com', 'chatgpt.com']
+} as const;
+
 export interface McpPermitPreset {
 	readonly id: string;
 	readonly name: string;
@@ -48,7 +64,7 @@ export const MCP_PERMIT_PRESETS: readonly McpPermitPreset[] = [
 		description:
 			'Anthropic Claude Code CLI and IDE extensions using its official Client ID Metadata Document.',
 		kind: 'identifier',
-		value: 'https://claude.ai/oauth/claude-code-client-metadata',
+		value: MCP_AGENT_METADATA_URLS.claudeCode,
 		loopbackExpected: true
 	},
 	{
@@ -57,7 +73,7 @@ export const MCP_PERMIT_PRESETS: readonly McpPermitPreset[] = [
 		description:
 			'Google Antigravity App, CLI and IDE extensions using its official Client ID Metadata Document.',
 		kind: 'identifier',
-		value: 'https://antigravity.google/oauth/client-metadata.json',
+		value: MCP_AGENT_METADATA_URLS.antigravity,
 		loopbackExpected: false
 	},
 	{
@@ -66,7 +82,7 @@ export const MCP_PERMIT_PRESETS: readonly McpPermitPreset[] = [
 		description:
 			'Visual Studio Code using its official Client ID Metadata Document at vscode.dev.',
 		kind: 'identifier',
-		value: 'https://vscode.dev/oauth/client-metadata.json',
+		value: MCP_AGENT_METADATA_URLS.vscode,
 		loopbackExpected: false
 	},
 	{
@@ -75,7 +91,7 @@ export const MCP_PERMIT_PRESETS: readonly McpPermitPreset[] = [
 		description:
 			'Claude web and desktop connectors using the official Client ID Metadata Document.',
 		kind: 'identifier',
-		value: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+		value: MCP_AGENT_METADATA_URLS.claudeDesktop,
 		loopbackExpected: false
 	},
 	{
@@ -84,7 +100,7 @@ export const MCP_PERMIT_PRESETS: readonly McpPermitPreset[] = [
 		description:
 			'OpenAI ChatGPT connectors using the official Client ID Metadata Document (supports private_key_jwt).',
 		kind: 'identifier',
-		value: 'https://chatgpt.com/oauth/client.json',
+		value: MCP_AGENT_METADATA_URLS.chatgpt,
 		loopbackExpected: false
 	}
 ];
@@ -293,4 +309,72 @@ export function renderMcpSnippet(
 	return template
 		.replaceAll('{mcpEndpoint}', params.mcpEndpoint)
 		.replaceAll('{clientId}', params.clientId);
+}
+
+const BARE_HOSTNAME_PATTERN =
+	/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+function matchesDomain(hostname: string, domain: string): boolean {
+	return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+function matchesAnyDomain(
+	hostname: string,
+	domains: readonly string[]
+): boolean {
+	return domains.some((domain) => matchesDomain(hostname, domain));
+}
+
+function parseIdentityHostAndPath(
+	identity: string | null | undefined
+): { hostname: string; pathname: string } | null {
+	if (!identity) return null;
+	const trimmed = identity.trim();
+	if (!trimmed) return null;
+
+	if (trimmed.includes('://')) {
+		try {
+			const parsed = new URL(trimmed);
+			if (parsed.protocol !== 'https:') return null;
+			return {
+				hostname: parsed.hostname.toLowerCase(),
+				pathname: parsed.pathname.toLowerCase()
+			};
+		} catch {
+			return null;
+		}
+	}
+
+	const lower = trimmed.toLowerCase();
+	if (!BARE_HOSTNAME_PATTERN.test(lower)) return null;
+	return { hostname: lower, pathname: '' };
+}
+
+/*
+ * Resolves a recognised host identifier from a client metadata URL or bare hostname by matching
+ * only the parsed hostname (plus path for Claude Code) against allowlisted domains.
+ */
+export function agentHostIdForIdentity(
+	identity: string | null | undefined
+): McpConnectHostId | null {
+	const parsed = parseIdentityHostAndPath(identity);
+	if (!parsed) return null;
+	const { hostname, pathname } = parsed;
+
+	if (matchesAnyDomain(hostname, MCP_AGENT_DOMAINS.claude)) {
+		return pathname.includes('claude-code') ? 'claude-code' : 'claude-desktop';
+	}
+	if (matchesAnyDomain(hostname, MCP_AGENT_DOMAINS.antigravity)) {
+		return 'antigravity';
+	}
+	if (matchesAnyDomain(hostname, MCP_AGENT_DOMAINS.cursor)) {
+		return 'cursor';
+	}
+	if (matchesAnyDomain(hostname, MCP_AGENT_DOMAINS.vscode)) {
+		return 'vscode';
+	}
+	if (matchesAnyDomain(hostname, MCP_AGENT_DOMAINS.chatgpt)) {
+		return 'chatgpt';
+	}
+	return null;
 }

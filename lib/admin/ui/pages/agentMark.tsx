@@ -6,7 +6,10 @@ import {
 	GeminiFilled,
 	OpenAIFilled
 } from '@ant-design/icons';
-import type { McpConnectHostId } from '../../../consts/mcp_agent_presets.js';
+import {
+	agentHostIdForIdentity,
+	type McpConnectHostId
+} from '../../../consts/mcp_agent_presets.js';
 
 /*
  * Recognised MCP agent marks, keyed by host/preset id or inferred from a client metadata URL/host.
@@ -118,41 +121,6 @@ export function agentMarkForIdentity(
 	identity: string | null | undefined,
 	size = 15
 ): ReactElement | null {
-	if (!identity) return null;
-	const lower = identity.toLowerCase();
-	if (lower.includes('claude-code')) return HOST_MARKS['claude-code'](size);
-	if (
-		lower === 'claude.ai' ||
-		lower.endsWith('.claude.ai') ||
-		lower.includes('://claude.ai/') ||
-		lower.includes('anthropic.com')
-	) {
-		return HOST_MARKS['claude-desktop'](size);
-	}
-	if (
-		lower === 'antigravity.google' ||
-		lower.endsWith('.antigravity.google') ||
-		lower.includes('://antigravity.google/')
-	) {
-		return HOST_MARKS.antigravity(size);
-	}
-	if (
-		lower === 'cursor.sh' ||
-		lower === 'cursor.com' ||
-		lower.includes('cursor.sh/') ||
-		lower.includes('cursor.com/')
-	) {
-		return cursorMark(size);
-	}
-	if (
-		lower.includes('vscode.dev') ||
-		lower.includes('visualstudio.com') ||
-		lower.includes('github.dev')
-	) {
-		return vscodeMark(size);
-	}
-	if (lower.includes('openai.com') || lower.includes('chatgpt.com')) {
-		return <OpenAIFilled style={{ fontSize: size }} />;
-	}
-	return null;
+	const hostId = agentHostIdForIdentity(identity);
+	return hostId ? agentMark(hostId, size) : null;
 }
