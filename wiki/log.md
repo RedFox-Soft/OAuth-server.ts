@@ -462,3 +462,5 @@ Operations:
 ## [2026-11-30] update | [[admin-mcp-control-plane]], [[mcp-server-authorization]] — simplified administrative MCP onboarding (uncommitted): `/admin/agent-access` opened to every signed-in administrator (`GET /admin/api/mcp/connect`, inapplicable to MCP) with copyable host snippets (`lib/consts/mcp_agent_presets.ts`), super-admin one-place activation via `PUT /admin/api/settings`, read-only pre-submit inspection (`POST /admin/api/mcp/clients/inspect`, withheld from MCP, excluded from audit writes, server `409` loopback interlock intact), and bounded 24h/50-entry `STORE_AREAS.mcpBlockedAttempts` diagnostics (`GET /admin/api/mcp/blocked-attempts`, withheld from MCP) captured fire-and-forget across all six refusal sites with zero change to external responses.
 
 ## [2026-11-30] update | [[sentry-elysia-10.73.0]] — `@sentry/bun` bumped to exact-pinned `11.20.0`.
+
+## [2026-12-14] update | [[sentry-elysia-10.73.0]], [[passkeys]] — `@sentry/bun` bumped to exact-pinned `11.27.0`; `@simplewebauthn/server` and `@simplewebauthn/browser` bumped to exact-pinned `14.2.0`.
