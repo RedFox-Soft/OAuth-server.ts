@@ -4,7 +4,7 @@ title: 'Authorization for MCP servers'
 tags: [architecture, contract, gotcha, config]
 sources: [oauth-server-codebase]
 created: 2026-09-08
-updated: 2026-11-05
+updated: 2026-12-14
 graph:
   node_type: concept
 ---
@@ -285,10 +285,15 @@ so it cannot claim a legitimate document identifier.
 look, percent-encoded ones included: `/a/%2e%2e/c.json` parses to `/c.json`. The rule is applied to the
 raw input. Verified, not assumed.
 
-**Nothing is remembered on a failure.** The draft forbids caching an error response or an invalid
-document, and the reason is practical: a transient outage or one attacker-supplied malformed document
-would otherwise sit in front of a working one for the life of the entry. Expressed as control flow —
-the store is never handed a failure — rather than as a rule someone has to honour.
+**Nothing is remembered on a failure — and bounded `stale-if-error` only softens transient outages.**
+The draft forbids caching an error response or an invalid document, and a fresh failure still is never stored.
+Since 2026-12-14 (`lib/client_metadata_document/cache.ts`, `fetch.ts`, `resolve.ts`), `parseCacheControl` honors
+positive `s-maxage` when `max-age=0` accompanies it (for CDN headers on CIMD hosts), and a **previously
+cached valid document** may be served stale within `stale-if-error` (`DEFAULT_STALE_IF_ERROR_SECONDS = 3600`,
+capped at `MAX_STALE_IF_ERROR_SECONDS = 86400`, or `0` on `stale-if-error=0`/`must-revalidate`/`no-store`)
+strictly on transient fetch errors (`timeout`, `unreachable`, `unresolvable`, HTTP `429`, or `5xx` via
+`isTransientFetchFailure`), without extending `staleUntil`. Any authoritative refusal (`404`, `410`, other `4xx`),
+invalid metadata/JSON, SSRF/TLS refusal, or disabled CIMD triggers `evictCachedDocument` and fails closed.
 
 ## The administrative plane admits documents, never registrations
 

@@ -24,7 +24,13 @@ import bootstrap, {
 import nanoid from '../../lib/helpers/nanoid.ts';
 import { OIDCContext } from 'lib/helpers/oidc_context.js';
 import { ISSUER } from 'lib/configs/env.js';
-import { ttl } from 'lib/configs/liveTime.js';
+import {
+	DEFAULT_REFRESH_BROWSER_MAX_TTL_SECONDS,
+	DEFAULT_REFRESH_IDLE_TTL_SECONDS,
+	DEFAULT_REFRESH_MAX_TTL_SECONDS,
+	setRefreshLifetimePolicy,
+	ttl
+} from 'lib/configs/liveTime.js';
 import { AuthorizationRequest } from 'test/AuthorizationRequest.js';
 import { TestAdapter } from 'test/models.js';
 import { present, shaped } from 'test/shape.js';
@@ -71,6 +77,11 @@ describe('a browser application refreshing its tokens', () => {
 
 	afterEach(() => {
 		setSystemTime();
+		setRefreshLifetimePolicy({
+			idleTtlSeconds: DEFAULT_REFRESH_IDLE_TTL_SECONDS,
+			maxTtlSeconds: DEFAULT_REFRESH_MAX_TTL_SECONDS,
+			browserMaxTtlSeconds: DEFAULT_REFRESH_BROWSER_MAX_TTL_SECONDS
+		});
 		mock.restore();
 	});
 
@@ -205,5 +216,30 @@ describe('a browser application refreshing its tokens', () => {
 		expect(
 			Math.abs(expiryOf(rotatedFrom(data)) - (now + REFRESH_LIFETIME))
 		).toBeLessThanOrEqual(2);
+	});
+
+	it('caps even the first browser SPA refresh token when idle window exceeds browser maximum and stops immediately when tightened', async () => {
+		setRefreshLifetimePolicy({
+			idleTtlSeconds: 30 * DAY,
+			maxTtlSeconds: 90 * DAY,
+			browserMaxTtlSeconds: 14 * DAY
+		});
+		const first = await refreshTokenFor('spa', 'https://spa.example.com/cb');
+		const issuedAt = Math.floor(t0 / 1000);
+		expect(
+			Math.abs(expiryOf(first) - (issuedAt + 14 * DAY))
+		).toBeLessThanOrEqual(2);
+
+		// Tightening browserMaxTtlSeconds to 5 days stops an unrotated root token at day 6.
+		at(6);
+		setRefreshLifetimePolicy({
+			idleTtlSeconds: 30 * DAY,
+			maxTtlSeconds: 90 * DAY,
+			browserMaxTtlSeconds: 5 * DAY
+		});
+		const { error } = await refresh(first);
+		if (!error) throw new Error('expected a refusal after tightening');
+		expect(error.status).toBe(400);
+		expect(error.value).toHaveProperty('error', 'invalid_grant');
 	});
 });

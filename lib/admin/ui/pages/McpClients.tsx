@@ -30,6 +30,7 @@ import { EmptyState, LoadFailed } from '../frame/states.js';
 import {
 	McpConnectDrawer,
 	McpConnectPanel,
+	formatLifetimeHoursOrDays,
 	type McpConnectView
 } from './McpConnectCard.js';
 import { agentMark, agentMarkForIdentity } from './agentMark.js';
@@ -518,6 +519,20 @@ export function McpClients({ superAdmin = true }: { superAdmin?: boolean }) {
 				>
 					{connect.reservedClientId}
 				</Typography.Text>
+			</span>
+			<span>
+				Session{' '}
+				<Typography.Text type="secondary">
+					{formatLifetimeHoursOrDays(connect.sessionLifetime.idleTtlSeconds)}{' '}
+					idle ·{' '}
+					{formatLifetimeHoursOrDays(connect.sessionLifetime.maxTtlSeconds)} max
+				</Typography.Text>
+				{superAdmin ? (
+					<>
+						{' '}
+						<Link href="/admin/settings">Settings</Link>
+					</>
+				) : null}
 			</span>
 		</Space>
 	) : connectLoading ? (

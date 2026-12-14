@@ -556,6 +556,66 @@ function checkAssertionGrants(config: ConfigurationInput) {
 	}
 }
 
+const DAY_SECONDS = 24 * 60 * 60;
+export const REFRESH_IDLE_TTL_MIN = 1 * DAY_SECONDS;
+export const REFRESH_IDLE_TTL_MAX = 90 * DAY_SECONDS;
+export const REFRESH_MAX_TTL_MIN = 14 * DAY_SECONDS;
+export const REFRESH_MAX_TTL_MAX = 365 * DAY_SECONDS;
+export const REFRESH_BROWSER_MAX_TTL_MIN = 1 * DAY_SECONDS;
+export const REFRESH_BROWSER_MAX_TTL_MAX = 90 * DAY_SECONDS;
+
+/*
+ * Bounded lifetimes for offline-access grants and refresh tokens (specs/147). Checked at boot and on
+ * save whether or not offline_access is currently requested: an unbounded or contradictory pair must
+ * never be persisted.
+ */
+function checkRefreshTokenLifetimes(config: ConfigurationInput) {
+	const idle = config['refreshToken.idleTtlSeconds'];
+	if (
+		!Number.isSafeInteger(idle) ||
+		idle < REFRESH_IDLE_TTL_MIN ||
+		idle > REFRESH_IDLE_TTL_MAX
+	) {
+		throw new TypeError(
+			`refreshToken.idleTtlSeconds must be an integer from ${REFRESH_IDLE_TTL_MIN} to ${REFRESH_IDLE_TTL_MAX} seconds`
+		);
+	}
+
+	const max = config['refreshToken.maxTtlSeconds'];
+	if (
+		!Number.isSafeInteger(max) ||
+		max < REFRESH_MAX_TTL_MIN ||
+		max > REFRESH_MAX_TTL_MAX
+	) {
+		throw new TypeError(
+			`refreshToken.maxTtlSeconds must be an integer from ${REFRESH_MAX_TTL_MIN} to ${REFRESH_MAX_TTL_MAX} seconds`
+		);
+	}
+
+	const browserMax = config['refreshToken.browserMaxTtlSeconds'];
+	if (
+		!Number.isSafeInteger(browserMax) ||
+		browserMax < REFRESH_BROWSER_MAX_TTL_MIN ||
+		browserMax > REFRESH_BROWSER_MAX_TTL_MAX
+	) {
+		throw new TypeError(
+			`refreshToken.browserMaxTtlSeconds must be an integer from ${REFRESH_BROWSER_MAX_TTL_MIN} to ${REFRESH_BROWSER_MAX_TTL_MAX} seconds`
+		);
+	}
+
+	if (idle > max) {
+		throw new TypeError(
+			'refreshToken.idleTtlSeconds must not exceed refreshToken.maxTtlSeconds'
+		);
+	}
+
+	if (browserMax > max) {
+		throw new TypeError(
+			'refreshToken.browserMaxTtlSeconds must not exceed refreshToken.maxTtlSeconds'
+		);
+	}
+}
+
 /*
  * IPSIE SL1 §3.2.1: `session_expiry` is never less than 300 seconds after `iat`, so a smaller bound would
  * be raised to that anyway; and a relying party cannot be promised a session longer than this server's own.
@@ -917,6 +977,7 @@ export function validateConfiguration(
 	checkPlans(config);
 	checkLoginThrottle(config);
 	checkAssertionGrants(config);
+	checkRefreshTokenLifetimes(config);
 	checkSessionExpiry(config);
 	checkIpsieSl1(config);
 

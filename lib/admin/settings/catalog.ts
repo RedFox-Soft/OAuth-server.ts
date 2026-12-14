@@ -401,6 +401,43 @@ export const SETTINGS_CATALOG: SettingDescriptor[] = [
 		description:
 			'The longest lifetime, from issue to expiry, an assertion presented to the JWT bearer grant may claim — 60 to 3600 seconds. An assertion that claims to live longer is refused even if its signature is good, so a provider cannot hand an agent what amounts to a standing credential. The ten-minute default leaves room for the five-minute assertions identity providers usually issue plus clock skew; raise it only for a provider that genuinely issues longer ones.'
 	},
+	{
+		key: 'refreshToken.idleTtlSeconds',
+		domain: 'grants',
+		group: 'Refresh tokens',
+		label: 'Offline access inactivity window',
+		summary:
+			'How long an unused offline-access grant stays valid before expiring',
+		type: 'number',
+		unit: 'seconds',
+		risk: 'security',
+		description:
+			'Inactivity timeout for active offline_access grants and refresh tokens, from 86400 (1 day) to 7776000 (90 days), default 1209600 (14 days). Each active refresh advances the grant and rotated token by this window up to refreshToken.maxTtlSeconds, so daily agents stay signed in while unused sessions time out. Must not exceed refreshToken.maxTtlSeconds.'
+	},
+	{
+		key: 'refreshToken.maxTtlSeconds',
+		domain: 'grants',
+		group: 'Refresh tokens',
+		label: 'Maximum offline access lifetime',
+		summary: 'Hard ceiling from sign-in past which no offline grant may renew',
+		type: 'number',
+		unit: 'seconds',
+		risk: 'security',
+		description:
+			'Absolute maximum lifetime from initial authorization for offline_access grants and refresh-token chains, from 1209600 (14 days) to 31536000 (365 days), default 7776000 (90 days). Active refreshes stop extending the grant once this ceiling is reached, guaranteeing every authorization stays finite. Tightening it enforces the shorter limit on existing grants at their next refresh.'
+	},
+	{
+		key: 'refreshToken.browserMaxTtlSeconds',
+		domain: 'grants',
+		group: 'Refresh tokens',
+		label: 'Browser SPA refresh token limit',
+		summary: 'Maximum lifetime for public browser apps without sender binding',
+		type: 'number',
+		unit: 'seconds',
+		risk: 'security',
+		description:
+			'Maximum refresh-token chain lifetime from initial sign-in for unauthenticated web applications without DPoP or mTLS key binding, from 86400 (1 day) to 7776000 (90 days), default 1209600 (14 days). Keeps browser XSS-exposed chains fixed rather than sliding; operator-permitted administrative MCP agents keep the sliding offline-access window instead. Must not exceed refreshToken.maxTtlSeconds.'
+	},
 
 	{
 		key: 'backchannelLogout.enabled',

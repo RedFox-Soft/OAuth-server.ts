@@ -1,9 +1,18 @@
 import { ApplicationConfig } from '../configs/application.js';
 import { sl1 } from '../sl1/rules.ts';
 import { parseClientIdentifierUrl } from './identifier.js';
-import { fetchClientDocument } from './fetch.js';
+import {
+	fetchClientDocumentDetailed,
+	isTransientFetchFailure
+} from './fetch.js';
 import { validateClientDocument } from './validate.js';
-import { cachedDocument, rememberDocument, reuseSecondsFor } from './cache.js';
+import {
+	evictCachedDocument,
+	readCachedDocument,
+	rememberDocument,
+	reuseSecondsFor,
+	staleSecondsFor
+} from './cache.js';
 
 /*
  * The whole of "resolve a URL-shaped client_id to client metadata", in one place: the form rules, the
@@ -38,25 +47,36 @@ export async function resolveClientDocument(
 	 * Keyed on the identifier the client presented rather than on the URL finally fetched. They differ
 	 * when a host redirects, and the identifier is what the next request will arrive with.
 	 */
-	const cached = cachedDocument(identifier);
-	if (cached) return cached;
+	const cached = readCachedDocument(identifier);
+	if (cached?.state === 'fresh') return cached.metadata;
 
-	const retrieved = await fetchClientDocument(identifier);
-	if (!retrieved.ok) return undefined;
+	const retrieved = await fetchClientDocumentDetailed(identifier);
+	if (!retrieved.ok) {
+		if (cached?.state === 'stale' && isTransientFetchFailure(retrieved)) {
+			return cached.metadata;
+		}
+		evictCachedDocument(identifier);
+		return undefined;
+	}
 
 	const validated = validateClientDocument(retrieved.body, identifier);
 	/*
 	 * Nothing is remembered on either failure path, which is the draft's rule stated as control flow:
 	 * an error response and a malformed document are both simply never handed to the store. A cached
 	 * failure would pin a transient outage — or one attacker-supplied malformed document — in front of
-	 * a working one for the life of the entry.
+	 * a working one for the life of the entry. Authoritative or invalid answers also evict any stale
+	 * fallback entry immediately so a withdrawn or broken client document is never kept alive.
 	 */
-	if (!validated.ok) return undefined;
+	if (!validated.ok) {
+		evictCachedDocument(identifier);
+		return undefined;
+	}
 
 	rememberDocument(
 		identifier,
 		validated.metadata,
-		reuseSecondsFor(retrieved.cacheControl, retrieved.expires)
+		reuseSecondsFor(retrieved.cacheControl, retrieved.expires),
+		staleSecondsFor(retrieved.cacheControl)
 	);
 
 	return validated.metadata;

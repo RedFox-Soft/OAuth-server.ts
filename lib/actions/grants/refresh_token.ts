@@ -34,6 +34,11 @@ import type { DPoPProof } from 'lib/helpers/validate_dpop.js';
 import { resourceTokenGroups } from '../../bucket_groups/claim.js';
 import { issuerFor } from '../../configs/issuer.js';
 import { routeNames } from '../../consts/param_list.js';
+import { revokeGrantTokensOnly } from '../../helpers/revoke.ts';
+import {
+	grantAbsoluteCap,
+	nextSlidingGrantExpiry
+} from '../../shared/refresh_lifetime.js';
 import {
 	RefreshTokenRefused,
 	revokeReused,
@@ -143,12 +148,15 @@ export const handler = async function refreshTokenHandler(
 		);
 	}
 
+	let consumedTokenId: string | undefined;
 	if (await rotateRefreshToken(oidc)) {
 		if (!(await refreshToken.consume())) {
 			throw await reused();
 		}
+		consumedTokenId = refreshToken.id;
 		oidc.entity('RotatedRefreshToken', refreshToken);
 
+		const cap = usable.browserSpaCapped ? undefined : grantAbsoluteCap(grant);
 		refreshToken = new RefreshToken({
 			/* Rotation keeps the issuing bucket: a rotated token is the same grant, not a new one. */
 			bucketId: refreshToken.payload.bucketId,
@@ -176,6 +184,10 @@ export const handler = async function refreshTokenHandler(
 			'x5t#S256': refreshToken.payload['x5t#S256'],
 			jkt: refreshToken.payload.jkt
 		});
+		if (!usable.browserSpaCapped) {
+			refreshToken.adminMcpExempt = true;
+			refreshToken.grantAbsoluteCap = cap;
+		}
 
 		if (refreshToken.payload.gty && !refreshToken.payload.gty.endsWith(gty)) {
 			refreshToken.payload.gty = `${refreshToken.payload.gty} ${gty}`;
@@ -254,6 +266,33 @@ export const handler = async function refreshTokenHandler(
 
 	oidc.entity('AccessToken', at);
 	const accessToken = await at.save();
+
+	/*
+	 * Concurrent reuse fence (specs/147): if another request detected reuse on the consumed token
+	 * and started revoking the grant while this request was saving `rt` and `at`, purge the newly
+	 * saved tokens and fail closed before sliding the grant or answering HTTP 200.
+	 */
+	if (consumedTokenId) {
+		const stillPresent = await RefreshToken.tryFind(consumedTokenId, {
+			ignoreExpiration: true
+		});
+		if (!stillPresent) {
+			if (grant.id) {
+				await revokeGrantTokensOnly(grant.id);
+			}
+			throw new InvalidGrant('refresh token already used');
+		}
+	}
+
+	if (
+		!refreshToken.payload.expiresWithSession &&
+		refreshToken.scopes.has('offline_access') &&
+		!usable.browserSpaCapped
+	) {
+		grant.payload.exp = nextSlidingGrantExpiry(grant);
+		grant.payload.lastModifiedAt = Date.now();
+		await grant.save();
+	}
 
 	let idToken;
 	if (scope.has('openid')) {

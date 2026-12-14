@@ -89,6 +89,17 @@ export type ConsentWarning =
 	| { kind: 'device' }
 	| { kind: 'unverified'; reasons: WarningReason[] };
 
+export type OfflineLifetime =
+	| {
+			readonly kind: 'sliding';
+			readonly idleDuration: string;
+			readonly maxUntil: string;
+	  }
+	| {
+			readonly kind: 'fixed';
+			readonly until: string;
+	  };
+
 export interface ConsentView {
 	uid: string;
 	mode: ConsentMode;
@@ -117,6 +128,7 @@ export interface ConsentView {
 	signInData: DataCategory[];
 	groups: { see: ConsentGroup; act: ConsentGroup; other: ConsentGroup };
 	keepsAccessUntil?: string;
+	offlineLifetime?: OfflineLifetime;
 	previouslyAllowed: ConsentItem[];
 	afterApproval: ConsentItem[];
 	nothingRequested?: 'first' | 'repeat';
@@ -226,6 +238,7 @@ export interface ConsentInput {
 	/* The administrative MCP's resource identifier, when this request asks for it. */
 	adminResource?: string;
 	keepsAccessUntil?: string;
+	offlineLifetime?: OfflineLifetime;
 	canSwitchAccount: boolean;
 	device?: { userCode: string; requestedAgo: string };
 	/* The client's operator-set `consent.partial`. */
@@ -697,6 +710,9 @@ export function buildConsentView(input: ConsentInput): ConsentView {
 		groups,
 		...(input.keepsAccessUntil
 			? { keepsAccessUntil: input.keepsAccessUntil }
+			: {}),
+		...(input.offlineLifetime
+			? { offlineLifetime: input.offlineLifetime }
 			: {}),
 		previouslyAllowed,
 		afterApproval,

@@ -1,7 +1,7 @@
 ---
 title: 'MCP OAuth 2.1 保护指南'
 description: '使用 OAuth 2.1 与 RFC 9728 受保护资源元数据保护 MCP 服务器：在 FoxAuth 声明资源并校验 aud 令牌。'
-source: 0061e98a68e9
+source: e70add150dd9
 sidebar:
   order: 6
 ---
@@ -144,6 +144,8 @@ export async function principalFor(authorization) {
 有些智能体宿主只支持**动态客户端注册**，当前规范将其标记为已弃用，但仍予保留。它可以正常工作：开启 [`registration.enabled`](/docs/reference/settings/#registration.enabled)，这类客户端就会自行注册，然后完全按上述方式访问你的资源。
 
 本服务器自己位于 `/mcp` 的**管理用** MCP 平面更为严格。动态注册的客户端无论其他配置如何，都永远不能管理实例。超级管理员可以在 **Agent access** 页面一键同时开启管理用 MCP 与 Client ID Metadata Documents，选择已知智能体预设（如 Claude Code）并在提交前预览回环风险说明，或直接在 **Recent blocked attempts** 中一键许可刚尝试连接的宿主。任何已登录的管理员都可以打开 **Agent access**，复制规范的 `/mcp` 端点以及适用于 Claude Code、VS Code、Cursor、Claude Desktop 或内置 `admin-mcp` 客户端的现成配置片段。
+
+使用 `offline_access` 的活跃智能体及发送方约束客户端在每次刷新令牌时都会续延闲置窗口，直至达到绝对有效期上限（默认闲置 14 天过期、最长 90 天，可由超级管理员通过 `refreshToken.idleTtlSeconds` 和 `refreshToken.maxTtlSeconds` 配置）；未启用密钥绑定的公共浏览器 SPA 仍受 `refreshToken.browserMaxTtlSeconds`（默认 14 天）的固定上限约束。Client ID Metadata Documents 缓存支持 `s-maxage`，并在宿主出现短暂故障时提供有界 `stale-if-error` 回退（最高 24 小时，未声明时默认 1 小时），但在遇到 `404`/`410`、无效文档或被移出允许列表时会立即失效拒绝。
 
 </Aside>
 

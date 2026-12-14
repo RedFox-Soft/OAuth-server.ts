@@ -4,7 +4,8 @@ import {
 	beforeEach,
 	afterEach,
 	it,
-	expect
+	expect,
+	setSystemTime
 } from 'bun:test';
 
 import bootstrap from '../test_helper.js';
@@ -12,11 +13,15 @@ import { tryFindClient } from 'lib/models/client/validate.ts';
 import {
 	clearDocumentCache,
 	reuseSecondsFor,
+	staleSecondsFor,
 	MIN_CACHE_SECONDS,
 	MAX_CACHE_SECONDS,
-	DEFAULT_CACHE_SECONDS
+	DEFAULT_CACHE_SECONDS,
+	DEFAULT_STALE_IF_ERROR_SECONDS,
+	MAX_STALE_IF_ERROR_SECONDS
 } from 'lib/client_metadata_document/cache.ts';
 import { resolver } from 'lib/client_metadata_document/fetch.ts';
+import { ApplicationConfig, applySettings } from 'lib/configs/application.js';
 import { serveDocument, mock } from './document_host.js';
 
 /*
@@ -59,6 +64,27 @@ describe('reuse window taken from the document host', () => {
 		expect(reuseSecondsFor('private, no-cache', null)).toBe(MIN_CACHE_SECONDS);
 	});
 
+	it('honours s-maxage when paired with max-age=0 and bounds stale-if-error', () => {
+		expect(
+			reuseSecondsFor(
+				'public, max-age=0, s-maxage=3600, stale-if-error=86400',
+				null
+			)
+		).toBe(3600);
+		expect(reuseSecondsFor('max-age=0', null)).toBe(MIN_CACHE_SECONDS);
+
+		expect(
+			staleSecondsFor('public, max-age=0, s-maxage=3600, stale-if-error=86400')
+		).toBe(MAX_STALE_IF_ERROR_SECONDS);
+		expect(staleSecondsFor('stale-if-error=999999')).toBe(
+			MAX_STALE_IF_ERROR_SECONDS
+		);
+		expect(staleSecondsFor('max-age=300')).toBe(DEFAULT_STALE_IF_ERROR_SECONDS);
+		expect(staleSecondsFor('max-age=300, stale-if-error=0')).toBe(0);
+		expect(staleSecondsFor('max-age=300, must-revalidate')).toBe(0);
+		expect(staleSecondsFor('no-store')).toBe(0);
+	});
+
 	it('falls back to Expires when there is no cache-control', () => {
 		const now = Date.now();
 		const at = new Date(now + 600_000).toUTCString();
@@ -85,12 +111,17 @@ describe('reusing a retrieved document', () => {
 
 	beforeEach(() => {
 		clearDocumentCache();
+		setSystemTime();
 		resolver.lookup = async () => [publicAddress];
 	});
 
 	afterEach(() => {
+		setSystemTime();
 		mock.restore();
 		resolver.lookup = resolver.realLookup;
+		if (!ApplicationConfig['clientIdMetadataDocument.enabled']) {
+			applySettings({ 'clientIdMetadataDocument.enabled': true });
+		}
 	});
 
 	it('resolves a second time without going back to the host', async () => {
@@ -139,5 +170,91 @@ describe('reusing a retrieved document', () => {
 		const { identifier } = serveDocument();
 
 		expect(await tryFindClient(identifier)).toBeDefined();
+	});
+
+	it('serves cached metadata across transient 5xx/429/timeout failures within bounded stale-if-error', async () => {
+		const t0 = Date.now();
+		setSystemTime(t0);
+		const { identifier } = serveDocument({
+			headers: {
+				'cache-control': 'public, max-age=0, s-maxage=300, stale-if-error=86400'
+			}
+		});
+		expect(await tryFindClient(identifier)).toBeDefined();
+
+		// Past 300s fresh window, within 86400s stale-if-error window: 503 falls back cleanly.
+		setSystemTime(t0 + 400_000);
+		mock('https://app.example.com')
+			.intercept({ path: '/oauth/client-metadata.json' })
+			.reply(503, 'unavailable');
+		expect(await tryFindClient(identifier)).toBeDefined();
+
+		// Transient 429 also uses stale cache without extending staleUntil.
+		setSystemTime(t0 + 500_000);
+		mock('https://app.example.com')
+			.intercept({ path: '/oauth/client-metadata.json' })
+			.reply(429, 'rate limited');
+		expect(await tryFindClient(identifier)).toBeDefined();
+
+		// Past staleUntil (300 + 86400 seconds): 503 now refuses the client.
+		setSystemTime(t0 + (300 + 86_400 + 10) * 1000);
+		mock('https://app.example.com')
+			.intercept({ path: '/oauth/client-metadata.json' })
+			.reply(503, 'unavailable');
+		expect(await tryFindClient(identifier)).toBeUndefined();
+	});
+
+	it('refuses immediately and evicts stale cache on authoritative 404/410, invalid JSON, or stale-if-error=0', async () => {
+		const t0 = Date.now();
+		setSystemTime(t0);
+		const { identifier } = serveDocument({
+			headers: {
+				'cache-control': 'max-age=60, stale-if-error=3600'
+			}
+		});
+		expect(await tryFindClient(identifier)).toBeDefined();
+
+		// Past 60s fresh window: authoritative 404 evicts the stale entry immediately.
+		setSystemTime(t0 + 120_000);
+		mock('https://app.example.com')
+			.intercept({ path: '/oauth/client-metadata.json' })
+			.reply(404, 'not found');
+		expect(await tryFindClient(identifier)).toBeUndefined();
+
+		// Subsequent transient 503 cannot resurrect the evicted entry.
+		mock('https://app.example.com')
+			.intercept({ path: '/oauth/client-metadata.json' })
+			.reply(503, 'unavailable');
+		expect(await tryFindClient(identifier)).toBeUndefined();
+
+		// Invalid JSON on revalidation also evicts stale cache.
+		const second = serveDocument({
+			headers: { 'cache-control': 'max-age=60, stale-if-error=3600' }
+		});
+		expect(await tryFindClient(second.identifier)).toBeDefined();
+		setSystemTime(t0 + 240_000);
+		serveDocument({ rawBody: '{ invalid json' });
+		expect(await tryFindClient(second.identifier)).toBeUndefined();
+
+		// stale-if-error=0 never falls back on 503.
+		const noStale = serveDocument({
+			headers: { 'cache-control': 'max-age=60, stale-if-error=0' }
+		});
+		expect(await tryFindClient(noStale.identifier)).toBeDefined();
+		setSystemTime(t0 + 360_000);
+		mock('https://app.example.com')
+			.intercept({ path: '/oauth/client-metadata.json' })
+			.reply(503, 'unavailable');
+		expect(await tryFindClient(noStale.identifier)).toBeUndefined();
+	});
+
+	it('refuses immediately when URL client identity documents are disabled', async () => {
+		const { identifier } = serveDocument({
+			headers: { 'cache-control': 'max-age=3600' }
+		});
+		expect(await tryFindClient(identifier)).toBeDefined();
+
+		applySettings({ 'clientIdMetadataDocument.enabled': false });
+		expect(await tryFindClient(identifier)).toBeUndefined();
 	});
 });

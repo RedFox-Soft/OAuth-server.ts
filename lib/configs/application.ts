@@ -10,6 +10,12 @@ import { DEFAULT_ACR_VALUES, withPhishingResistant } from '../consts/acr.js';
 import type { UserCodeCharset } from '../helpers/user_codes.js';
 import type { ClientAddressSource } from '../consts/client_address.js';
 import { initPairwiseSalt } from './pairwiseSalt.js';
+import {
+	DEFAULT_REFRESH_BROWSER_MAX_TTL_SECONDS,
+	DEFAULT_REFRESH_IDLE_TTL_SECONDS,
+	DEFAULT_REFRESH_MAX_TTL_SECONDS,
+	setRefreshLifetimePolicy
+} from './liveTime.js';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages.js';
 import type { OIDCContext } from '../helpers/oidc_context.js';
 
@@ -1187,7 +1193,15 @@ export const ApplicationConfig = {
 	 *   no environment variable, and both destinations are constants. Turning it off stops every lookup and
 	 *   registration and keeps a key already received.
 	 */
-	'addressLookup.enabled': true
+	'addressLookup.enabled': true,
+
+	/*
+	 * Offline-access & refresh token bounded lifetimes (specs/147). Synced into configs/liveTime.ts at
+	 * startup and on every applySettings pass so model expiration calculations stay cycle-free.
+	 */
+	'refreshToken.idleTtlSeconds': DEFAULT_REFRESH_IDLE_TTL_SECONDS,
+	'refreshToken.maxTtlSeconds': DEFAULT_REFRESH_MAX_TTL_SECONDS,
+	'refreshToken.browserMaxTtlSeconds': DEFAULT_REFRESH_BROWSER_MAX_TTL_SECONDS
 	/*
 	 * There are deliberately no `sentry.environment` or `sentry.release` settings.
 	 *
@@ -1295,6 +1309,15 @@ export type ApplicationConfigType = typeof ApplicationConfig;
  */
 export const configuration: Configuration =
 	validateConfiguration(ApplicationConfig);
+syncRefreshLifetimePolicy();
+
+function syncRefreshLifetimePolicy(): void {
+	setRefreshLifetimePolicy({
+		idleTtlSeconds: ApplicationConfig['refreshToken.idleTtlSeconds'],
+		maxTtlSeconds: ApplicationConfig['refreshToken.maxTtlSeconds'],
+		browserMaxTtlSeconds: ApplicationConfig['refreshToken.browserMaxTtlSeconds']
+	});
+}
 
 /*
  * reloadConfiguration
@@ -1306,6 +1329,7 @@ export const configuration: Configuration =
  */
 export function reloadConfiguration(): Configuration {
 	Object.assign(configuration, validateConfiguration(ApplicationConfig));
+	syncRefreshLifetimePolicy();
 	return configuration;
 }
 

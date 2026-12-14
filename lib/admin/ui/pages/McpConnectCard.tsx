@@ -1,9 +1,10 @@
-import { Drawer, Flex, Space, Tabs, Typography } from 'antd';
+import { Alert, Drawer, Flex, Space, Tabs, Typography } from 'antd';
 import {
 	MCP_CONNECT_HOSTS,
 	renderMcpSnippet,
 	type McpHostSnippet
 } from '../../../consts/mcp_agent_presets.js';
+import { Link } from '../frame/router.js';
 import { agentMark } from './agentMark.js';
 
 export interface McpConnectView {
@@ -15,6 +16,19 @@ export interface McpConnectView {
 	passkeyRequired: boolean;
 	callerHasPasskey: boolean;
 	canManage: boolean;
+	sessionLifetime: {
+		idleTtlSeconds: number;
+		maxTtlSeconds: number;
+	};
+}
+
+export function formatLifetimeHoursOrDays(seconds: number): string {
+	if (seconds >= 86_400) {
+		const days = Math.round(seconds / 86_400);
+		return `${days} ${days === 1 ? 'day' : 'days'}`;
+	}
+	const hours = Math.max(1, Math.round(seconds / 3600));
+	return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
 }
 
 function SnippetBlock({
@@ -91,6 +105,30 @@ export function McpConnectPanel({
 					? ' Authorizing an agent will ask for your passkey.'
 					: ''}
 			</Typography.Text>
+
+			<Alert
+				type="info"
+				showIcon
+				title={`Session stays active while used (${formatLifetimeHoursOrDays(connect.sessionLifetime.idleTtlSeconds)} idle, ${formatLifetimeHoursOrDays(connect.sessionLifetime.maxTtlSeconds)} max)`}
+				description={
+					<>
+						Active refreshes keep an agent signed in until{' '}
+						{formatLifetimeHoursOrDays(connect.sessionLifetime.idleTtlSeconds)}{' '}
+						of inactivity or at most{' '}
+						{formatLifetimeHoursOrDays(connect.sessionLifetime.maxTtlSeconds)}{' '}
+						from initial sign-in. If an agent stops refreshing after that limit,
+						re-authorizing it starts a fresh session; blocked client URLs appear
+						under Recent blocked attempts.
+						{connect.canManage ? (
+							<>
+								{' '}
+								<Link href="/admin/settings">Adjust lifetimes in Settings</Link>
+								.
+							</>
+						) : null}
+					</>
+				}
+			/>
 
 			{showEndpointStrip ? (
 				<Flex

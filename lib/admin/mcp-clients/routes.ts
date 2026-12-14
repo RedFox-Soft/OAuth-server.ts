@@ -6,6 +6,7 @@ import {
 	mcpClientPermissionStore
 } from '../../adapters/index.js';
 import { ApplicationConfig } from '../../configs/application.js';
+import { refreshLifetimePolicy } from '../../configs/liveTime.js';
 import { ISSUER } from '../../configs/env.js';
 import { ADMIN_BUCKET_ID } from '../consts.js';
 import { ADMIN_MCP_CLIENT_ID, MCP_RESOURCE } from '../../mcp/consts.js';
@@ -194,6 +195,7 @@ export const mcpClientRoutes = new Elysia({ name: 'admin-mcp-clients' })
 				(passkey) => passkeyState(passkey, adminBucket) === 'works'
 			);
 		}
+		const policy = refreshLifetimePolicy();
 		return {
 			mcpEnabled: ApplicationConfig['mcp.enabled'],
 			clientDocumentsEnabled:
@@ -203,7 +205,11 @@ export const mcpClientRoutes = new Elysia({ name: 'admin-mcp-clients' })
 			reservedClientId: ADMIN_MCP_CLIENT_ID,
 			passkeyRequired,
 			callerHasPasskey,
-			canManage: ctx.superAdmin
+			canManage: ctx.superAdmin,
+			sessionLifetime: {
+				idleTtlSeconds: policy.idleTtlSeconds,
+				maxTtlSeconds: policy.maxTtlSeconds
+			}
 		};
 	})
 	.get('/admin/api/mcp/clients', async ({ admin }) => {

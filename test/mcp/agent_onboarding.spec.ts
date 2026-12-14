@@ -186,9 +186,39 @@ describe('administrative MCP onboarding and pre-submit inspection', () => {
 				reservedClientId: ADMIN_MCP_CLIENT_ID,
 				passkeyRequired: false,
 				callerHasPasskey: false,
-				canManage: false
+				canManage: false,
+				sessionLifetime: {
+					idleTtlSeconds: 1_209_600,
+					maxTtlSeconds: 7_776_000
+				}
 			});
 			expect(JSON.stringify(body)).not.toContain('secret-agent.example.com');
+		});
+
+		it('includes live sessionLifetime and canManage=true for a super administrator on GET /admin/api/mcp/connect', async () => {
+			applySettings({
+				'refreshToken.idleTtlSeconds': 7 * 86_400,
+				'refreshToken.maxTtlSeconds': 60 * 86_400,
+				'refreshToken.browserMaxTtlSeconds': 7 * 86_400
+			});
+			try {
+				const { cookie } = await adminCookie('super');
+				const res = await adminRequest('GET', '/admin/api/mcp/connect', cookie);
+				expect(res.status).toBe(200);
+				expect(await res.json()).toMatchObject({
+					canManage: true,
+					sessionLifetime: {
+						idleTtlSeconds: 7 * 86_400,
+						maxTtlSeconds: 60 * 86_400
+					}
+				});
+			} finally {
+				applySettings({
+					'refreshToken.idleTtlSeconds': 1_209_600,
+					'refreshToken.maxTtlSeconds': 7_776_000,
+					'refreshToken.browserMaxTtlSeconds': 1_209_600
+				});
+			}
 		});
 
 		it('reports passkey requirement and whether the signed-in administrator holds a working passkey', async () => {

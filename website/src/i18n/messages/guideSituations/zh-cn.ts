@@ -1,6 +1,6 @@
 import type { GuideTexts } from '../../guide-texts.ts';
 
-export const source = 'dcf5937fb0b1';
+export const source = '2dd806a677ef';
 
 export default {
 	questions: {
@@ -414,7 +414,8 @@ export default {
 				'智能体的权限与你的完全相同。',
 				'最危险的操作，例如删除项目，仍然只能在控制台中进行。',
 				'超级管理员可以直接在 Agent access 页面中一键开启管理用 MCP 和客户端 URL 文档。FoxAuth Cloud 上已经开启。',
-				'可在 Agent access 页面复制现成的宿主配置、选择已知智能体预设，或在最近被阻止的尝试中一键许可；自行动态注册的应用永远无法管理实例。'
+				'可在 Agent access 页面复制现成的宿主配置、选择已知智能体预设，或在最近被阻止的尝试中一键许可；自行动态注册的应用永远无法管理实例。',
+				'活跃的智能体在未超过实例最长有效期前会自动续期（默认闲置 14 天过期、最长 90 天，可在 Settings 中调整）。'
 			],
 			actionLabel: '连接智能体'
 		},

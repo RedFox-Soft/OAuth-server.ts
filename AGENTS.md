@@ -162,6 +162,16 @@ Each rule is the part that is easy to break. Read the named page before changing
 - **Persisted models** — only the keys a model's TypeBox schema declares are stored; add the field to
   the schema. Read model fields through `.payload`. Use `tryFind` where absence is handled and `find`
   where it is not. → `token-payload-access-contract.md`
+- **Offline refresh lifecycles** — `offline_access` grants slide `grant.payload.exp` on both rotating and
+  non-rotating refreshes up to `grantAbsoluteCap`, governed by leaf `refreshLifetimePolicy()` (`lib/configs/liveTime.ts`,
+  updated synchronously with `ApplicationConfig`) and `lib/shared/refresh_lifetime.ts` (`isBrowserSpaCapped`,
+  `isPermittedAdminMcpAgent`, `nextSlidingGrantExpiry`). Hint lifetimes onto `RefreshToken` via its transient
+  `adminMcpExempt` and `grantAbsoluteCap` fields rather than bypassing `ttl.RefreshToken`. Keep `revokeReused`
+  destroying the token before `revoke(grantId)` and the post-save consumed-token fence (`revokeGrantTokensOnly`)
+  intact so concurrent refresh reuse leaves zero usable tokens. For CIMD URL clients, `readCachedDocument` /
+  `evictCachedDocument` (`lib/client_metadata_document/cache.ts`) honors positive `s-maxage` when `max-age=0`,
+  serves stale cache only on transient outages within bounded `stale-if-error`, and evicts on authoritative `4xx`/validation
+  errors. → `refresh-token-chain-bound.md`, `mcp-server-authorization.md`
 - **Signing keys** — an addressable bucket signs with keys of its own: sign, verify and decrypt through
   `keysFor(bucket)` (`lib/keys/issuer_keys.ts`) with the issuing bucket, never the root `keystore`
   directly. `lib/configs/keystore.ts` holds the root set and stays a leaf module.

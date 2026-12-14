@@ -203,4 +203,33 @@ describe('the consent page for the administrative MCP', () => {
 
 		expect(again.view.warning).toEqual({ kind: 'admin' });
 	});
+
+	it('shows sliding idle window and absolute maximum date when an administrative MCP client requests offline_access', async () => {
+		const cookie = await setup.login({
+			bucketId: ADMIN_BUCKET_ID,
+			scope: 'openid offline_access'
+		});
+		const page = await openConsent(
+			{
+				client_id: ADMIN_MCP_CLIENT_ID,
+				redirect_uri: 'http://127.0.0.1:33418/callback',
+				scope: 'openid offline_access',
+				resource: [MCP_RESOURCE],
+				prompt: 'consent'
+			},
+			cookie
+		);
+
+		expect(page.view.offlineLifetime).toMatchObject({ kind: 'sliding' });
+		const sliding = page.view.offlineLifetime;
+		if (sliding?.kind !== 'sliding') {
+			throw new Error('expected sliding offlineLifetime');
+		}
+		expect(page.text).toContain(
+			fill(T.lifetimeSliding, {
+				idle: sliding.idleDuration,
+				date: sliding.maxUntil
+			})
+		);
+	});
 });

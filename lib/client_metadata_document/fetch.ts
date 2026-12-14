@@ -63,13 +63,43 @@ export type FetchResult =
 	  }
 	| { readonly ok: false; readonly reason: FetchFailure };
 
+export type DetailedFetchResult =
+	| Extract<FetchResult, { ok: true }>
+	| {
+			readonly ok: false;
+			readonly reason: FetchFailure;
+			readonly status?: number;
+	  };
+
 /*
- * Retrieves a document, or says why not. Never throws: a caller is deciding whether to admit a client,
- * and an exception escaping into that decision would turn an unknown client into a 500.
+ * Transient failures where serving a bounded `stale-if-error` cached document is safer than
+ * dropping an active session; authoritative removals (404, 410, 3xx, other 4xx) and safety blocks
+ * stay fail-closed.
  */
-export async function fetchClientDocument(
+export function isTransientFetchFailure(
+	result: Extract<DetailedFetchResult, { ok: false }>
+): boolean {
+	if (
+		result.reason === 'timeout' ||
+		result.reason === 'unreachable' ||
+		result.reason === 'unresolvable'
+	) {
+		return true;
+	}
+	if (result.reason === 'status' && result.status !== undefined) {
+		return (
+			result.status === 429 || (result.status >= 500 && result.status <= 599)
+		);
+	}
+	return false;
+}
+
+/*
+ * Retrieves a document with HTTP status preserved for cache failover classification.
+ */
+export async function fetchClientDocumentDetailed(
 	identifier: string
-): Promise<FetchResult> {
+): Promise<DetailedFetchResult> {
 	const parsed = parseClientIdentifierUrl(identifier);
 	if (!parsed.ok) return { ok: false, reason: 'bad_identifier' };
 
@@ -81,7 +111,9 @@ export async function fetchClientDocument(
 			maxRedirects: 0
 		});
 
-		if (response.status !== 200) return { ok: false, reason: 'status' };
+		if (response.status !== 200) {
+			return { ok: false, reason: 'status', status: response.status };
+		}
 
 		return {
 			ok: true,
@@ -93,4 +125,16 @@ export async function fetchClientDocument(
 		if (err instanceof EgressRefused) return { ok: false, reason: err.reason };
 		return { ok: false, reason: 'unreachable' };
 	}
+}
+
+/*
+ * Retrieves a document, or says why not. Never throws: a caller is deciding whether to admit a client,
+ * and an exception escaping into that decision would turn an unknown client into a 500.
+ */
+export async function fetchClientDocument(
+	identifier: string
+): Promise<FetchResult> {
+	const result = await fetchClientDocumentDetailed(identifier);
+	if (result.ok) return result;
+	return { ok: false, reason: result.reason };
 }

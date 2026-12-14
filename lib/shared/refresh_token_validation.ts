@@ -16,6 +16,12 @@ import { RefreshToken } from '../models/refresh_token.js';
 import { servingBucketIdOf } from '../admin/auth/bucketAddress.js';
 import { sl1, sl1Exempt } from '../sl1/rules.js';
 import {
+	grantAbsoluteCap,
+	isTokenBrowserSpaCapped
+} from './refresh_lifetime.js';
+import { refreshLifetimePolicy } from '../configs/liveTime.js';
+import epochTime from '../helpers/epoch_time.js';
+import {
 	codeRequiredAndMissing,
 	REQUIRE_CODE_DESCRIPTION
 } from '../client_policy/require_code.js';
@@ -41,19 +47,26 @@ export interface UsableRefreshToken {
 	grant: Grant;
 	account: Account;
 	cert: X509Certificate | undefined;
+	browserSpaCapped: boolean;
 }
 
 /*
  * A rotated token presented again revokes the whole grant, whether the earlier use was a request that has
  * finished or one racing this one — what a stolen token's holder and its owner refreshing at once looks like,
  * which must not yield two live chains. Wherever the token is presented: an exchange is a use too.
+ *
+ * Destroy the consumed token strictly BEFORE calling revoke(grantId) so any racing winner executing
+ * its post-save fence either sees the token missing after revoke or finishes saving before revoke runs.
  */
 export async function revokeReused(
 	oidc: OIDCContext<TokenParams>,
 	refreshToken: RefreshToken
 ): Promise<RefreshTokenRefused> {
 	const { grantId } = refreshToken.payload;
-	await Promise.all([refreshToken.destroy(), grantId && revoke(grantId, oidc)]);
+	await refreshToken.destroy();
+	if (grantId) {
+		await revoke(grantId, oidc);
+	}
 	return new RefreshTokenRefused('refresh token already used');
 }
 
@@ -126,6 +139,26 @@ export async function usableRefreshToken(
 		throw new RefreshTokenRefused('grant is expired');
 	}
 
+	const browserSpaCapped = await isTokenBrowserSpaCapped(client, refreshToken);
+	const policy = refreshLifetimePolicy();
+	const now = epochTime();
+
+	if (
+		!refreshToken.payload.expiresWithSession &&
+		refreshToken.scopes.has('offline_access') &&
+		!browserSpaCapped &&
+		now >= grantAbsoluteCap(grant, policy)
+	) {
+		throw new RefreshTokenRefused('grant is expired');
+	}
+
+	if (
+		browserSpaCapped &&
+		now >= refreshToken.payload.iiat + policy.browserMaxTtlSeconds
+	) {
+		throw new RefreshTokenRefused('refresh token is expired');
+	}
+
 	if (grant.payload.clientId !== client.clientId) {
 		throw new RefreshTokenRefused('client mismatch');
 	}
@@ -183,5 +216,5 @@ export async function usableRefreshToken(
 		throw await revokeReused(oidc, refreshToken);
 	}
 
-	return { refreshToken, grant, account, cert };
+	return { refreshToken, grant, account, cert, browserSpaCapped };
 }

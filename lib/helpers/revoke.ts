@@ -20,10 +20,11 @@ import type { OIDCContext } from 'lib/helpers/oidc_context.js';
  * The Grant record itself survives, deliberately: the grant is the consent, and revoking a token is not
  * withdrawing consent. Only a principal cascade (lib/helpers/cascade.ts) destroys grant rows.
  */
-export default async function revoke(
-	grantId: string,
-	oidc?: OIDCContext<Record<string, unknown>>
-) {
+/*
+ * Revokes every token issued under one grant without emitting `grant.revoked` (for post-save reuse
+ * fences where the concurrent reuse detector already emits the event once).
+ */
+export async function revokeGrantTokensOnly(grantId: string) {
 	await Promise.all([
 		AccessToken.revokeByGrantId(grantId),
 		RefreshToken.revokeByGrantId(grantId),
@@ -31,5 +32,12 @@ export default async function revoke(
 		DeviceCode.revokeByGrantId(grantId),
 		BackchannelAuthenticationRequest.revokeByGrantId(grantId)
 	]);
+}
+
+export default async function revoke(
+	grantId: string,
+	oidc?: OIDCContext<Record<string, unknown>>
+) {
+	await revokeGrantTokensOnly(grantId);
 	eventBus.emit('grant.revoked', oidc, grantId);
 }

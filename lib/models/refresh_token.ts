@@ -33,6 +33,9 @@ export class RefreshToken extends consumable(
 	declare payload: Omit<RefreshTokenPayload, 'kind'> & { kind: string };
 	static schema = RefreshTokenSchema;
 	static isSessionBound = true;
+	/* Transient handler hints read synchronously by ttl.RefreshToken without persisting to storage. */
+	adminMcpExempt?: boolean;
+	grantAbsoluteCap?: number;
 
 	get expiration(): number {
 		return (this.expiresIn ||= ttl.RefreshToken(this, this.client));

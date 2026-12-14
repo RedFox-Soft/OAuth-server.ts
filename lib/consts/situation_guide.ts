@@ -1173,7 +1173,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			'The agent acts with exactly your rights.',
 			'The most dangerous acts, such as deleting a project, stay in the console.',
 			'A super administrator can turn on administrative MCP and URL client documents together from Agent access. FoxAuth Cloud has it on.',
-			'Connect from Agent access using copyable host configs, known agent presets, or one-click Permit from Recent blocked attempts; a client that registered itself dynamically can never administer the instance.'
+			'Connect from Agent access using copyable host configs, known agent presets, or one-click Permit from Recent blocked attempts; a client that registered itself dynamically can never administer the instance.',
+			'Active agents renew automatically up to the instance maximum lifetime (14 days idle, 90 days max by default — adjustable in Settings).'
 		],
 		prompt: [
 			'Connect to the FoxAuth administrative MCP of the server whose console is at {console}. The address is the /mcp path of that server, and sign-in goes through OAuth.',

@@ -5,6 +5,7 @@ import { pairwiseSalt } from '../configs/pairwiseSalt.ts';
 import { TemporarilyUnavailable } from '../helpers/errors.ts';
 import { sectorIdentifier } from '../models/client/sector.ts';
 import { grantTypeAllowed } from '../models/client/checks.ts';
+import { refreshLifetimePolicy } from '../configs/liveTime.js';
 import type { OIDCContext } from '../helpers/oidc_context.ts';
 import type { Client } from '../models/client.ts';
 
@@ -94,9 +95,8 @@ export async function rotateRefreshToken(oidc: OIDCContext) {
 	const refreshToken = oidc.require('RefreshToken');
 	const client = oidc.require('Client');
 
-	// cap the maximum amount of time a refresh token can be
-	// rotated for up to 1 year, afterwards its TTL is final
-	if (refreshToken.totalLifetime() >= 365.25 * 24 * 60 * 60) {
+	// Cap the maximum amount of time a refresh token chain can rotate using the active policy maxTtlSeconds.
+	if (refreshToken.totalLifetime() >= refreshLifetimePolicy().maxTtlSeconds) {
 		return false;
 	}
 

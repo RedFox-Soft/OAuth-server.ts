@@ -65,6 +65,8 @@ export const ru: ConsentTexts = {
 
 	lifetime:
 		'Приложение сохранит этот доступ до {date}, даже когда вы им не пользуетесь.',
+	lifetimeSliding:
+		'Приложение сохраняет доступ, пока вы им пользуетесь — он закончится через {idle} бездействия или не позже {date}.',
 
 	repeat: {
 		alreadyAllowed: 'Вы уже разрешили: {items}.',
@@ -81,6 +83,7 @@ export const ru: ConsentTexts = {
 		refusedBefore: 'В прошлый раз вы это не разрешили',
 		offline: 'Сохранять доступ, когда вы не пользуетесь приложением',
 		offlineUntil: 'До {date}',
+		offlineSliding: 'До {idle} бездействия (максимум до {date})',
 		rarTogether:
 			'Эти разрешения можно дать только вместе с остальными или не давать совсем.'
 	},

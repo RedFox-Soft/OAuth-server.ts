@@ -11,6 +11,7 @@ import { elysia } from 'lib/index.ts';
 import { getUserStore } from 'lib/adapters/index.ts';
 import { DeviceCode } from 'lib/models/device_code.js';
 import epochTime from 'lib/helpers/epoch_time.ts';
+import { formatDate, formatDuration } from 'lib/i18n/format.ts';
 import { text as fill } from 'lib/i18n/message.tsx';
 import { CONSENT_TEXTS } from 'lib/i18n/texts/consent/index.ts';
 
@@ -131,4 +132,26 @@ describe('the consent page in Russian', () => {
 			);
 		});
 	}
+
+	it('formats sliding offline lifetime copy cleanly across English, Russian and Simplified Chinese', () => {
+		const idleDuration = formatDuration('ru', 1_209_600);
+		expect(idleDuration).toContain('14');
+		const maxMs = Date.now() + 7_776_000_000;
+		const maxUntil = formatDate('ru', maxMs);
+		expect(
+			fill(RU.lifetimeSliding, { idle: idleDuration, max: maxUntil })
+		).toContain(idleDuration);
+		expect(
+			fill(CONSENT_TEXTS.en.lifetimeSliding, {
+				idle: formatDuration('en', 1_209_600),
+				max: formatDate('en', maxMs)
+			})
+		).toContain('14 days');
+		expect(
+			fill(CONSENT_TEXTS['zh-Hans'].choices.offlineSliding, {
+				idle: formatDuration('zh-Hans', 1_209_600),
+				max: formatDate('zh-Hans', maxMs)
+			})
+		).toContain('14');
+	});
 });

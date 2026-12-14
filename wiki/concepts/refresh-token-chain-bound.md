@@ -4,7 +4,7 @@ title: "A browser application's refresh-token chain is bounded by its first life
 tags: [contract, gotcha, oauth]
 sources: [oauth-server-codebase]
 created: 2026-09-23
-updated: 2026-09-24
+updated: 2026-12-14
 ---
 
 # A browser application's refresh-token chain is bounded by its first lifetime
@@ -21,41 +21,61 @@ on rotation: a stolen token is useless without the key, so there is nothing to b
 
 ## Decided from the token's own record
 
-The rule lives in `ttl.RefreshToken` (`lib/configs/liveTime.ts:64`) and reads only the token being
-minted and its client:
+The rule lives in `ttl.RefreshToken` (`lib/configs/liveTime.ts`) and reads only the token being
+minted and its client, aided by transient (non-persisted) hints set on the `RefreshToken` instance
+(`lib/models/refresh_token.ts`):
 
-- `payload.iiat` — the chain's first issuance, set once and copied by every rotation
-  (`lib/models/refresh_token.ts:17,36-37`);
-- `payload.rotations` — incremented by every rotation (`lib/models/refresh_token.ts:20`).
+- `payload.iiat` — the chain's first issuance, set once and copied by every rotation;
+- `payload.rotations` — incremented by every rotation;
+- `adminMcpExempt` — true for permitted `admin:mcp` CIMD agents when `mcp.enabled` is true
+  (`isPermittedAdminMcpAgent`, `lib/shared/refresh_lifetime.ts`), exempting them from the browser SPA cap
+  while keeping ordinary browser public clients bounded;
+- `grantAbsoluteCap` — remaining seconds until the parent grant's hard absolute ceiling (`grantAbsoluteCap`).
 
-A rotated token (`rotations >= 1`) of such a client lives `iiat + lifetime − now`, floored at one
-second. The floor is not cosmetic: `RefreshToken#expiration` treats a falsy `expiresIn` as "not computed
-yet", so a zero would be recomputed rather than honoured. (Since 2026-09-24 each token kind with a
-configured lifetime names its own `ttl` function in that getter; it used to be one `BaseToken` getter
-dispatching on the class name.)
+A rotated token (`rotations >= 1`) of a browser-capped client lives `iiat + browserMaxTtlSeconds - now`,
+floored at one second and clamped by `grantAbsoluteCap`. The 1-second floor is not cosmetic:
+`RefreshToken#expiration` treats a falsy `expiresIn` as "not computed yet", so a zero would be
+recomputed rather than honoured. (Setting `adminMcpExempt` and `grantAbsoluteCap` on the instance rather
+than assigning `expiresIn` ahead of time preserves the single `ttl.RefreshToken(token, client)` hook.)
 
-It is decided from the record, not from the request, because a lifetime is computed lazily — the
-first time `expiration` is read — and that is not guaranteed to be inside a request. Every lifetime
-function therefore takes `(token, client)` and nothing else.
+It is decided from the record, not from the request context, because a lifetime is computed lazily — the
+first time `expiration` is read — and that is not guaranteed to be inside a request.
 
-## How it went dead, and why nobody noticed
+## Bounded sliding `offline_access` grants (2026-12-14)
 
-The rule used to read the rotated predecessor off the request context, which reached the lifetime
-function through an `AsyncLocalStorage` filled by the Koa middleware stack. `54ba556` ("drop ctx
-context") removed that stack and with it the only `als.run(...)`; the store stayed, empty. From then
-on the rule's condition read `undefined` and was never taken, and no test covered it.
+Initially (`Grant` via `BaseToken#save()`), grant expiry was fixed at issuance (`remainingTTL`) and
+matched the 14-day `RefreshToken` default. This broke long-lived `offline_access` agents — notably MCP
+clients that reconnect across idle periods — because active renewal still stopped dead at day 14, while
+long-running confidential or agent clients had no separate inactivity vs absolute cap controls.
 
-It stayed invisible because **the grant covered for it**. Every rotation keeps `grantId`; a `Grant`
-is a `BaseToken` whose expiry is fixed at first save, because `save()` re-saves with
-`remainingTTL` (`lib/models/base_token.ts:99`); refresh refuses an expired grant
-(`lib/actions/grants/refresh_token.ts:84`); and the default grant lifetime equals the default
-refresh-token lifetime, fourteen days. So with defaults a browser chain died at the grant's end
-anyway. The hole opens whenever a grant outlives the refresh-token lifetime — then the only
-remaining bound is the one-year rotation cap (`lib/addon/tokens.ts:79`).
+Three live-reloadable settings (`ApplicationConfig`, synced to leaf `refreshLifetimePolicy()` in
+`lib/configs/liveTime.ts` via `reloadConfiguration()` in `lib/configs/application.ts`) now govern offline
+sessions:
 
-Restored in `060-typed-oidc-context`, with the ambient store deleted. The test
-(`test/refresh/browser_chain.spec.ts`) states its condition — the grant outlives the chain — because
-without it the grant would end the chain at the same moment and prove nothing about this rule.
+- `refreshToken.idleTtlSeconds` (default 14 days) — inactivity window per refresh token and sliding step
+  for `offline_access` grants;
+- `refreshToken.maxTtlSeconds` (default 90 days) — hard absolute ceiling from the grant's original
+  issuance (`iat`), unless capped tighter by `refreshToken.browserMaxTtlSeconds` (default 14 days) for
+  non-sender-constrained browser SPAs (`isBrowserSpaCapped`, `lib/shared/refresh_lifetime.ts`).
+
+On every rotating **and** non-rotating `offline_access` grant execution (`lib/actions/grants/refresh_token.ts`),
+`grant.payload.exp` is slid forward via `nextSlidingGrantExpiry(grant)` and `grant.save()` persists it.
+Existing chains and grants enforce tightened settings immediately on their next refresh (`grantAbsoluteCap`,
+`browserMaxTtlSeconds`, and `rotateRefreshToken` ceiling checks). Non-`offline_access` (session-bound) grants
+never slide.
+
+## Atomic concurrent reuse revocation
+
+Rotating refresh tokens under concurrent network retries triggers a reuse race if token destruction,
+grant revocation, and successor persistence interleave. To leave zero usable tokens regardless of task
+ordering:
+
+1. `revokeReused` (`lib/shared/refresh_token_validation.ts`) destroys the replayed `refreshToken` strictly
+   **before** calling `revoke(grantId, oidc)`.
+2. `lib/actions/grants/refresh_token.ts` runs a post-save consumed-token fence after issuing a rotated
+   token: if the just-consumed token ID can still be resolved by `RefreshToken.tryFind(..., { ignoreExpiration: true })`
+   (meaning `consume()` or a concurrent race invalidated it), `revokeGrantTokensOnly(grantId)`
+   (`lib/helpers/revoke.ts`) revokes the entire grant and all minted tokens.
 
 ## Upgrade consequence
 

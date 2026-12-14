@@ -32,6 +32,7 @@ import { issuerFor } from '../../configs/issuer.js';
 import { routeNames } from '../../consts/param_list.js';
 import { conformedIdTokenScope } from '../../consts/groups_claim.js';
 import { sessionExpiryInput } from '../../shared/session_expiry.js';
+import { applyInitialRefreshTokenHints } from '../../shared/refresh_lifetime.js';
 import {
 	codeRequiredAndMissing,
 	REQUIRE_CODE_DESCRIPTION
@@ -236,6 +237,8 @@ export const handler = async function deviceCodeHandler(
 				rt.payload['x5t#S256'] = at.payload['x5t#S256'];
 			}
 		}
+
+		await applyInitialRefreshTokenHints(rt, oidc.client, grant);
 
 		oidc.entity('RefreshToken', rt);
 		refreshToken = await rt.save();

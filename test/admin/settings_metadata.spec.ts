@@ -148,6 +148,9 @@ describe('settings catalog presentation metadata', () => {
 				'par.allowUnregisteredRedirectUris',
 				'pkce.required',
 				'rateLimit.enabled',
+				'refreshToken.browserMaxTtlSeconds',
+				'refreshToken.idleTtlSeconds',
+				'refreshToken.maxTtlSeconds',
 				'scim.secretCredentials',
 				'scim.staticTokens',
 				'scim.strict'

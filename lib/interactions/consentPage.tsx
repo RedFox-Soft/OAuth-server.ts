@@ -1059,7 +1059,17 @@ export const ConsentPage: React.FC<
 										icon={<ClockCircleOutlined aria-hidden="true" />}
 									>
 										{T.choices.offline}
-										{keepsAccessUntil ? (
+										{view.offlineLifetime?.kind === 'sliding' ? (
+											<div style={{ fontSize: 12.5, color: MUTED }}>
+												<Message
+													t={T.choices.offlineSliding}
+													values={{
+														idle: <>{view.offlineLifetime.idleDuration}</>,
+														date: <>{view.offlineLifetime.maxUntil}</>
+													}}
+												/>
+											</div>
+										) : keepsAccessUntil ? (
 											<div style={{ fontSize: 12.5, color: MUTED }}>
 												<Message
 													t={T.choices.offlineUntil}
@@ -1069,6 +1079,29 @@ export const ConsentPage: React.FC<
 										) : null}
 									</ChoiceRow>
 								</ul>
+							) : view.offlineLifetime?.kind === 'sliding' ? (
+								<div
+									style={{
+										display: 'flex',
+										gap: 8,
+										alignItems: 'baseline',
+										paddingTop: 12,
+										borderTop: `1px solid ${foxVar('divider')}`
+									}}
+								>
+									<span style={{ color: MUTED, flex: 'none' }}>
+										<ClockCircleOutlined aria-hidden="true" />
+									</span>
+									<span>
+										<Message
+											t={T.lifetimeSliding}
+											values={{
+												idle: <>{view.offlineLifetime.idleDuration}</>,
+												date: <>{view.offlineLifetime.maxUntil}</>
+											}}
+										/>
+									</span>
+								</div>
 							) : keepsAccessUntil ? (
 								<div
 									style={{

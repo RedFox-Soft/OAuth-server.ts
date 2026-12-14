@@ -72,6 +72,8 @@ export const en = {
 
 	lifetime:
 		"The app keeps this access until {date}, even when you're not using it.",
+	lifetimeSliding:
+		'The app keeps access while you use it — it ends after {idle} without use, or on {date} at the latest.',
 
 	repeat: {
 		alreadyAllowed: 'You already allowed: {items}.',
@@ -88,6 +90,7 @@ export const en = {
 		refusedBefore: 'You didn’t allow this last time',
 		offline: 'Keep access when you’re not using it',
 		offlineUntil: 'Until {date}',
+		offlineSliding: 'Up to {idle} without use (at most until {date})',
 		rarTogether: 'These are allowed together with the rest, or not at all.'
 	},
 

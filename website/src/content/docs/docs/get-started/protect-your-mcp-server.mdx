@@ -208,6 +208,14 @@ signed-in administrator can open **Agent access** to copy the canonical `/mcp` e
 ready-to-use setup snippets for Claude Code, VS Code, Cursor, Claude Desktop, or the built-in
 `admin-mcp` client.
 
+Active `offline_access` agents and sender-constrained clients renew their authorization on every active
+refresh up to a bounded ceiling (14 days idle timeout and 90 days maximum lifetime by default, both
+configurable by a super administrator via `refreshToken.idleTtlSeconds` and
+`refreshToken.maxTtlSeconds`), whereas public unauthenticated browser SPAs stay capped by
+`refreshToken.browserMaxTtlSeconds` (14 days by default). Cached Client ID Metadata Documents honor
+`s-maxage` and retain a bounded `stale-if-error` fallback (up to 24 hours; 1 hour when omitted) across
+transient host outages while failing closed on `404`/`410`, invalid documents, or allowlist removal.
+
 </Aside>
 
 ## 5. Prove it refuses and accepts {#5-prove-it-both-ways}

@@ -65,6 +65,33 @@ const numberFormat = cached(
 	(language) => new Intl.NumberFormat(FORMAT_LOCALE[language])
 );
 
+const dayUnitFormat = cached(
+	(language) =>
+		new Intl.NumberFormat(FORMAT_LOCALE[language], {
+			style: 'unit',
+			unit: 'day',
+			unitDisplay: 'long'
+		})
+);
+
+const hourUnitFormat = cached(
+	(language) =>
+		new Intl.NumberFormat(FORMAT_LOCALE[language], {
+			style: 'unit',
+			unit: 'hour',
+			unitDisplay: 'long'
+		})
+);
+
+export function formatDuration(language: Language, seconds: number): string {
+	if (seconds >= 86_400) {
+		return dayUnitFormat(language).format(Math.round(seconds / 86_400));
+	}
+	return hourUnitFormat(language).format(
+		Math.max(1, Math.round(seconds / 3600))
+	);
+}
+
 // The year is left out when it is the current one: "until 3 March" reads as a date, "until 3 March 2026" as a
 // deadline.
 export function formatDate(

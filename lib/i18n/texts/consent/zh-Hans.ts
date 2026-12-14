@@ -62,6 +62,8 @@ export const zhHans: ConsentTexts = {
 	},
 
 	lifetime: '即使您没有在使用，该应用也会保留此访问权限，直至{date}。',
+	lifetimeSliding:
+		'该应用会在您使用期间保留访问权限——在闲置 {idle} 后或最晚于 {date} 到期。',
 
 	repeat: {
 		alreadyAllowed: '您之前已允许：{items}。',
@@ -77,6 +79,7 @@ export const zhHans: ConsentTexts = {
 		refusedBefore: '您上次没有允许此项',
 		offline: '在您未使用时也保留访问权限',
 		offlineUntil: '直至{date}',
+		offlineSliding: '闲置不超过 {idle}（最晚至 {date}）',
 		rarTogether: '这些内容只能与其余内容一并允许，或者全部不允许。'
 	},
 

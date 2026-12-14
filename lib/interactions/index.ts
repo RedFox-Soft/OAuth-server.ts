@@ -163,7 +163,11 @@ import { brandingFor, signInLook } from 'lib/interactions/branding.js';
 import type { PaintedAccent } from 'lib/html/theme/accent.js';
 import { profileClaims } from 'lib/consts/profile_claims.js';
 import { hasOwnOrigin, issuerFor, shownNameOf } from 'lib/configs/issuer.js';
-import { ttl } from 'lib/configs/liveTime.js';
+import { refreshLifetimePolicy } from 'lib/configs/liveTime.js';
+import {
+	grantOriginOf,
+	isBrowserSpaCapped
+} from 'lib/shared/refresh_lifetime.js';
 import epochTime from 'lib/helpers/epoch_time.js';
 import { denormalize } from 'lib/helpers/user_codes.js';
 import { versionedAsset } from 'lib/html/versionedAsset.js';
@@ -194,7 +198,11 @@ import {
 import { buildUILoginPath, buildUIPath } from './buildUIPath.js';
 import type { Language } from '../i18n/languages.js';
 import { lookup } from '../i18n/languages.js';
-import { formatDate, formatMinutesAgo } from '../i18n/format.js';
+import {
+	formatDate,
+	formatDuration,
+	formatMinutesAgo
+} from '../i18n/format.js';
 import { plural, text } from '../i18n/message.js';
 import { asksForCode } from '../consts/code_reasons.js';
 import {
@@ -960,9 +968,39 @@ async function consentViewFor(
 		configuration.scopes.has('offline_access') &&
 		!!client &&
 		grantTypeAllowed(client, 'refresh_token');
-	const grantExpiry =
-		existing?.payload.exp ??
-		epochTime() + ttl.Grant(new Grant({ accountId, clientId }), undefined);
+	const lang = languageOf(interaction);
+	const policy = refreshLifetimePolicy();
+	const browserCapped = refreshIssued
+		? await isBrowserSpaCapped({
+				client,
+				isSenderConstrained: Boolean(
+					client.dpopBoundAccessTokens ||
+					client.tlsClientCertificateBoundAccessTokens
+				),
+				resource: params.resource as string | string[] | undefined
+			})
+		: false;
+	const maxExpiry = existing
+		? browserCapped
+			? (existing.payload.exp ?? epochTime() + policy.browserMaxTtlSeconds)
+			: grantOriginOf(existing) + policy.maxTtlSeconds
+		: epochTime() +
+			(browserCapped
+				? Math.min(policy.idleTtlSeconds, policy.browserMaxTtlSeconds)
+				: policy.maxTtlSeconds);
+	const keepsAccessUntil = refreshIssued
+		? lifetimeDate(maxExpiry, lang)
+		: undefined;
+	const offlineLifetime =
+		refreshIssued && keepsAccessUntil
+			? browserCapped
+				? { kind: 'fixed' as const, until: keepsAccessUntil }
+				: {
+						kind: 'sliding' as const,
+						idleDuration: formatDuration(lang, policy.idleTtlSeconds),
+						maxUntil: keepsAccessUntil
+					}
+			: undefined;
 
 	let device: ConsentView['device'];
 	if (interaction.payload.deviceCode) {
@@ -1029,9 +1067,8 @@ async function consentViewFor(
 		scopeDescriptions: ApplicationConfig['consent.scopeDescriptions'],
 		rarLabels,
 		...(adminResource ? { adminResource } : {}),
-		...(refreshIssued
-			? { keepsAccessUntil: lifetimeDate(grantExpiry, languageOf(interaction)) }
-			: {}),
+		...(keepsAccessUntil ? { keepsAccessUntil } : {}),
+		...(offlineLifetime ? { offlineLifetime } : {}),
 		canSwitchAccount: !accountNamedByRequest(params),
 		...(device ? { device } : {}),
 		...(client?.['consent.partial'] ? { partial: true } : {}),

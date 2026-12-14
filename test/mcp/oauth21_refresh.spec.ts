@@ -1,4 +1,14 @@
-import { describe, it, expect, beforeAll, beforeEach, spyOn } from 'bun:test';
+import {
+	describe,
+	it,
+	expect,
+	beforeAll,
+	beforeEach,
+	afterEach,
+	spyOn,
+	mock,
+	setSystemTime
+} from 'bun:test';
 import { Type } from '@sinclair/typebox';
 import { decodeJwt } from 'jose';
 
@@ -18,8 +28,11 @@ import {
 	MCP_RESOURCE,
 	MCP_ROUTE
 } from 'lib/mcp/consts.ts';
-import { ApplicationConfig } from 'lib/configs/application.js';
-import { getProtectedResourceStore } from 'lib/adapters/index.ts';
+import { ApplicationConfig, applySettings } from 'lib/configs/application.js';
+import {
+	getProtectedResourceStore,
+	mcpClientPermissionStore
+} from 'lib/adapters/index.ts';
 import { ROOT_NAMESPACE } from 'lib/resources/namespace.ts';
 import { AccessToken } from 'lib/models/access_token.ts';
 import { present, shaped } from 'test/shape.js';
@@ -67,11 +80,23 @@ describe('OAuth 2.1 / MCP offline access and single-resource refresh', () => {
 
 	beforeEach(async () => {
 		ApplicationConfig['mcp.enabled'] = true;
+		ApplicationConfig['clientIdMetadataDocument.enabled'] = true;
 		await ensureAdminSeed();
 		const store = getProtectedResourceStore();
 		for (const resource of await store.list()) {
 			await store.destroy(resource.namespace, resource.identifier);
 		}
+		for (const entry of await mcpClientPermissionStore.list()) {
+			await mcpClientPermissionStore.destroy(entry._id);
+		}
+	});
+
+	afterEach(() => {
+		setSystemTime();
+		mock.restore();
+		applySettings({
+			'clientIdMetadataDocument.enabled': false
+		});
 	});
 
 	it('prompts for consent before granting offline_access without prompt=consent for a resource', async () => {
@@ -234,5 +259,63 @@ describe('OAuth 2.1 / MCP offline access and single-resource refresh', () => {
 		expect(initial.status).toBe(200);
 		const tokens = shaped(Tokens, initial.data);
 		expect(tokens.refresh_token).toBeUndefined();
+	});
+
+	it('lets a permitted administrative MCP client omitting application_type slide past 14 days up to max lifetime', async () => {
+		spyOn(OIDCContext.prototype, 'promptPending').mockReturnValue(false);
+		const t0 = Date.now();
+		setSystemTime(t0);
+		const DAY = 24 * 60 * 60;
+		const agentClientId = 'mcp-third-party-client';
+		await mcpClientPermissionStore.create({
+			_id: agentClientId,
+			kind: 'identifier',
+			requireKeyProof: false,
+			loopbackAcknowledged: false,
+			acknowledgedBy: 'test'
+		});
+
+		const accountId = `admin-slide-${++seq}`;
+		const cookie = await setup.login({
+			bucketId: ADMIN_BUCKET_ID,
+			accountId,
+			scope: 'openid offline_access',
+			resources: { [MCP_RESOURCE]: 'openid' }
+		});
+		await grantSuperAdmin(accountId);
+
+		const req = new AuthorizationRequest({
+			client_id: agentClientId,
+			redirect_uri: 'https://agent.example.com/callback',
+			scope: 'openid offline_access',
+			resource: [MCP_RESOURCE]
+		});
+		const auth = await req.authorize({ headers: { cookie } });
+		const initial = await agent.token.post({
+			grant_type: 'authorization_code',
+			client_id: agentClientId,
+			code: redirectParameter(auth, 'code'),
+			code_verifier: req.code_verifier,
+			redirect_uri: req.params.redirect_uri,
+			resource: MCP_RESOURCE
+		});
+		expect(initial.status).toBe(200);
+		let current = present(
+			shaped(Tokens, initial.data).refresh_token,
+			'initial refresh_token'
+		);
+
+		for (const day of [10, 20, 30]) {
+			setSystemTime(new Date(t0 + day * DAY * 1000));
+			const res = await agent.token.post({
+				grant_type: 'refresh_token',
+				client_id: agentClientId,
+				refresh_token: current
+			});
+			expect(res.status).toBe(200);
+			const next = shaped(Tokens, res.data);
+			current = present(next.refresh_token, 'rotated refresh_token');
+			expect((await callAdminMcp(next.access_token)).status).toBe(200);
+		}
 	});
 });

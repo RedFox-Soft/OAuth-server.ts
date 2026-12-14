@@ -41,6 +41,34 @@ export const clockTolerance = 10;
  * configuration option which is set up in way that when refresh tokens are regularly used they
  * will have their TTL refreshed (via rotation).
  */
+export const DEFAULT_REFRESH_IDLE_TTL_SECONDS = 14 * 24 * 60 * 60;
+export const DEFAULT_REFRESH_MAX_TTL_SECONDS = 90 * 24 * 60 * 60;
+export const DEFAULT_REFRESH_BROWSER_MAX_TTL_SECONDS = 14 * 24 * 60 * 60;
+
+export interface RefreshLifetimePolicy {
+	readonly idleTtlSeconds: number;
+	readonly maxTtlSeconds: number;
+	readonly browserMaxTtlSeconds: number;
+}
+
+/*
+ * Leaf policy state mirroring ApplicationConfig's lifetime settings. Written at startup and on every
+ * synchronous applySettings pass so models can read it without importing configs/application.ts.
+ */
+let policy: RefreshLifetimePolicy = {
+	idleTtlSeconds: DEFAULT_REFRESH_IDLE_TTL_SECONDS,
+	maxTtlSeconds: DEFAULT_REFRESH_MAX_TTL_SECONDS,
+	browserMaxTtlSeconds: DEFAULT_REFRESH_BROWSER_MAX_TTL_SECONDS
+};
+
+export function refreshLifetimePolicy(): RefreshLifetimePolicy {
+	return policy;
+}
+
+export function setRefreshLifetimePolicy(next: RefreshLifetimePolicy): void {
+	policy = { ...next };
+}
+
 export const ttl = {
 	AccessToken(token: AccessToken, _client: Client | undefined) {
 		return token.resourceServer?.accessTokenTTL || 60 * 60; // 1 hour in seconds
@@ -66,33 +94,43 @@ export const ttl = {
 		return 10 * 60; // 10 minutes in seconds
 	},
 	Grant(_grant: Grant, _client: Client | undefined) {
-		return 14 * 24 * 60 * 60; // 14 days in seconds
+		return policy.idleTtlSeconds;
 	},
 	IdToken(_token: IdToken, _client: Client | undefined) {
 		return 60 * 60; // 1 hour in seconds
 	},
 	RefreshToken(token: RefreshToken, client: Client | undefined) {
-		const lifetime = 14 * 24 * 60 * 60; // 14 days in seconds
+		const idle = policy.idleTtlSeconds;
+		const browserMax = policy.browserMaxTtlSeconds;
 		/*
-		 * A browser application's chain ends when its first token would have: rotation carries the
+		 * A browser application's chain ends when its browser cap expires: rotation carries the
 		 * remaining lifetime forward instead of starting a new one, so a stolen token cannot be kept
 		 * alive by using it. Decided from the token's own record — `iiat` is the chain's first issuance
 		 * and survives every rotation — because a lifetime is computed whenever it is first read, not
-		 * necessarily inside a request. The rule once read the rotated token off an ambient request
-		 * store; when that store stopped being filled (54ba556) it went silently dead.
+		 * necessarily inside a request.
 		 *
 		 * Floored at one second, not zero: a zero lifetime reads as "not computed yet" to the token.
 		 */
 		if (
-			(token.payload.rotations ?? 0) >= 1 &&
+			!token.adminMcpExempt &&
 			client?.applicationType === 'web' &&
 			client.tokenEndpointAuthMethod === 'none' &&
 			!token.isSenderConstrained()
 		) {
-			return Math.max(1, token.payload.iiat + lifetime - epochTime());
+			if ((token.payload.rotations ?? 0) >= 1) {
+				return Math.max(
+					1,
+					Math.min(idle, token.payload.iiat + browserMax - epochTime())
+				);
+			}
+			return Math.min(idle, browserMax);
 		}
 
-		return lifetime;
+		if (token.grantAbsoluteCap !== undefined) {
+			return Math.max(1, Math.min(idle, token.grantAbsoluteCap - epochTime()));
+		}
+
+		return idle;
 	},
 	Interaction: 60 * 60, // 1 hour in seconds
 	Session: 14 * 24 * 60 * 60 // 14 days in seconds
