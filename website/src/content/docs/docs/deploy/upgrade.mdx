@@ -880,6 +880,22 @@ expiry and recency indexes, and declares no schema migration (`db:migrate` repor
   `/.well-known/oauth-protected-resource/mcp` advertises `dpop_signing_alg_values_supported` when `dpop.enabled` is on;
   while `scim.strict` is enabled, SCIM connection secrets must be sent via HTTP Basic rather than in the request body.
 
+### Then 2.5.0
+
+2.5.0 adds no new storage areas and declares no schema migrations (`db:setup` and `db:migrate` are no-ops against a
+2.4.0 database).
+
+- **Sliding `offline_access` lifetimes with live settings.** Three new live-reloadable settings under **Grants ->
+  Refresh tokens** (`refreshToken.idleTtlSeconds` default 14 days, `refreshToken.maxTtlSeconds` default 90 days,
+  `refreshToken.browserMaxTtlSeconds` default 14 days) take effect immediately without a restart. Active MCP agents
+  using `offline_access` slide forward on refresh up to the 90-day ceiling (already-expired sessions still require one
+  re-login), while non-sender-constrained browser SPAs stay bounded by `refreshToken.browserMaxTtlSeconds`.
+- **CIMD `s-maxage` and `stale-if-error`.** URL-identified clients honour positive `s-maxage` when `max-age=0` is set
+  and keep serving cached metadata transiently on `429`/`5xx`/network errors within `stale-if-error` (1 hour default,
+  24 hour cap), while still evicting on `4xx` or invalid metadata.
+- **Atomic concurrent refresh-token reuse revocation.** Concurrent reuse races destroy the replayed token before
+  revoking the grant and fence concurrent rotations so zero usable tokens survive.
+
 ## Check readiness and the issuer after the restart {#after-the-restart}
 
 ```bash

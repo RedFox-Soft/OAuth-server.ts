@@ -9,6 +9,48 @@ the retired `TASKS.md` and in the knowledge base at `wiki/`.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-14
+
+Bounded sliding `offline_access` refresh-token lifecycle, live-reloadable inactivity and ceiling lifetime controls across Console Settings and MCP, resilient CIMD caching (`s-maxage` + bounded `stale-if-error`), atomic concurrent refresh-token reuse revocation, clearer consent and Agent access lifetime visibility, and strict agent identity host parsing. No new storage areas and no schema migrations.
+
+### Added
+
+- **Bounded sliding `offline_access` refresh lifecycle (`147-offline-refresh-lifecycle`).**
+  - Added three live-reloadable settings applied synchronously on save without restarting:
+    `refreshToken.idleTtlSeconds` (default `1209600` seconds / 14 days, 1–90 days),
+    `refreshToken.maxTtlSeconds` (default `7776000` seconds / 90 days, 14–365 days), and
+    `refreshToken.browserMaxTtlSeconds` (default `1209600` seconds / 14 days, 1–90 days). All three are declared
+    under `grants` in seconds with `risk: 'security'`, audited before mutation, and exposed identically in Console
+    Settings and MCP (`settings_get` / `settings_update`).
+  - `offline_access` grants now slide forward by `idleTtlSeconds` up to `maxTtlSeconds` on both rotating and
+    non-rotating refreshes (`RefreshToken` and `Grant`), immediately clamping existing chains whenever limits tighten,
+    while non-`offline_access` (session-bound) grants remain fixed and account suspension ends access at once.
+  - Permitted `admin:mcp` CIMD agents (when `mcp.enabled` is on) are exempt from the browser public-SPA chain ceiling
+    so long-running AI agent sessions stay alive across regular use, while non-sender-constrained browser SPAs remain
+    strictly capped at `browserMaxTtlSeconds`.
+- **Resilient CIMD caching (`s-maxage` and bounded `stale-if-error`).** Client Metadata Document resolution now
+  honours positive `s-maxage` when paired with `max-age=0`, and serves a previously cached valid document within
+  bounded `stale-if-error` (1 hour default, 24 hour ceiling; `0` on `stale-if-error=0`, `must-revalidate`, or
+  `no-store`) during transient fetch outages (`timeout`, `unreachable`, `unresolvable`, HTTP `429`, `5xx`), while
+  failing closed and evicting cached entries immediately on `404`/`410`/other `4xx`, invalid documents, SSRF/TLS
+  refusals, or disabled CIMD.
+- **Consent and Agent access lifetime clarity.** `GET /admin/api/mcp/connect` returns `sessionLifetime`
+  (`idleTtlSeconds`, `maxTtlSeconds`); Agent access / Connect an agent shows active session limits, distinguishes
+  expired sessions from blocked identities, and links super administrators to `/admin/settings`; consent screens in
+  English, Russian and Simplified Chinese explain sliding inactivity and maximum access lifetime; and the Situation
+  Guide (`adminmcp`) and MCP setup documentation were updated across English, Russian and Simplified Chinese.
+
+### Fixed
+
+- **Atomic concurrent refresh-token reuse revocation.** `revokeReused` now destroys the replayed refresh token strictly
+  before revoking its grant, and rotated refreshes run a post-save consumed-token fence (`revokeGrantTokensOnly`),
+  leaving zero usable access or refresh tokens across concurrent reuse races.
+
+### Security
+
+- **Strict agent identity host parsing.** Agent identity matching and presets parse hosts strictly and update the
+  `cross-spawn` development dependency.
+
 ## [2.4.0] - 2026-12-01
 
 Protocol alignment with the late-2026 OAuth, MCP and IPSIE drafts — CIMD draft -03 auth method negotiation, ID-JAG
@@ -764,7 +806,8 @@ The first tagged release: everything the server accumulated before a version num
 - **Admin id_token** (spec 017). The console verifies its signature, `nonce`, expiry and audience.
 - **DPoP nonce secret** (spec 014). Provisioned at startup, so `requireNonce` can no longer answer 500.
 
-[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.1.0...v2.2.0
