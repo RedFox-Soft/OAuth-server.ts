@@ -65,6 +65,10 @@ function rewriteSidebarLinks(
 export const onRequest = defineRouteMiddleware(async (context) => {
 	const route = context.locals.starlightRoute;
 
+	if (route.siteTitleHref.startsWith('/')) {
+		route.siteTitleHref = normaliseRoute(route.siteTitleHref);
+	}
+
 	rewriteSidebarLinks(route.sidebar);
 	if (route.pagination.prev && isDocsFallback(route.pagination.prev.href)) {
 		route.pagination.prev.href = stripLocale(route.pagination.prev.href);

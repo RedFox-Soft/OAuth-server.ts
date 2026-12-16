@@ -381,7 +381,7 @@ append-only audit trail. Administrators sign in through an OpenID Connect flow a
 own issuer, so there is no second password store.
 
 <p align="center">
-  <img src="https://foxauth.dev/screenshots/admin-project-clients.png" alt="The administration console: a project's OAuth clients" width="900" />
+  <img src="https://foxauth.dev/screenshots/admin-project-applications.png" alt="The administration console: a project's applications" width="900" />
 </p>
 
 ### Administration from an AI agent (MCP)
