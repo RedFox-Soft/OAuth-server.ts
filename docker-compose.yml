@@ -27,11 +27,21 @@ services:
 
   setup:
     image: ghcr.io/redfox-soft/oauth-server-ts:latest
-    command: ['sh', '-c', 'bun run db:setup && bun run db:migrate']
+    # Runs as root only to hand ownership of the mounted keyring volume to `bun` (0700), so the `oauth`
+    # server itself runs unprivileged as `USER bun` without pre-creating `/app/keyring` in the image.
+    user: '0:0'
+    command:
+      [
+        'sh',
+        '-c',
+        'chown bun:bun /app/keyring && chmod 700 /app/keyring && bun run db:setup && bun run db:migrate'
+      ]
     environment:
       ISSUER: http://localhost:3000
       MONGODB_URI: mongodb://mongo:27017
       DATABASE_NAME: OAuth
+    volumes:
+      - foxauth-keyring:/app/keyring
     depends_on:
       mongo:
         condition: service_healthy

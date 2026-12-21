@@ -77,9 +77,14 @@ RUN apk upgrade --no-cache
 
 LABEL fly_launch_runtime="Bun"
 
-# Copy built application, then the production dependencies
+# Copy built application, then the production dependencies. Both stay root-owned so the runtime user
+# cannot alter its own code or dependencies. `/app/keyring` is deliberately NOT created here: first-run
+# setup only writes a keyring file into a directory that already exists (lib/sealing/generate.ts), so an
+# unmounted container never stores keys in its ephemeral writable layer.
 COPY --from=build /app /app
 COPY --from=deps /app/node_modules /app/node_modules
+
+USER bun
 
 # Start the server by default, this can be overwritten at runtime
 EXPOSE 3000

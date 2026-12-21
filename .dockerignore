@@ -147,11 +147,27 @@ website/
 .env*
 .git/
 .github/
+.agents/
 .claude/
+.playwright-mcp/
 .specify/
+.superpowers/
+.mcp.json
 specs/
 wiki/
 docs/
+AGENTS.md
+CLAUDE.md
+CONFORMANCE.md
+CHANGELOG.md
+SECURITY.md
+README.md
+server.json
+codecov.yml
+fly.toml
+fly.conformance.toml
+docker-compose.yml
+docker-compose.postgres.yml
 
 # The instance keyring (specs/116): mounted at run time, never part of the image
 keyring/
