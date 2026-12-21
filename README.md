@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/logo.svg" alt="OAuth-server.ts logo" width="120" />
-  <h1>OAuth-server.ts</h1>
-  <p><strong>Source-available OAuth 2.0 and OpenID Connect authorization server — built with Bun and TypeScript.</strong></p>
+  <h1>FoxAuth (OAuth-server.ts)</h1>
+  <p><strong>Self-hosted and cloud-ready OAuth 2.1, OpenID Connect, and MCP authorization server — built with Bun and TypeScript.</strong></p>
 
   <p>
     <a href="https://github.com/RedFox-Soft/OAuth-server.ts/actions/workflows/ci.yml">
@@ -23,6 +23,8 @@
     <a href="https://foxauth.dev/features/">Features</a> ·
     <a href="https://foxauth.dev/docs/">Docs</a> ·
     <a href="https://foxauth.dev/compare/">Compare</a> ·
+    <a href="CONFORMANCE.md">Conformance</a> ·
+    <a href="https://foxauth.dev/pricing/">FoxAuth Cloud</a> ·
     <a href="https://datatracker.ietf.org/doc/html/rfc6749">OAuth 2.0</a> ·
     <a href="https://openid.net/specs/openid-connect-core-1_0.html">OpenID Connect</a> ·
     <a href="https://bun.sh/">Bun</a> ·
@@ -32,7 +34,11 @@
 
 ---
 
-OAuth-server.ts is a source-available (FSL-1.1-ALv2), standards-compliant authorization server written in TypeScript and powered by [Bun](https://bun.sh/) and [Elysia](https://elysiajs.com/). It implements OAuth 2.0 and OpenID Connect from the ground up, giving you complete control over your identity infrastructure — with no vendor lock-in.
+**FoxAuth** (`OAuth-server.ts`) is a standards-compliant **OAuth 2.1**, **OpenID Connect**, and **MCP** authorization server written in TypeScript on [Bun](https://bun.sh/) and [Elysia](https://elysiajs.com/), backed by **PostgreSQL** or **MongoDB**.
+
+- **Verified conformance:** Passes **14,860+ OpenID Foundation conformance conditions** across OIDC Core, Logout, Dynamic, Relying Party, and **FAPI 2.0 (Security Profile & Message Signing with DPoP — 0 failures)** on the hosted suite ([CONFORMANCE.md](CONFORMANCE.md)).
+- **MCP & AI agents:** Protects third-party MCP servers with audience-bound tokens (`RFC 8707`, `RFC 9728`, `CIMD`, `ID-JAG`, `DPoP`) and exposes its own administration console to AI agents over `POST /mcp`.
+- **License in plain English:** Source-available under [FSL-1.1-ALv2](LICENSE) — free to self-host, modify, and use commercially inside your own company and products, converting to Apache 2.0 two years after each release (only competing commercial auth-as-a-service resale is excluded). Also available on [FoxAuth Cloud](https://foxauth.dev/pricing/) (free beta, no user limits).
 
 ## Features
 
@@ -46,13 +52,17 @@ install versus what you switch on deliberately — the distinction is load-beari
 - **OpenID Connect** — OIDC Core 1.0 with ID tokens, UserInfo endpoint, and discovery
 - **Authorization-response issuer identification** — `iss` on every authorization response ([RFC 9207](https://datatracker.ietf.org/doc/html/rfc9207))
 - **Resource Indicators** — audience-restricted tokens via `resource` ([RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707))
-- **Refresh Token grant** — with rotation and reuse detection; offered while `offline_access` is among the supported `scopes`, which it is by default
+- **Refresh Token grant** — with rotation, atomic reuse detection, and bounded sliding `offline_access` lifetimes (`refreshToken.idleTtlSeconds`, `maxTtlSeconds`, `browserMaxTtlSeconds`); offered while `offline_access` is among the supported `scopes`, which it is by default
 - **RP-initiated logout** — by GET or form POST, with a confirmation step
 - **JWT tokens** — access and ID tokens signed with the algorithms your key store holds; `bun run db:setup` provisions an initial RS256 key, and ES256 and EdDSA keys are supported. Keys live in the database, are generated on first run, and are published at `/jwks` — and each project with an address of its own publishes its own at its own `jwks_uri`
 - **Database-backed clients** — clients live in this server's own store and are created through the admin API, dynamic registration, or `bun run db:setup`. There is no static client configuration file
+- **Per-project issuers** — each project can have its own address (path segment, subdomain, or custom hostname) with isolated discovery metadata, signing keys, and sign-in cookies
 - **Administration console** — projects, teams, OAuth clients and APIs, administrators, end-users and their groups, upstream identity providers, SCIM provisioning connections, settings, SMTP, signing keys and an append-only audit trail
 - **End-user self-service** — email verification and password reset, each with per-identity attempt and cooldown caps
 - **TOTP second factor** — per-project, optionally enforced for the admin console ([RFC 6238](https://datatracker.ietf.org/doc/html/rfc6238))
+- **Passkeys (WebAuthn / FIDO2)** — per-project sign-in with passkeys, including passwordless projects, phishing-resistant ACR, self-service recovery, administrator-sent setup links, adoption prompts, and optional console passkey enforcement (off per project until enabled, no global flag required; see [Let people sign in with a passkey](https://foxauth.dev/docs/get-started/let-people-sign-in-with-a-passkey/))
+- **Issuer-only client assertion audience** — client assertions (`private_key_jwt` / `client_secret_jwt`) must name the issuer as their sole `aud` ([RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html)), closing audience-injection attacks by default
+- **Reverse-proxy app & API protection** — put web apps or MCP servers/APIs behind Caddy, Traefik, or nginx with per-path group rules, per-tool MCP scope checks, step-up authentication ([RFC 9470](https://datatracker.ietf.org/doc/html/rfc9470)), and network, hours, and attribute conditions
 - **Pairwise subject identifiers** — per-sector `sub` values, salted from the database
 - **Per-origin rate limiting** — tiered by route class, on by default
 - **Sign-in brute-force throttle** — persisted per-address failure counters with escalating lockouts, and no way to tell a throttled refusal from a wrong password
@@ -68,71 +78,77 @@ install versus what you switch on deliberately — the distinction is load-beari
 Implemented, and off until the flag is set. Set them in the console under **Settings** or on
 `ApplicationConfig`; a change saved in the console applies at once.
 
-| Capability                                                                                                          | Flag                                |
-| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Client Credentials grant                                                                                            | `clientCredentials.enabled`         |
-| **JWT bearer grant**, for ID-JAG ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523))                        | `jwtBearer.enabled`                 |
-| **Token exchange** — issue ID-JAG ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693))                       | `tokenExchange.enabled`             |
-| **DPoP** — sender-constrained tokens, including nonces ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449))  | `dpop.enabled`                      |
-| **Pushed Authorization Requests** ([RFC 9126](https://datatracker.ietf.org/doc/html/rfc9126))                       | `par.enabled`                       |
-| Token introspection ([RFC 7662](https://datatracker.ietf.org/doc/html/rfc7662))                                     | `introspection.enabled`             |
-| Token revocation ([RFC 7009](https://datatracker.ietf.org/doc/html/rfc7009))                                        | `revocation.enabled`                |
-| JWT-response introspection ([RFC 9701](https://datatracker.ietf.org/doc/html/rfc9701))                              | `jwtIntrospection.enabled`          |
-| Signed UserInfo responses                                                                                           | `jwtUserinfo.enabled`               |
-| Dynamic client registration ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591))                             | `registration.enabled`              |
-| Registration management ([RFC 7592](https://datatracker.ietf.org/doc/html/rfc7592))                                 | `registrationManagement.enabled`    |
-| Device Authorization Grant ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628))                              | `deviceFlow.enabled`                |
-| CIBA — backchannel authentication                                                                                   | `ciba.enabled`                      |
-| JARM — JWT-secured authorization response                                                                           | `responseMode.jwt.enabled`          |
-| Request objects (`request` / `request_uri`)                                                                         | `requestObjects.enabled`            |
-| Rich Authorization Requests ([RFC 9396](https://datatracker.ietf.org/doc/html/rfc9396))                             | `richAuthorizationRequests.enabled` |
-| mTLS client authentication and certificate-bound tokens ([RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705)) | `mTLS.enabled`                      |
-| FAPI profile behaviours                                                                                             | `fapi.enabled`                      |
-| Backchannel logout                                                                                                  | `backchannelLogout.enabled`         |
-| The `claims` request parameter                                                                                      | `claimsParameter.enabled`           |
-| Token and response encryption                                                                                       | `encryption.enabled`                |
-| Sign in with Google, Microsoft, Apple or GitHub, or any other OIDC provider by hand                                 | `federation.enabled`                |
-| Administration over MCP — the same management API, served to an AI agent                                            | `mcp.enabled`                       |
-| SCIM 2.0 provisioning of a project's users and groups from Microsoft Entra ID, Okta or any SCIM client              | `scim.enabled`                      |
-| Okta Universal Logout — global token revocation (an expired individual draft, hence opt-in)                         | `globalTokenRevocation.enabled`     |
-| Error-store recording (its read surface is always served, deliberately)                                             | `errorStore.enabled`                |
+| Capability                                                                                                                                                                                   | Flag                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Client Credentials grant                                                                                                                                                                     | `clientCredentials.enabled`         |
+| **JWT bearer grant**, for ID-JAG ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523))                                                                                                 | `jwtBearer.enabled`                 |
+| **Token exchange** — issue ID-JAG ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693))                                                                                                | `tokenExchange.enabled`             |
+| **DPoP** — sender-constrained tokens, including nonces ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449))                                                                           | `dpop.enabled`                      |
+| **Pushed Authorization Requests** ([RFC 9126](https://datatracker.ietf.org/doc/html/rfc9126))                                                                                                | `par.enabled`                       |
+| Token introspection ([RFC 7662](https://datatracker.ietf.org/doc/html/rfc7662))                                                                                                              | `introspection.enabled`             |
+| Token revocation ([RFC 7009](https://datatracker.ietf.org/doc/html/rfc7009))                                                                                                                 | `revocation.enabled`                |
+| JWT-response introspection ([RFC 9701](https://datatracker.ietf.org/doc/html/rfc9701))                                                                                                       | `jwtIntrospection.enabled`          |
+| Signed UserInfo responses                                                                                                                                                                    | `jwtUserinfo.enabled`               |
+| Dynamic client registration ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591))                                                                                                      | `registration.enabled`              |
+| Registration management ([RFC 7592](https://datatracker.ietf.org/doc/html/rfc7592))                                                                                                          | `registrationManagement.enabled`    |
+| Device Authorization Grant ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628))                                                                                                       | `deviceFlow.enabled`                |
+| CIBA — backchannel authentication                                                                                                                                                            | `ciba.enabled`                      |
+| JARM — JWT-secured authorization response                                                                                                                                                    | `responseMode.jwt.enabled`          |
+| Request objects (`request` / `request_uri`)                                                                                                                                                  | `requestObjects.enabled`            |
+| Rich Authorization Requests ([RFC 9396](https://datatracker.ietf.org/doc/html/rfc9396))                                                                                                      | `richAuthorizationRequests.enabled` |
+| mTLS client authentication and certificate-bound tokens ([RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705))                                                                          | `mTLS.enabled`                      |
+| FAPI profile behaviours                                                                                                                                                                      | `fapi.enabled`                      |
+| Backchannel logout                                                                                                                                                                           | `backchannelLogout.enabled`         |
+| The `claims` request parameter                                                                                                                                                               | `claimsParameter.enabled`           |
+| Token and response encryption                                                                                                                                                                | `encryption.enabled`                |
+| Sign in with Google, Microsoft, Apple or GitHub, or any other OIDC provider by hand                                                                                                          | `federation.enabled`                |
+| Administration over MCP — the same management API, served to an AI agent                                                                                                                     | `mcp.enabled`                       |
+| **Client ID Metadata Documents** (`draft-ietf-oauth-client-id-metadata-document-03`, URL-based `client_id` recommended by MCP `2026-07-28`, SSRF-guarded fetch and `stale-if-error` caching) | `clientIdMetadataDocument.enabled`  |
+| **IPSIE SL1 enterprise profile** (OpenID Foundation draft enterprise security profile with pre-switch readiness checks)                                                                      | `ipsieSl1.enabled`                  |
+| SCIM 2.0 provisioning of a project's users and groups from Microsoft Entra ID, Okta or any SCIM client                                                                                       | `scim.enabled`                      |
+| Okta Universal Logout — global token revocation (an expired individual draft, hence opt-in)                                                                                                  | `globalTokenRevocation.enabled`     |
+| Error-store recording (its read surface is always served, deliberately)                                                                                                                      | `errorStore.enabled`                |
 
 ## Quick Start
 
 ### With Docker Compose
 
-**Prerequisites:** Docker with Compose v2.
+**Prerequisites:** Docker with Compose v2. Pick either PostgreSQL or MongoDB (the two files are alternatives, not combined):
+
+**PostgreSQL:**
+
+```bash
+curl -O https://raw.githubusercontent.com/RedFox-Soft/OAuth-server.ts/main/docker-compose.postgres.yml
+docker compose -f docker-compose.postgres.yml up
+```
+
+**MongoDB:**
 
 ```bash
 curl -O https://raw.githubusercontent.com/RedFox-Soft/OAuth-server.ts/main/docker-compose.yml
 docker compose up
 ```
 
-That starts MongoDB, provisions the schema and the admin panel (an idempotent one-shot step), and
-serves the server at `http://localhost:3000`. Open `http://localhost:3000/admin` — the first visit
-shows a one-time setup screen that creates the initial super administrator. Discovery is at
-`http://localhost:3000/.well-known/openid-configuration`. Set `ISSUER` in `docker-compose.yml` to its
-final public URL before this first `docker compose up`: the seeded admin client's redirect URI is
-derived from it once, and a later change is not repaired by re-running setup.
+Either file starts the database, runs the idempotent schema provisioning and migrations step (`db:setup:pg` or `db:setup`, followed by `db:migrate`), and serves the server at `http://localhost:3000`. Open `http://localhost:3000/admin` — the first visit shows a one-time setup screen that creates the initial super administrator. Discovery is at `http://localhost:3000/.well-known/openid-configuration`. Set `ISSUER` in the Compose file to its final public URL before this first `up`: the seeded admin client's redirect URI is derived from it once, and a later change is not repaired by re-running setup.
 
-Images are published to `ghcr.io/redfox-soft/oauth-server-ts` on every release, tagged with the
-version and `latest`. To upgrade, pull and run `docker compose up` again; the setup step re-runs and
-is safe to repeat.
+Images are published to `ghcr.io/redfox-soft/oauth-server-ts` on every release, tagged with the version and `latest`. To upgrade, pull and run `docker compose up` again; the setup and migration steps re-run and are safe to repeat.
 
 ### From source
 
-**Prerequisites:** [Bun](https://bun.sh/) v1.3+ and a running MongoDB or PostgreSQL instance.
+**Prerequisites:** [Bun](https://bun.sh/) v1.5+ and a running PostgreSQL or MongoDB instance.
 
 ```bash
 git clone https://github.com/RedFox-Soft/OAuth-server.ts.git
 cd OAuth-server.ts
 bun install
 
-# Create .env — set MONGODB_URI, DATABASE_NAME, and ISSUER (see Configuration)
+# Create .env — set ISSUER and either POSTGRES_URL, or MONGODB_URI + DATABASE_NAME
 
-bun run db:setup   # collections, indexes, initial RS256 signing key, admin panel seed
-bun run build      # bundles the console and sign-in screens into public/
-bun start          # http://localhost:3000
+bun run db:setup:pg   # PostgreSQL: schema, initial RS256 signing key, admin panel seed
+# bun run db:setup    # MongoDB equivalent
+bun run db:migrate    # apply declared schema migrations
+bun run build         # bundles the console and sign-in screens into public/
+bun start             # http://localhost:3000
 ```
 
 Schema provisioning creates the initial signing key, so no key configuration is required. If the
@@ -140,22 +156,25 @@ server ever starts against an empty key store it also generates and persists one
 
 ### Admin panel provisioning
 
-`bun run db:setup` also provisions the admin panel: the reserved "Administrators" project and the
-first-party `admin-panel` OAuth client. The seed is idempotent — **re-run `bun run db:setup` after
+`bun run db:setup` (MongoDB) and `bun run db:setup:pg` (PostgreSQL) also provision the admin panel: the reserved "Administrators" project and the
+first-party `admin-panel` OAuth client. The seed is idempotent — **re-run the setup script after
 upgrading an existing install** so the admin client and project exist.
 On first visit to `/admin`, a one-time setup screen creates the first administrator and makes them a
-member of Super administrators; the setup route is closed once that team has an active member. The admin panel requires a database-backed deployment, MongoDB or PostgreSQL
+member of Super administrators; the setup route is closed once that team has an active member. The admin panel requires a database-backed deployment, PostgreSQL or MongoDB
 (the in-memory adapter does not persist seeded data across restarts).
 
 ## Configuration
 
-| Variable        | Description                                   | Example                        |
-| --------------- | --------------------------------------------- | ------------------------------ |
-| `MONGODB_URI`   | MongoDB connection string                     | `mongodb://localhost:27017`    |
-| `DATABASE_NAME` | Name of the database to use                   | `OAuth`                        |
-| `ISSUER`        | Canonical URL of your authorization server    | `https://auth.example.com`     |
-| `KEYRING`       | Instance keyring that encrypts stored secrets | `bun run keyring new`          |
-| `KEYRING_FILE`  | Keyring file, when not given as `KEYRING`     | `/run/secrets/foxauth.keyring` |
+A deployment sets **either** `POSTGRES_URL` **or** `MONGODB_URI` + `DATABASE_NAME` — setting both is refused at startup.
+
+| Variable        | Description                                   | Example                                       |
+| --------------- | --------------------------------------------- | --------------------------------------------- |
+| `POSTGRES_URL`  | PostgreSQL connection string                  | `postgres://oauth:oauth@localhost:5433/OAuth` |
+| `MONGODB_URI`   | MongoDB connection string                     | `mongodb://localhost:27017`                   |
+| `DATABASE_NAME` | Name of the MongoDB database to use           | `OAuth`                                       |
+| `ISSUER`        | Canonical URL of your authorization server    | `https://auth.example.com`                    |
+| `KEYRING`       | Instance keyring that encrypts stored secrets | `bun run keyring new`                         |
+| `KEYRING_FILE`  | Keyring file, when not given as `KEYRING`     | `/run/secrets/foxauth.keyring`                |
 
 ### Keyring
 
@@ -361,13 +380,14 @@ need the management flag.
 Reached by redirect or through the console rather than called directly, so these are described as
 families rather than enumerated.
 
-| Family                       | Entry point            | Description                                                                                                                                                       |
-| ---------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| End-user interaction screens | `/ui/:uid/…`           | Login, consent, registration, TOTP challenge and enrolment, forgot-password, flow resume. The federation legs (`/ui/:uid/federation/…`) need `federation.enabled` |
-| Email verification           | `/verify-email`        | Verify, code entry, resend                                                                                                                                        |
-| Password reset               | `/reset-password`      | Self-service reset                                                                                                                                                |
-| Administration console + API | `/admin`, `/admin/api` | Projects, teams, clients, administrators, end-users, federation providers, settings, SMTP, signing keys, audit trail, error store                                 |
-| Static assets                | `/public/…`            | Console assets                                                                                                                                                    |
+| Family                       | Entry point                                                                         | Description                                                                                                                                                       |
+| ---------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| End-user interaction screens | `/ui/:uid/…`                                                                        | Login, consent, registration, TOTP challenge and enrolment, forgot-password, flow resume. The federation legs (`/ui/:uid/federation/…`) need `federation.enabled` |
+| Email verification           | `/verify-email`                                                                     | Verify, code entry, resend                                                                                                                                        |
+| Password reset               | `/reset-password`                                                                   | Self-service reset                                                                                                                                                |
+| End-user account & security  | `/account/security`, `/account/passkey-setup`, `/account/apps`, `/account/services` | Passkey management, authenticator setup, connected apps & services                                                                                                |
+| Administration console + API | `/admin`, `/admin/api`                                                              | Projects, teams, clients, administrators, end-users, federation providers, settings, SMTP, signing keys, audit trail, error store                                 |
+| Static assets                | `/public/…`                                                                         | Console assets                                                                                                                                                    |
 
 The interaction and self-service families are unconditional by design — a user locked out of their
 account cannot be asked to wait for a capability toggle. The console is unconditional too, even though
@@ -390,10 +410,9 @@ The same management API is available to an AI agent over the Model Context Proto
 protected resource of this server. It is **off by default** — the capability hands an agent the
 authority of the administrator who authorized it, so a deployment should switch it on deliberately:
 
-1. In the console, **Settings → Administration → Enable the administrative MCP control plane** (it
-   applies on save).
+1. Open **Agent access** (`/admin/agent-access`) in the console — super administrators can enable the administrative MCP control plane in place (it applies on save), and every signed-in administrator gets ready-to-copy configs for Claude Code, Claude Desktop, Cursor, VS Code, Codex, and Antigravity, curated CIMD presets, and 24-hour blocked-attempt diagnostics.
 2. Point your MCP client at `https://your-server/mcp` with client id **`admin-mcp`** and resource
-   `https://your-server/mcp`.
+   `https://your-server/mcp`. DPoP-bound access tokens are supported across MCP tool calls when `dpop.enabled` is on.
 
 An agent then acts as the administrator who signed in, with exactly that account's permissions. Every
 change it makes runs through the same routes, the same checks and the same audit trail as the console's,
@@ -409,7 +428,7 @@ specific operation.
 > **Which client identity works here.** The reserved `client_id` above always works and needs no setup
 > beyond the toggle. An agent host that cannot be told a `client_id` can use this surface too, provided
 > it identifies itself with an [OAuth Client ID Metadata
-> Document](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02) — an
+> Document](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03) — an
 > HTTPS URL naming a document that describes it — and a super administrator has named that identity
 > under **Agent access** in the console. A client that registered itself through Dynamic Client
 > Registration cannot administer the instance under any configuration: its identity is minted on demand
@@ -427,6 +446,15 @@ server verifies against the `jwks_uri` its issuer's metadata names, without aski
 walks it end to end — including what a correct refusal looks like, so you can tell "protected" from
 "not reached yet".
 
+## Conformance
+
+Results measured against the [OpenID Foundation conformance suite](https://www.certification.openid.net/) on both the root issuer and named per-project issuers (path and hostname):
+
+- **OIDC Core & Logout** (Config, Basic, Form Post, RP-Initiated Logout, Back-Channel Logout, 3rd-Party Initiated Login, and Relying Party Basic & Config): **0 server failures**.
+- **FAPI 2.0 Security Profile** (4,049 conditions) and **FAPI 2.0 Message Signing** (5,445 conditions) with `private_key_jwt`, ES256, and DPoP: **0 failures** (hosted suite, v2.1.0).
+
+These are self-run results on the hosted conformance suite; formal paid OpenID Foundation certification has not yet been applied for. See [CONFORMANCE.md](CONFORMANCE.md) for full plan tables, browser runs, and notes.
+
 ## Implemented Standards
 
 The **Flag** column names the capability's governing flag; `—` means always on. See
@@ -434,7 +462,8 @@ The **Flag** column names the capability's governing flag; `—` means always on
 
 | Specification                                                                                                     | Description                                                                                                          | Flag                                              |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| [OAuth 2.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1)                                          | The profile targeted: PKCE for all clients, exact redirect-URI matching, refresh-token rotation, no Implicit or ROPC | —                                                 |
+| [OAuth 2.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1)                                          | The profile targeted (`draft-17` aligned): PKCE for all clients, exact redirect-URI matching, refresh-token rotation | —                                                 |
+| [RFC 9700](https://datatracker.ietf.org/doc/html/rfc9700)                                                         | OAuth 2.0 Security Best Current Practice                                                                             | —                                                 |
 | [RFC 6749](https://datatracker.ietf.org/doc/html/rfc6749)                                                         | OAuth 2.0 Authorization Framework                                                                                    | —                                                 |
 | [RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)                                                         | PKCE                                                                                                                 | —                                                 |
 | [RFC 7519](https://datatracker.ietf.org/doc/html/rfc7519)                                                         | JSON Web Token (JWT)                                                                                                 | —                                                 |
@@ -446,6 +475,7 @@ The **Flag** column names the capability's governing flag; `—` means always on
 | [OIDC Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html)                      | Clients told of sign-out server to server, and upstream providers' sign-outs received                                | `backchannelLogout.enabled`, `federation.enabled` |
 | [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)                                                         | OAuth 2.0 Authorization Server Metadata                                                                              | —                                                 |
 | [RFC 9207](https://datatracker.ietf.org/doc/html/rfc9207)                                                         | Authorization Server Issuer Identification                                                                           | —                                                 |
+| [RFC 9470](https://datatracker.ietf.org/doc/html/rfc9470)                                                         | OAuth 2.0 Step-Up Authentication Challenge Protocol (`acr_values`, `max_age`, `insufficient_user_authentication`)    | —                                                 |
 | [RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707)                                                         | Resource Indicators                                                                                                  | `resourceIndicators.enabled`                      |
 | [RFC 7009](https://datatracker.ietf.org/doc/html/rfc7009)                                                         | OAuth 2.0 Token Revocation                                                                                           | `revocation.enabled`                              |
 | [RFC 7662](https://datatracker.ietf.org/doc/html/rfc7662)                                                         | OAuth 2.0 Token Introspection                                                                                        | `introspection.enabled`                           |
@@ -458,16 +488,19 @@ The **Flag** column names the capability's governing flag; `—` means always on
 | [RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)                                                         | JWT bearer authorization grant, as updated by RFC 10070; also `jwt-dpop`                                             | `jwtBearer.enabled`                               |
 | [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html)                                                         | JWT client authentication: the issuer is a client assertion's sole audience                                          | `clientAuth.issuerOnlyAudience` (on)              |
 | [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)                                                         | Token Exchange, as the ID-JAG profile                                                                                | `tokenExchange.enabled`                           |
-| [ID-JAG](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant)                   | Identity Assertion JWT Authorization Grant (-04), both roles: MCP enterprise-managed authorization                   | `jwtBearer.enabled`, `tokenExchange.enabled`      |
+| [ID-JAG](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant)                   | Identity Assertion JWT Authorization Grant (-06), both roles: MCP enterprise-managed authorization                   | `jwtBearer.enabled`, `tokenExchange.enabled`      |
 | [RFC 8705](https://datatracker.ietf.org/doc/html/rfc8705)                                                         | mTLS Client Authentication and Certificate-Bound Tokens                                                              | `mTLS.enabled`                                    |
 | [RFC 9396](https://datatracker.ietf.org/doc/html/rfc9396)                                                         | Rich Authorization Requests                                                                                          | `richAuthorizationRequests.enabled`               |
 | [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728)                                                         | OAuth 2.0 Protected Resource Metadata                                                                                | `mcp.enabled`                                     |
+| [FAPI 2.0](https://openid.net/specs/fapi-security-profile-2_0-final.html)                                         | Financial-grade API Security Profile & Message Signing                                                               | `fapi.enabled`                                    |
+| [IPSIE SL1](https://openid.github.io/ipsie-openid-sl1/draft-openid-ipsie-sl1-profile.html)                        | Interoperability Profiling for Secure Identity in the Enterprise (draft)                                             | `ipsieSl1.enabled`                                |
 | [RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643)                                                         | SCIM Core Schema                                                                                                     | `scim.enabled`                                    |
 | [RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644)                                                         | SCIM Protocol                                                                                                        | `scim.enabled`                                    |
 | [CIBA](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html)                 | Client-Initiated Backchannel Authentication                                                                          | `ciba.enabled`                                    |
 | [JARM](https://openid.net/specs/oauth-v2-jarm.html)                                                               | JWT-Secured Authorization Response Mode                                                                              | `responseMode.jwt.enabled`                        |
 | [RFC 6238](https://datatracker.ietf.org/doc/html/rfc6238)                                                         | TOTP second factor                                                                                                   | —                                                 |
-| [Client ID Metadata Document](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document) | A client identified by a URL to a document it hosts                                                                  | `clientIdMetadataDocument.enabled`                |
+| [WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/)                                                             | Passkeys / FIDO2 sign-in and phishing-resistant authentication                                                       | per-project                                       |
+| [Client ID Metadata Document](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document) | A client identified by a URL to a document it hosts (`-03`, recommended by MCP `2026-07-28`)                         | `clientIdMetadataDocument.enabled`                |
 
 ## Security
 
@@ -492,7 +525,7 @@ Contributions are welcome! Please open an issue or pull request. For significant
 
 ## License
 
-OAuth-server.ts is licensed under the [Functional Source License, Version 1.1, ALv2 Future
+FoxAuth (OAuth-server.ts) is licensed under the [Functional Source License, Version 1.1, ALv2 Future
 License](LICENSE) (`FSL-1.1-ALv2`) — the same license Sentry uses. In short: you may use, modify,
 self-host and redistribute it for any purpose except offering it to others in a commercial product or
 service that competes with it, and each version converts to the Apache License 2.0 two years after its release.
