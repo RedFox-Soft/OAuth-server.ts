@@ -757,4 +757,41 @@ describe('password reset — not a prober, not a mailer (US4)', () => {
 
 		expect((await adminAuditStore.list({})).total).toBe(before);
 	});
+
+	it('rejects a password longer than the maximum on reset without consuming the token', async () => {
+		const email = 'too-long-reset@x.io';
+		await seedUser(email);
+		await requestReset(email);
+		const token = tokenFromMail();
+		const tooLong = 'x'.repeat(201);
+
+		const refused = await agent['reset-password'].post({
+			token,
+			password: tooLong,
+			confirmPassword: tooLong
+		});
+		expect(refused.response.status).toBe(400);
+
+		const valid = await agent['reset-password'].post({
+			token,
+			password: NEW_PASSWORD,
+			confirmPassword: NEW_PASSWORD
+		});
+		expect(valid.response.status).toBe(200);
+	});
+
+	it('rejects a password longer than the maximum on sign-in without hashing it', async () => {
+		const email = 'too-long-login@x.io';
+		await seedUser(email);
+		const { uid, cookie } = await startInteraction();
+		const verifySpy = spyOn(Bun.password, 'verify');
+
+		try {
+			const status = await login(uid, cookie, email, 'x'.repeat(201));
+			expect(status).toBe(400);
+			expect(verifySpy).not.toHaveBeenCalled();
+		} finally {
+			verifySpy.mockRestore();
+		}
+	});
 });

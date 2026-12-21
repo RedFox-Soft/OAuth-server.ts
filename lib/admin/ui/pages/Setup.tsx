@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { Form, Input, Button, Card, Flex, Typography, Alert } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { KeyringStep, type GeneratedKeyring } from './setup/KeyringStep.js';
+import {
+	ADMIN_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../../consts/password_policy.js';
 
 interface SetupValues {
 	email: string;
@@ -129,11 +133,17 @@ export function Setup() {
 					<Form.Item
 						name="password"
 						label="Password"
-						rules={[{ required: true, min: 12 }]}
+						rules={[
+							{
+								required: true,
+								min: ADMIN_PASSWORD_MIN_LENGTH,
+								max: PASSWORD_MAX_LENGTH
+							}
+						]}
 					>
 						<Input.Password
 							prefix={<LockOutlined />}
-							placeholder="at least 12 characters"
+							placeholder={`at least ${ADMIN_PASSWORD_MIN_LENGTH} characters`}
 						/>
 					</Form.Item>
 					<Form.Item>

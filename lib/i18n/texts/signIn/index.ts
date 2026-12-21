@@ -21,3 +21,11 @@ export function passwordTooShort(language: Language, minimum: number): string {
 		{ count: minimum }
 	);
 }
+
+/* "Use at most N characters." in the reader's language, with the plural form N needs. */
+export function passwordTooLong(language: Language, maximum: number): string {
+	return text(
+		plural(SIGN_IN_TEXTS[language].errors.passwordTooLong, maximum, language),
+		{ count: maximum }
+	);
+}

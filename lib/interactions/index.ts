@@ -1,6 +1,10 @@
 import { hostOfRequest } from 'lib/consts/request_host.js';
 import { AMR_FOR_METHOD, DISTINCTION_FOR_METHOD } from 'lib/consts/amr.js';
-import { END_USER_PASSWORD_MIN_LENGTH } from 'lib/consts/password_policy.js';
+import {
+	ADMIN_PASSWORD_MIN_LENGTH,
+	END_USER_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from 'lib/consts/password_policy.js';
 import {
 	bucketAtHost,
 	bucketIsScheduled,
@@ -212,7 +216,11 @@ import {
 import { isBehindProxyClient } from '../behind_proxy/client.js';
 import { uiLocalesRanges } from '../i18n/resolve.js';
 import { CONSENT_TEXTS } from '../i18n/texts/consent/index.js';
-import { passwordTooShort, SIGN_IN_TEXTS } from '../i18n/texts/signIn/index.js';
+import {
+	passwordTooLong,
+	passwordTooShort,
+	SIGN_IN_TEXTS
+} from '../i18n/texts/signIn/index.js';
 import { PLAIN_TEXTS } from '../i18n/texts/plain/index.js';
 import {
 	SWITCH_PAGES,
@@ -2250,6 +2258,12 @@ export const ui = new Elysia()
 				return refuse();
 			}
 
+			if (body.password.length > PASSWORD_MAX_LENGTH) {
+				noteAttack(request, 'signin_failures');
+				noteGuessingFailure(request, guessingBucket);
+				return refuse();
+			}
+
 			const userStore = getUserStore(bucketId);
 			const user = await userStore.findByEmail(body.username);
 			if (!user) {
@@ -4194,13 +4208,27 @@ export const ui = new Elysia()
 					...(await signInLook(interaction, bucketId))
 				});
 			}
-			// Before the existing-address branch, so a short password is refused the same way whether or
-			// not the address is taken — answering it differently would say which one it is.
-			if (body.password.length < END_USER_PASSWORD_MIN_LENGTH) {
+			// Before the existing-address branch, so a password outside the length bounds is refused the
+			// same way whether or not the address is taken — answering it differently would say which one it is.
+			const minLength =
+				bucketId === ADMIN_BUCKET_ID
+					? ADMIN_PASSWORD_MIN_LENGTH
+					: END_USER_PASSWORD_MIN_LENGTH;
+			if (body.password.length < minLength) {
 				return registrationServer(uid, {
-					errorMessage: passwordTooShort(
+					errorMessage: passwordTooShort(languageOf(interaction), minLength),
+					email: body.email,
+					handOffTo: redirectUriOf(interaction),
+					language: languageOf(interaction),
+					switcher: switcherOf(interaction, 'registration'),
+					...(await signInLook(interaction, bucketId))
+				});
+			}
+			if (body.password.length > PASSWORD_MAX_LENGTH) {
+				return registrationServer(uid, {
+					errorMessage: passwordTooLong(
 						languageOf(interaction),
-						END_USER_PASSWORD_MIN_LENGTH
+						PASSWORD_MAX_LENGTH
 					),
 					email: body.email,
 					handOffTo: redirectUriOf(interaction),

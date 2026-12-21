@@ -12,6 +12,10 @@ import {
 import { LockOutlined } from '@ant-design/icons';
 import { request } from '../frame/request.js';
 import { useRoute } from '../frame/router.js';
+import {
+	ADMIN_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../../consts/password_policy.js';
 
 /*
  * Where the link in an invitation email lands. Public: the invitee usually has no account yet, and the
@@ -94,8 +98,14 @@ export function AcceptInvitation() {
 								name="password"
 								label="Password"
 								rules={[
-									{ min: 8, message: 'At least 8 characters' },
-									{ max: 200, message: 'At most 200 characters' }
+									{
+										min: ADMIN_PASSWORD_MIN_LENGTH,
+										message: `At least ${ADMIN_PASSWORD_MIN_LENGTH} characters`
+									},
+									{
+										max: PASSWORD_MAX_LENGTH,
+										message: `At most ${PASSWORD_MAX_LENGTH} characters`
+									}
 								]}
 							>
 								<Input.Password

@@ -292,4 +292,32 @@ describe('group invitations', () => {
 		});
 		expect(res.status).toBe(400);
 	});
+
+	it('refuses an acceptance password outside the administrator length bounds without spending the invitation', async () => {
+		const owner = await admin();
+		const group = await groupOwnedBy(owner.cookie);
+		const invitee = `bounds-${unique()}@x.io`;
+		await invite(owner.cookie, group._id, invitee);
+		const token = tokenFor(invitee);
+
+		const tooShort = await client.admin.api.invitations.accept.post({
+			token,
+			password: 'x'.repeat(11)
+		});
+		expect(tooShort.status).toBe(422);
+
+		const tooLong = await client.admin.api.invitations.accept.post({
+			token,
+			password: 'x'.repeat(201)
+		});
+		expect(tooLong.status).toBe(422);
+
+		expect(await getUserStore(ADMIN_BUCKET_ID).findByEmail(invitee)).toBeNull();
+
+		const valid = await client.admin.api.invitations.accept.post({
+			token,
+			password: 'x'.repeat(12)
+		});
+		expect(valid.status).toBe(200);
+	});
 });

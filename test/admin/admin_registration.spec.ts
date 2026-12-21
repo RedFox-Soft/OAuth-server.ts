@@ -201,6 +201,40 @@ describe('registering an administrator account', () => {
 		expect(await isSuperAdmin(account?._id ?? '')).toBe(false);
 	});
 
+	it('refuses a self-registered administrator password outside the administrator length bounds', async () => {
+		const shortEmail = unique();
+		const { uid: shortUid, cookie: shortCookie } =
+			await startConsoleInteraction();
+		const shortRes = await agent.ui({ uid: shortUid }).registration.post(
+			{
+				email: shortEmail,
+				password: 'x'.repeat(11),
+				confirmPassword: 'x'.repeat(11)
+			},
+			{ headers: { cookie: shortCookie } }
+		);
+		expect(shortRes.response.status).toBe(400);
+		expect(
+			await getUserStore(ADMIN_BUCKET_ID).findByEmail(shortEmail)
+		).toBeNull();
+
+		const longEmail = unique();
+		const { uid: longUid, cookie: longCookie } =
+			await startConsoleInteraction();
+		const longRes = await agent.ui({ uid: longUid }).registration.post(
+			{
+				email: longEmail,
+				password: 'x'.repeat(201),
+				confirmPassword: 'x'.repeat(201)
+			},
+			{ headers: { cookie: longCookie } }
+		);
+		expect(longRes.response.status).toBe(400);
+		expect(
+			await getUserStore(ADMIN_BUCKET_ID).findByEmail(longEmail)
+		).toBeNull();
+	});
+
 	it('records the registration in the audit trail', async () => {
 		const email = unique();
 		await register(email);

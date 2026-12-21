@@ -2,6 +2,10 @@ import { Checkbox, Form, Input, Modal } from 'antd';
 import { request } from '../frame/request.js';
 import { useFeedback } from '../frame/feedback.js';
 import { useConfirm } from '../frame/confirm.js';
+import {
+	END_USER_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../../consts/password_policy.js';
 
 interface Values {
 	password: string;
@@ -80,7 +84,13 @@ export function SetPasswordModal({
 				<Form.Item
 					name="password"
 					label="New password"
-					rules={[{ required: true, min: 8 }]}
+					rules={[
+						{
+							required: true,
+							min: END_USER_PASSWORD_MIN_LENGTH,
+							max: PASSWORD_MAX_LENGTH
+						}
+					]}
 				>
 					{/* This sets somebody else's password, so a stored one is never the right value. */}
 					<Input.Password autoComplete="new-password" />

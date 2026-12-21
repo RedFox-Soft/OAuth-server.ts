@@ -1,4 +1,8 @@
 import { t } from 'elysia';
+import {
+	ADMIN_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../consts/password_policy.js';
 
 /*
  * `ownerGroupId` appears in none of these bodies, and that is the point: a container's group is taken
@@ -38,5 +42,10 @@ export const CreateInvitationBody = t.Object({
  */
 export const AcceptInvitationBody = t.Object({
 	token: t.String({ minLength: 1 }),
-	password: t.Optional(t.String({ minLength: 8, maxLength: 200 }))
+	password: t.Optional(
+		t.String({
+			minLength: ADMIN_PASSWORD_MIN_LENGTH,
+			maxLength: PASSWORD_MAX_LENGTH
+		})
+	)
 });

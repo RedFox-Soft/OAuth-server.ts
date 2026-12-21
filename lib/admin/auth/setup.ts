@@ -1,4 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
+import {
+	ADMIN_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../consts/password_policy.js';
 import { Elysia, t } from 'elysia';
 import { getKeyringStateStore, getUserStore } from '../../adapters/index.js';
 import { activeKeyring } from '../../sealing/keyring.js';
@@ -70,7 +74,10 @@ export const adminSetup = new Elysia({ name: 'admin-setup' })
 		{
 			body: t.Object({
 				email: t.String({ format: 'email' }),
-				password: t.String({ minLength: 12 })
+				password: t.String({
+					minLength: ADMIN_PASSWORD_MIN_LENGTH,
+					maxLength: PASSWORD_MAX_LENGTH
+				})
 			})
 		}
 	)

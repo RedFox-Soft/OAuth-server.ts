@@ -1,4 +1,8 @@
 import { t } from 'elysia';
+import {
+	ADMIN_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../consts/password_policy.js';
 
 /*
  * A new administrator is never a super administrator: the instance privilege is granted by its own
@@ -6,7 +10,10 @@ import { t } from 'elysia';
  */
 export const CreateAdminBody = t.Object({
 	email: t.String({ format: 'email' }),
-	password: t.String({ minLength: 12 })
+	password: t.String({
+		minLength: ADMIN_PASSWORD_MIN_LENGTH,
+		maxLength: PASSWORD_MAX_LENGTH
+	})
 });
 
 /*

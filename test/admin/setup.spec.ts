@@ -60,4 +60,14 @@ describe('first-run setup', () => {
 		expect(await superAdminIds()).toHaveLength(1);
 		expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
 	});
+
+	it('rejects a setup password longer than the maximum and leaves setup open', async () => {
+		const res = await client.admin.api.setup.post({
+			email: 'root@x.io',
+			password: 'x'.repeat(201)
+		});
+
+		expect(res.status).toBe(422);
+		expect(await hasSuperAdmin()).toBe(false);
+	});
 });

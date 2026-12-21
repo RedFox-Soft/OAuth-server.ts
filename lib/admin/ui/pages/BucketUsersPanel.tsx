@@ -37,6 +37,10 @@ import {
 } from './users/endUser.js';
 import { useUserActions } from './users/useUserActions.js';
 import { BULK_LIMIT, BulkUsersBar } from './users/BulkUsersBar.js';
+import {
+	END_USER_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../../consts/password_policy.js';
 
 const PAGE_SIZE = 50;
 
@@ -676,12 +680,17 @@ export function BucketUsersPanel({
 						<Form.Item
 							name="password"
 							label="Initial password"
-							rules={[{ min: 8 }]}
+							rules={[
+								{
+									min: END_USER_PASSWORD_MIN_LENGTH,
+									max: PASSWORD_MAX_LENGTH
+								}
+							]}
 							extra="Optional. Without one, they sign in through an identity provider, or you set a password later."
 						>
 							<Input.Password
 								autoComplete="new-password"
-								placeholder="at least 8 characters"
+								placeholder={`at least ${END_USER_PASSWORD_MIN_LENGTH} characters`}
 							/>
 						</Form.Item>
 					)}

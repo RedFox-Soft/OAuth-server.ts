@@ -23,6 +23,10 @@ import { useMe } from '../frame/me.js';
 import { useHydrated } from '../frame/hydrated.js';
 import { useNavigate } from '../frame/router.js';
 import { AdminPasskeysDrawer } from './administrators/AdminPasskeysDrawer.js';
+import {
+	ADMIN_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../../consts/password_policy.js';
 
 /* What the list answers: the account without its password or secret, and whether it holds the instance privilege. */
 type AdminUser = Pick<User, '_id' | 'email' | 'active' | 'verified'> & {
@@ -607,11 +611,17 @@ export function Admins({
 					<Form.Item
 						name="password"
 						label="Password"
-						rules={[{ required: true, min: 12 }]}
+						rules={[
+							{
+								required: true,
+								min: ADMIN_PASSWORD_MIN_LENGTH,
+								max: PASSWORD_MAX_LENGTH
+							}
+						]}
 					>
 						<Input.Password
 							autoComplete="new-password"
-							placeholder="at least 12 characters"
+							placeholder={`at least ${ADMIN_PASSWORD_MIN_LENGTH} characters`}
 						/>
 					</Form.Item>
 				</Form>

@@ -251,6 +251,9 @@ export const zhHans: SignInTexts = {
 		passwordTooShort: {
 			other: '请至少使用{count}个字符。'
 		},
+		passwordTooLong: {
+			other: '请最多使用{count}个字符。'
+		},
 		verificationSent: '我们已向{email}发送了验证链接。请打开该链接，然后登录。',
 		verificationOutstanding:
 			'登录前，请先验证您的电子邮件地址。请打开我们发送到{email}的链接。',

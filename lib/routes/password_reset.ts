@@ -1,14 +1,20 @@
 import { Elysia, t } from 'elysia';
 
 import { load, consume } from '../password_reset/challenge.js';
-import { END_USER_PASSWORD_MIN_LENGTH } from '../consts/password_policy.js';
+import {
+	END_USER_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../consts/password_policy.js';
 import {
 	resetFormPage,
 	resetSuccessPage,
 	resetFailurePage
 } from '../interactions/resetPages.js';
 import { PLAIN_TEXTS } from '../i18n/texts/plain/index.js';
-import { passwordTooShort } from '../i18n/texts/signIn/index.js';
+import {
+	passwordTooLong,
+	passwordTooShort
+} from '../i18n/texts/signIn/index.js';
 import type { Language } from '../i18n/languages.js';
 import { languageOfRequest } from '../i18n/request.js';
 import { singleRange } from '../i18n/resolve.js';
@@ -60,7 +66,9 @@ export const passwordResetRoutes = new Elysia({ name: 'password-reset' })
 					? PLAIN_TEXTS[language].reset.form.mismatch
 					: body.password.length < END_USER_PASSWORD_MIN_LENGTH
 						? passwordTooShort(language, END_USER_PASSWORD_MIN_LENGTH)
-						: null;
+						: body.password.length > PASSWORD_MAX_LENGTH
+							? passwordTooLong(language, PASSWORD_MAX_LENGTH)
+							: null;
 			if (refused !== null) {
 				return loaded.ok
 					? resetFormPage(body.token, loaded, refused, language)

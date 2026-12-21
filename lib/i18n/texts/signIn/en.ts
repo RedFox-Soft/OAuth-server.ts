@@ -330,6 +330,10 @@ export const en = {
 			one: 'Use at least {count} character.',
 			other: 'Use at least {count} characters.'
 		},
+		passwordTooLong: {
+			one: 'Use at most {count} character.',
+			other: 'Use at most {count} characters.'
+		},
 		verificationSent:
 			'We sent a verification link to {email}. Follow it, then sign in.',
 		verificationOutstanding:

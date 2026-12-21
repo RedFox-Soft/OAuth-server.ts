@@ -1,9 +1,11 @@
 /*
- * The shortest password an end user may choose, at registration and at a reset. The same eight every
- * password an administrator sets is held to (lib/admin/users-end/schema.ts, the invitation schema). Before
- * this the minimum lived only in the forms' `required` attribute, which a direct POST does not send
- * through, so any string was accepted — and the empty one reached the hash, which refuses it, as a 500.
+ * Password length bounds shared by API schemas, interactive forms, and the admin console UI.
+ * End users have an 8-character minimum; administrators have a 12-character minimum; every
+ * password-setting and password-verifying surface caps input at 200 characters so oversized
+ * strings never reach Argon2 hashing.
  */
 export const END_USER_PASSWORD_MIN_LENGTH = 8;
+export const ADMIN_PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 200;
 
 export const END_USER_PASSWORD_TOO_SHORT = `Use at least ${END_USER_PASSWORD_MIN_LENGTH} characters.`;

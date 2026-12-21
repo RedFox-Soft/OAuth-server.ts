@@ -1,4 +1,8 @@
 import { t } from 'elysia';
+import {
+	END_USER_PASSWORD_MIN_LENGTH,
+	PASSWORD_MAX_LENGTH
+} from '../../consts/password_policy.js';
 
 /*
  * The claims an account releases beyond the ones the server derives. Replaced whole by an edit, never
@@ -17,7 +21,12 @@ const EndUserClaims = t.Record(t.String(), t.Unknown());
  */
 export const CreateEndUserBody = t.Object({
 	email: t.String({ minLength: 3 }),
-	password: t.Optional(t.String({ minLength: 8 })),
+	password: t.Optional(
+		t.String({
+			minLength: END_USER_PASSWORD_MIN_LENGTH,
+			maxLength: PASSWORD_MAX_LENGTH
+		})
+	),
 	claims: t.Optional(EndUserClaims),
 	invite: t.Optional(t.Boolean())
 });
@@ -104,7 +113,10 @@ export const BulkUsersBody = t.Object(
 
 /* `signOut` ends every session and token the account holds in the same request; without it they are kept. */
 export const ResetPasswordBody = t.Object({
-	password: t.String({ minLength: 8 }),
+	password: t.String({
+		minLength: END_USER_PASSWORD_MIN_LENGTH,
+		maxLength: PASSWORD_MAX_LENGTH
+	}),
 	signOut: t.Optional(t.Boolean())
 });
 
