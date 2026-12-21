@@ -18,17 +18,9 @@ WORKDIR /app
 ENV NODE_ENV="production"
 
 
-# The production dependencies, in a stage of their own that sees only the lockfile and the manifest.
-# Installed after the build instead, they were reinstalled on every code change — the slowest step of
-# a deploy, and a fresh layer to push each time for bytes that had not changed. Here the layer is
-# rebuilt only when `bun.lock` or `package.json` is.
-FROM base AS deps
-
-COPY bun.lock package.json ./
-RUN bun install --production --frozen-lockfile
-
-
-# Throw-away build stage to reduce size of final image
+# Build stage: installs dependencies, bundles browser assets into public/, and bundles the server
+# plus database CLI scripts into dist/ (splitting dynamic imports for PostgreSQL, MongoDB, Sentry,
+# and MCP into lazy chunks). Nothing from node_modules is copied into the runtime stage.
 FROM base AS build
 
 # Install node modules
@@ -38,13 +30,8 @@ RUN bun install --frozen-lockfile
 # Copy application code
 COPY . .
 
-# Build application
-RUN bun run build
-
-# Drop the development dependencies; the final stage takes the production set from `deps`. Verified
-# safe: nothing under lib/ or database/ imports a devDependency, so the server and the db:setup
-# release command both run on the production set alone.
-RUN rm -rf node_modules
+# Build browser assets and server bundle
+RUN bun run build && bun run build:server
 
 
 # Final stage for app image
@@ -70,19 +57,22 @@ FROM base AS runtime
 # release, scan, and a conformance deploy from source — passes its run id as PACKAGES_AS_OF, and a new
 # value is a cache miss on the line below, so each of those builds takes the repository as it is that
 # day. A local build without the argument keeps the cache. Keeping the upgrade out of `base` is what
-# lets `deps` and `build` stay cached meanwhile: they produce only files, which the OS packages they
-# were built beside never reach.
+# lets `build` stay cached meanwhile: it produces only files, which the OS packages they were built
+# beside never reach.
 ARG PACKAGES_AS_OF
 RUN apk upgrade --no-cache
 
 LABEL fly_launch_runtime="Bun"
 
-# Copy built application, then the production dependencies. Both stay root-owned so the runtime user
-# cannot alter its own code or dependencies. `/app/keyring` is deliberately NOT created here: first-run
+# Copy bundled server, browser assets, and trimmed runtime manifest. All stay root-owned so the
+# runtime user cannot alter its own code. `/app/keyring` is deliberately NOT created here: first-run
 # setup only writes a keyring file into a directory that already exists (lib/sealing/generate.ts), so an
 # unmounted container never stores keys in its ephemeral writable layer.
-COPY --from=build /app /app
-COPY --from=deps /app/node_modules /app/node_modules
+COPY --from=build /app/dist /app/dist
+COPY --from=build /app/public /app/public
+COPY --from=build /app/dist/package.json /app/package.json
+COPY --from=build /app/lib/admin/ui/htmlTemplate.html /app/lib/admin/ui/htmlTemplate.html
+COPY --from=build /app/lib/interactions/htmlTeamplate.html /app/lib/interactions/htmlTeamplate.html
 
 USER bun
 

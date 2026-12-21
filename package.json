@@ -32,6 +32,7 @@
 		"lint": "bun lint --no-script --fix",
 		"typecheck": "bun check",
 		"build": "bun build.ts",
+		"build:server": "bun scripts/build_server.ts",
 		"watch": "bun build.ts --watch",
 		"db:setup": "bun database/mongodb.ts",
 		"db:setup:pg": "bun database/postgres.ts",
