@@ -910,6 +910,12 @@ expiry and recency indexes, and declares no schema migration (`db:migrate` repor
 - **Discovery caching and lazy-loaded subsystems.** Discovery metadata and passkey lookup are cached in production
   (invalidated immediately on settings, bucket and key changes), and Sentry SDK / MCP server load lazily on demand.
 
+### Then 2.5.2
+
+2.5.2 has no runtime code changes, adds no new storage areas, and declares no schema migrations (`db:setup` and
+`db:migrate` are no-ops against a 2.5.0 or 2.5.1 database). It fixes the Fly.io deploy workflow's `ISSUER`
+smoke-check extraction after `bun fmt` reformatted `fly.toml` and `fly.conformance.toml` without leading indentation.
+
 ## Check readiness and the issuer after the restart {#after-the-restart}
 
 ```bash

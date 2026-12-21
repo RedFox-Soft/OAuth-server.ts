@@ -9,6 +9,14 @@ the retired `TASKS.md` and in the knowledge base at `wiki/`.
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-21
+
+Fix the Fly.io deploy workflow's `ISSUER` smoke-check extraction after `bun fmt` removed TOML indentation in `fly.toml` and `fly.conformance.toml`, unblocking signed release deployment to conformance and production. No runtime code changes, no new storage areas, and no schema migrations.
+
+### Fixed
+
+- **Release deploy smoke check.** Match `ISSUER` in `fly.toml` and `fly.conformance.toml` regardless of leading whitespace or quote style, and fail explicitly if no `ISSUER` value is parsed (`.github/workflows/deploy.yml`).
+
 ## [2.5.1] - 2026-12-21
 
 Security hardening across the admin API, email verification, password policy, outbound egress/federation, host isolation and container runtime; Docker image bundling, startup and Discovery performance improvements; Bun 1.5 built-in tooling and dependency updates; reproducible Docker benchmarks and OAuth 2.1 draft-18 alignment. No new storage areas and no schema migrations.
@@ -829,7 +837,8 @@ The first tagged release: everything the server accumulated before a version num
 - **Admin id_token** (spec 017). The console verifies its signature, `nonce`, expiry and audience.
 - **DPoP nonce secret** (spec 014). Provisioned at startup, so `requireNonce` can no longer answer 500.
 
-[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.1...HEAD
+[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.2...HEAD
+[2.5.2]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.3.0...v2.4.0
