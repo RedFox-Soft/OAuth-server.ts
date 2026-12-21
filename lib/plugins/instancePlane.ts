@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 
 import { bucketAtHost, isCanonicalHost } from 'lib/admin/auth/bucketAddress.js';
+import { routeNames } from 'lib/consts/param_list.js';
 import { hostOfRequest } from 'lib/consts/request_host.js';
 import { MAX_REQUEST_BODY_BYTES } from 'lib/consts/request_limits.js';
 import { callerAddressOf } from 'lib/helpers/caller_address.js';
@@ -14,7 +15,11 @@ import { noteAttack, probeLabelOf } from 'lib/attack_reports/tally.js';
  * instance. Both already appear in `reserved_names.ts` for the same reason one segment further out — no
  * bucket may take either name — and this is the other half of that rule, for the other address form.
  */
-export const INSTANCE_PLANE_PREFIXES: readonly string[] = ['/admin', '/mcp'];
+export const INSTANCE_PLANE_PREFIXES: readonly string[] = [
+	'/admin',
+	'/mcp',
+	routeNames.mcp_metadata
+];
 
 function isInstancePlanePath(pathname: string): boolean {
 	return INSTANCE_PLANE_PREFIXES.some(
@@ -34,20 +39,17 @@ function isInstancePlanePath(pathname: string): boolean {
  * begun. A function rather than a plugin of its own because the app's chain in lib/index.ts is already as long as
  * the type checker will follow.
  */
-function oversizeBodyRefusal(request: Request): Response | undefined {
+function oversizeBodyError(request: Request) {
 	const declared = Number(request.headers.get('content-length'));
 	if (!Number.isFinite(declared) || declared <= MAX_REQUEST_BODY_BYTES) {
 		return undefined;
 	}
-	return Response.json(
-		isInstancePlanePath(new URL(request.url).pathname)
-			? { error: 'admin_error', message: 'request body too large' }
-			: {
-					error: 'invalid_request',
-					error_description: 'request body too large'
-				},
-		{ status: 413 }
-	);
+	return isInstancePlanePath(new URL(request.url).pathname)
+		? { error: 'admin_error', message: 'request body too large' }
+		: {
+				error: 'invalid_request',
+				error_description: 'request body too large'
+			};
 }
 
 /*
@@ -95,8 +97,11 @@ export const instancePlaneOnly = new Elysia({
 	}
 
 	// First, before anything reads the body.
-	const oversize = oversizeBodyRefusal(request);
-	if (oversize) return oversize;
+	const oversize = oversizeBodyError(request);
+	if (oversize) {
+		set.status = 413;
+		return oversize;
+	}
 
 	if (!isInstancePlanePath(new URL(request.url).pathname)) return;
 

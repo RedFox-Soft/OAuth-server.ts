@@ -101,8 +101,6 @@ import { selectBackend } from './adapters/selectBackend.js';
 initSentry();
 
 export const elysia = new Elysia({ strictPath: true, normalize: false })
-	// Also refuses an oversize body, first (lib/plugins/bodyLimit.ts).
-	.use(instancePlaneOnly)
 	.error({
 		invalid_request: errors.InvalidRequest,
 		invalid_client: errors.InvalidClient,
@@ -158,6 +156,10 @@ export const elysia = new Elysia({ strictPath: true, normalize: false })
 	.use(staticPlugin({ assets: 'public' }))
 	.use(nocache)
 	.use(securityHeaders)
+	// Must follow nocache and securityHeaders so 413 oversize-body and tenant-host 404 refusals carry
+	// baseline hardening and no-store headers, and must precede rateLimit so callerAddressOf settles
+	// the address before rate limiting runs.
+	.use(instancePlaneOnly)
 	// Must follow nocache and securityHeaders for the same reason featureGate does, and must PRECEDE
 	// featureGate — which is the ordering that looks like a performance detail and is actually a
 	// correctness one. Were the gate to run first, a capability-disabled endpoint would answer 404

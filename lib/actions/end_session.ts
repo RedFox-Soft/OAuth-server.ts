@@ -10,6 +10,7 @@ import {
 } from '../helpers/errors.ts';
 import * as JWT from '../helpers/jwt.ts';
 import redirectUri from '../helpers/redirect_uri.ts';
+import constantEquals from '../helpers/constant_equals.js';
 import { ApplicationConfig } from 'lib/configs/application.js';
 import revoke from '../helpers/revoke.ts';
 import { IdToken } from 'lib/models/id_token.js';
@@ -374,7 +375,7 @@ export const logoutConfirmAction = new Elysia()
 			if (!state) {
 				throw new InvalidRequest('could not find logout details');
 			}
-			if (state.secret !== body.xsrf) {
+			if (!constantEquals(state.secret, body.xsrf)) {
 				throw new InvalidRequest('xsrf token invalid');
 			}
 

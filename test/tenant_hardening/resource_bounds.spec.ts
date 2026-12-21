@@ -47,6 +47,11 @@ describe('bounds on what one caller can make the server hold', () => {
 			const response = await post('/token', MAX_REQUEST_BODY_BYTES + 1);
 
 			expect(response.status).toBe(413);
+			expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+			expect(response.headers.get('cache-control')).toBe('no-store');
+			expect(response.headers.get('content-security-policy')).toBe(
+				"default-src 'none'; frame-ancestors 'none'"
+			);
 			expect(await response.json()).toEqual({
 				error: 'invalid_request',
 				error_description: 'request body too large'
@@ -60,6 +65,11 @@ describe('bounds on what one caller can make the server hold', () => {
 			);
 
 			expect(response.status).toBe(413);
+			expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+			expect(response.headers.get('cache-control')).toBe('no-store');
+			expect(response.headers.get('content-security-policy')).toBe(
+				"default-src 'none'; frame-ancestors 'none'"
+			);
 			expect(await response.json()).toEqual({
 				error: 'admin_error',
 				message: 'request body too large'

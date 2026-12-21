@@ -6,7 +6,8 @@ import { AccessToken } from 'lib/models/access_token.js';
 import { Client } from 'lib/models/client.js';
 import { ensureAdminSeed } from 'lib/admin/seed.ts';
 import { getUserStore } from 'lib/adapters/index.ts';
-import { ADMIN_BUCKET_ID } from 'lib/admin/consts.ts';
+import { ADMIN_BUCKET_ID, ADMIN_SESSION_COOKIE } from 'lib/admin/consts.ts';
+import { sessionFor } from '../admin_session.ts';
 import {
 	ADMIN_MCP_CLIENT_ID,
 	MCP_RESOURCE,
@@ -133,6 +134,23 @@ describe('MCP audience boundary', () => {
 		// Resolved per request, so a deactivation takes effect on the next call rather than at the next
 		// reconnection (FR-011).
 		expect(await callMcp(token)).toBe(401);
+	});
+
+	it('refuses both an MCP token and a console session whose administrator is locally locked', async () => {
+		const { token, user } = await tokenWithAudience(MCP_RESOURCE);
+		const session = await sessionFor(user);
+		const cookie = `${ADMIN_SESSION_COOKIE}=${session._id}`;
+		expect(await callMcp(token)).toBe(200);
+
+		await getUserStore(ADMIN_BUCKET_ID).update(user._id, {
+			lockedLocally: { at: new Date(), by: 'test', reason: 'compromised' }
+		});
+
+		expect(await callMcp(token)).toBe(401);
+		const me = await elysia.handle(
+			new Request('http://e.ly/admin/api/me', { headers: { cookie } })
+		);
+		expect(me.status).toBe(401);
 	});
 
 	it('refuses a token that no longer exists', async () => {

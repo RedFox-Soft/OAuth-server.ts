@@ -69,6 +69,18 @@ describe('which surfaces answer at a bucket host (US1)', () => {
 		expect(served).toEqual([]);
 	});
 
+	it('includes baseline security and no-store headers on tenant-host refusals', async () => {
+		for (const path of [
+			'/admin',
+			'/.well-known/oauth-protected-resource/mcp'
+		]) {
+			const response = await at(path, TENANT_HOST);
+			expect(response.status).toBe(404);
+			expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+			expect(response.headers.get('cache-control')).toBe('no-store');
+		}
+	});
+
 	it('serves the administrative console at the canonical host', async () => {
 		/* The other half of the same claim: the guard must refuse a tenant's address without refusing
 		 * the address the console is actually reached at. */

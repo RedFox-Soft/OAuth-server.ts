@@ -11,6 +11,7 @@ import {
 } from '../helpers/validate_dpop.js';
 import { getBucketStore, getUserStore } from '../adapters/index.js';
 import { ADMIN_BUCKET_ID } from '../admin/consts.js';
+import { canSignIn } from '../end_users/can_sign_in.js';
 import { meets, reachedAcr } from '../helpers/acr_satisfaction.ts';
 import { ADMIN_MCP_CLIENT_ID, MCP_RESOURCE, MCP_ROUTE } from './consts.js';
 import { mcpClientRefusal } from './admission.js';
@@ -193,7 +194,7 @@ export async function resolveMcpPrincipal(
 
 	const user = await getUserStore(ADMIN_BUCKET_ID).find(accountId);
 	if (!user) throw new McpUnauthorized('not_an_admin');
-	if (!user.active) throw new McpUnauthorized('inactive');
+	if (!canSignIn(user)) throw new McpUnauthorized('inactive');
 
 	const signInAcr = reachedAcr(accessToken.payload) ?? null;
 	const adminBucket = await getBucketStore().find(ADMIN_BUCKET_ID);

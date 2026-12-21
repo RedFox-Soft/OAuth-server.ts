@@ -8,6 +8,7 @@ import {
 import type { Group, UserBucket } from '../../adapters/types.js';
 import type { PlanLimitDetail } from '../../consts/plans.js';
 import { ApplicationConfig } from '../../configs/application.js';
+import { canSignIn } from '../../end_users/can_sign_in.js';
 import { meets } from '../../helpers/acr_satisfaction.ts';
 import { dispatchedProof } from '../../mcp/channel.js';
 import {
@@ -299,7 +300,7 @@ async function contextFor(
 	} = {}
 ): Promise<AdminContext | null> {
 	const user = await getUserStore(bucketId).find(userId);
-	if (!user || !user.active) return null;
+	if (!user || !canSignIn(user)) return null;
 	const all = await getGroupStore().listByMember(user._id);
 	const superAdmin = all.some((g) => isSuperAdminsGroup(g._id));
 	const groups = all.filter((g) => !isSuperAdminsGroup(g._id));

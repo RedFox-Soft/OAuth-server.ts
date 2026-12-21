@@ -1,3 +1,4 @@
+import QuickLRU from 'quick-lru';
 import type { TokenParams } from '../actions/token.js';
 import {
 	getBucketStore,
@@ -46,7 +47,8 @@ import type {
 
 /* How often one process writes "last used" for one (account, agent): the page says "about N minutes ago". */
 const USE_NOTED_EVERY_SECONDS = 600;
-const noted = new Map<string, number>();
+const MAX_NOTED_ENTRIES = 10_000;
+const noted = new QuickLRU<string, number>({ maxSize: MAX_NOTED_ENTRIES });
 
 function noteUse(record: ConnectedAccount, clientId: string): void {
 	const at = epochTime();
