@@ -4,7 +4,7 @@ title: 'Passkeys: one RP ID per address, one origin, records that outlive a lock
 tags: [architecture, contract, gotcha]
 sources: [oauth-server-codebase]
 created: 2026-11-19
-updated: 2026-12-14
+updated: 2026-12-21
 graph:
   node_type: concept
   relationships:
@@ -72,7 +72,7 @@ ceremony refuses a response whose client data says `crossOrigin: true` or carrie
 
 ## The library, behind one module
 
-`lib/passkeys/ceremony.ts` is the only importer of `@simplewebauthn/server` (14.2.0; the browser package 14.2.0 is in
+`lib/passkeys/ceremony.ts` is the only importer of `@simplewebauthn/server` (14.2.1; the browser package 14.2.0 is in
 `loginClient.js`, the console bundle and `public/passkeyButton.js`). Every call passes one origin, one RP ID, one
 challenge and `requireUserVerification: true`. What the library leaves to its caller is done there:
 

@@ -464,3 +464,5 @@ Operations:
 ## [2026-11-30] update | [[sentry-elysia-10.73.0]] — `@sentry/bun` bumped to exact-pinned `11.20.0`.
 
 ## [2026-12-14] update | [[sentry-elysia-10.73.0]], [[passkeys]] — `@sentry/bun` bumped to exact-pinned `11.27.0`; `@simplewebauthn/server` and `@simplewebauthn/browser` bumped to exact-pinned `14.2.0`.
+
+## [2026-12-21] update | [[sentry-elysia-10.73.0]], [[passkeys]] — `@sentry/bun` bumped to exact-pinned `11.28.0`; `@simplewebauthn/server` bumped to exact-pinned `14.2.1`.

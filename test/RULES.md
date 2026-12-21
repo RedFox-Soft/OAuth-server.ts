@@ -172,11 +172,10 @@ _what for_.
 it — a chained `expect(x).to.equal(y)` fails at runtime with `undefined is not an object`, because `.to`
 does not exist.
 
-**Await `rejects` and `resolves`.** Bun 1.4 still waits for the promise inside the matcher and asserts on
-the spot, but its documentation awaits them, and oven-sh/bun#33289 makes them return a promise as Jest's
-do; an assertion left unawaited then checks nothing the test waits for. `patches/bun-types@*.patch` types
-them as that promise ahead of the release, so the type-aware lint asks for the `await` rather than
-reporting it. Drop the patch once a Bun release carries #33289.
+**Await `rejects` and `resolves`.** Bun's documentation awaits them, and Bun 1.5.0 shipped
+oven-sh/bun#33289, which makes them return a promise as Jest's do; an assertion left unawaited then
+checks nothing the test waits for. `bun-types` now types them as that promise natively, so the
+type-aware lint asks for the `await` without needing a local patch.
 
 **A feature area is two files.**
 

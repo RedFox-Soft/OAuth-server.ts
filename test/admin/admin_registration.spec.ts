@@ -33,7 +33,8 @@ import {
 import { elysia } from 'lib/index.ts';
 import { sessionFor } from '../admin_session.ts';
 import { createAdministrator } from '../administrators.ts';
-import { present } from 'test/shape.js';
+import { present, shaped } from 'test/shape.js';
+import { Type } from '@sinclair/typebox';
 import { ISSUER } from 'lib/configs/env.ts';
 
 const PASSWORD = 'correct horse battery';
@@ -146,7 +147,7 @@ describe('registering an administrator account', () => {
 			);
 			const token = present(new URL(url).searchParams.get('token'), 'token');
 			const opened = await agent['verify-email'].get({ query: { token } });
-			expect(String(opened.data as unknown)).toContain(
+			expect(shaped(Type.String(), opened.data)).toContain(
 				`href="${ISSUER}/admin"`
 			);
 		});

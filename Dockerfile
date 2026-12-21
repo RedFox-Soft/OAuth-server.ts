@@ -9,7 +9,7 @@
 # Dependabot can actually move. The trade is that a Bun upgrade now arrives as a reviewable pull
 # request instead of silently on the next build, which for the layer that carries OpenSSL is the
 # direction worth having.
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS base
+FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS base
 
 # Bun app lives here
 WORKDIR /app
@@ -21,12 +21,10 @@ ENV NODE_ENV="production"
 # The production dependencies, in a stage of their own that sees only the lockfile and the manifest.
 # Installed after the build instead, they were reinstalled on every code change — the slowest step of
 # a deploy, and a fresh layer to push each time for bytes that had not changed. Here the layer is
-# rebuilt only when `bun.lock`, `package.json` or a dependency patch is. The lockfile names the patches,
-# so an install without `patches/` fails even when the patched package is a dev dependency it skips.
+# rebuilt only when `bun.lock` or `package.json` is.
 FROM base AS deps
 
 COPY bun.lock package.json ./
-COPY patches ./patches
 RUN bun install --production --frozen-lockfile
 
 
@@ -35,7 +33,6 @@ FROM base AS build
 
 # Install node modules
 COPY bun.lock package.json ./
-COPY patches ./patches
 RUN bun install --frozen-lockfile
 
 # Copy application code
