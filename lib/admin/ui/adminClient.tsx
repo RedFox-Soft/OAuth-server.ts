@@ -20,7 +20,7 @@ declare global {
  * gets. What a handler cannot check is a request that got none — the network gone, the server down —
  * which rejects, and nothing awaits a click: the rejection reached only the browser console while the
  * page looked idle. Reported here once, for every handler, which is why the lint does not ask each JSX
- * attribute to handle its own (`checksVoidReturn.attributes` in eslint.config.ts). The browser still
+ * attribute to handle its own (`checksVoidReturn.attributes` in bunfig.toml). The browser still
  * logs the reason; the administrator is told only that the action did not complete.
  */
 window.addEventListener('unhandledrejection', () => {

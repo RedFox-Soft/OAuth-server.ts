@@ -21,13 +21,11 @@ The third exists because the constitution requires an agent to be able to do wha
 
 ## Runtime & toolchain
 
-| Tool                       | Version    | Purpose                                              |
-| -------------------------- | ---------- | ---------------------------------------------------- |
-| Bun                        | latest     | Runtime, package manager, test runner, bundler       |
-| TypeScript                 | 6.x        | Strict mode; `paths` aliases `lib/` and `test/`      |
-| Elysia                     | 1.4.x      | HTTP framework                                       |
-| ESLint + typescript-eslint | 10.x / 8.x | Linting (`bun run lint` applies fixes; CI runs it)   |
-| Prettier                   | 3.x        | Formatting — tabs, single quotes, no trailing commas |
+| Tool       | Version | Purpose                                                                                                                            |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Bun        | 1.5+    | Runtime, package manager, test runner, bundler, linter (`bunfig.toml`), formatter (tabs, single quotes, no trailing commas), types |
+| TypeScript | 7.x     | Strict mode; `paths` aliases `lib/` and `test/` (`bun check`; `website/` stays on 6.x for `@astrojs/check`)                        |
+| Elysia     | 1.4.x   | HTTP framework                                                                                                                     |
 
 ---
 
@@ -36,9 +34,9 @@ The third exists because the constitution requires an agent to be able to do wha
 ```sh
 bun start               # start server (port 3000)
 bun test                # run all tests
-bun run format          # prettier --write (CI runs `prettier --check .`)
-bun run lint            # eslint --fix (CI runs `bunx eslint .` and fails on any error)
-bun run typecheck       # tsc --noEmit — bun test strips types without checking them
+bun run format          # bun fmt (CI runs `bun fmt --check`)
+bun run lint            # bun lint --no-script --fix (CI runs `bun lint --no-script` and fails on any error)
+bun run typecheck       # bun check — bun test strips types without checking them
 bun run build           # bundle React login client → public/
 bun run watch           # watch-mode bundle for loginClient.tsx
 bun run db:setup        # provision MongoDB (idempotent)

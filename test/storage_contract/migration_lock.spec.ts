@@ -25,7 +25,7 @@ function leaseStore(): LeaseStore & {
 		get held() {
 			return state.held;
 		},
-		set held(value) {
+		set held(value: { holder: string; expiresAt: Date } | null) {
 			state.held = value;
 		},
 		async read() {

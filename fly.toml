@@ -21,8 +21,8 @@ primary_region = 'arn'
 # `db:setup` run: the seeded console client's redirect_uri is written from it with `$setOnInsert`, so
 # a later correction to this line does not reach a client that already exists.
 [env]
-  ISSUER = 'https://auth.foxauth.dev'
-  DATABASE_NAME = 'OAuth'
+ISSUER = 'https://auth.foxauth.dev'
+DATABASE_NAME = 'OAuth'
 
 # Provision the datastore before any new Machine serves traffic. Without this the reserved admin
 # project/bucket/client are never seeded (database/mongodb.ts), so `GET /admin/login` redirects to
@@ -43,41 +43,41 @@ primary_region = 'arn'
 #
 # Requires MONGODB_URI (a secret) plus the two values above.
 [deploy]
-  release_command = "sh -c 'bun run db:setup && bun run db:migrate'"
-  # One Machine, and a rolling deploy replaces it in place — which means every deploy of a deployment
-  # that must always answer takes it down for the length of a boot. bluegreen boots the replacement
-  # alongside the old Machine and moves traffic only once its checks pass, so the outage is zero and
-  # the cost is a second Machine for the couple of minutes a deploy lasts. It is available here only
-  # because nothing in this app has a volume attached; canary and bluegreen both refuse one.
-  strategy = 'bluegreen'
+release_command = "sh -c 'bun run db:setup && bun run db:migrate'"
+# One Machine, and a rolling deploy replaces it in place — which means every deploy of a deployment
+# that must always answer takes it down for the length of a boot. bluegreen boots the replacement
+# alongside the old Machine and moves traffic only once its checks pass, so the outage is zero and
+# the cost is a second Machine for the couple of minutes a deploy lasts. It is available here only
+# because nothing in this app has a volume attached; canary and bluegreen both refuse one.
+strategy = 'bluegreen'
 
 [http_service]
-  internal_port = 3000
-  force_https = true
-  # 'off' is what "always available" means to the proxy: it never stops a Machine for want of
-  # traffic, so a first request after a quiet night is served by a running process rather than
-  # waiting for a cold boot. `min_machines_running` is deliberately absent — it only has meaning
-  # while something is allowed to stop Machines, and leaving it set next to 'off' reads like it is
-  # doing work it cannot do.
-  #
-  # auto_start stays on as a backstop rather than for traffic: a Machine stopped by a host event or
-  # by hand is then brought back by the next request instead of waiting for someone to notice.
-  auto_stop_machines = 'off'
-  auto_start_machines = true
-  processes = ['app']
+internal_port = 3000
+force_https = true
+# 'off' is what "always available" means to the proxy: it never stops a Machine for want of
+# traffic, so a first request after a quiet night is served by a running process rather than
+# waiting for a cold boot. `min_machines_running` is deliberately absent — it only has meaning
+# while something is allowed to stop Machines, and leaving it set next to 'off' reads like it is
+# doing work it cannot do.
+#
+# auto_start stays on as a backstop rather than for traffic: a Machine stopped by a host event or
+# by hand is then brought back by the next request instead of waiting for someone to notice.
+auto_stop_machines = 'off'
+auto_start_machines = true
+processes = ['app']
 
 # Boot does a MongoDB connection and a keystore load at module scope, so a machine that cannot reach
 # the datastore exits instead of serving. Without a check the proxy cannot tell that apart from a
 # healthy machine and routes to it anyway. The grace period covers a cold start, since
 # auto_start_machines wakes machines from stopped.
 [[http_service.checks]]
-  method = 'GET'
-  path = '/health'
-  interval = '30s'
-  timeout = '5s'
-  grace_period = '15s'
-  # Documented safeguard against force_https turning the check into a 301 the proxy reads as a failure.
-  headers = { X-Forwarded-Proto = 'https' }
+method = 'GET'
+path = '/health'
+interval = '30s'
+timeout = '5s'
+grace_period = '15s'
+# Documented safeguard against force_https turning the check into a 301 the proxy reads as a failure.
+headers = { X-Forwarded-Proto = 'https' }
 
 # The other half of the pair. `/health` answers for the process alone; this one reaches the datastore,
 # so a Machine whose database has gone away stops receiving traffic instead of answering every request
@@ -88,14 +88,14 @@ primary_region = 'arn'
 # shares one outstanding probe, so it cannot become database load, but there is also nothing to gain
 # from asking twice a minute about something a deploy cannot fix.
 [[http_service.checks]]
-  method = 'GET'
-  path = '/ready'
-  interval = '60s'
-  timeout = '10s'
-  grace_period = '20s'
-  headers = { X-Forwarded-Proto = 'https' }
+method = 'GET'
+path = '/ready'
+interval = '60s'
+timeout = '10s'
+grace_period = '20s'
+headers = { X-Forwarded-Proto = 'https' }
 
 [[vm]]
-  memory = '1gb'
-  cpu_kind = 'shared'
-  cpus = 1
+memory = '1gb'
+cpu_kind = 'shared'
+cpus = 1

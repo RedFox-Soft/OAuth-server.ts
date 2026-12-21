@@ -9,3 +9,266 @@ coverageSkipTestFiles = true
 # The per-case time limit is NOT here, and cannot be: `timeout` is not one of the eighteen [test]
 # keys Bun parses. It is set with setDefaultTimeout in test/preload.ts, which applies however the
 # runner is invoked — a `test` script in package.json would be shadowed by the builtin subcommand.
+
+[fmt]
+endOfLine = "lf"
+singleAttributePerLine = true
+singleQuote = true
+trailingComma = "none"
+useTabs = true
+ignorePatterns = [
+	".DS_Store",
+	"node_modules",
+	"/dist",
+	"/.turbo",
+	"/package",
+	".env",
+	".env.*",
+	"!.env.example",
+	"/.agents",
+	"/.claude",
+	"/.specify",
+	"package-lock.json",
+	"wiki/",
+	"website/dist",
+	"website/.astro",
+	"website/generated",
+	"website/bun.lock",
+	# Blog articles carry hand-laid-out inline SVG diagrams. Reflowing them to one attribute
+	# per line makes the drawing unreadable in the only place it is authored.
+	"website/src/content/blog"
+]
+
+[lint]
+typeAware = true
+ignorePatterns = ["dist/", "website/dist/", "website/.astro/"]
+
+# Turn off Bun's default category bundle so only the explicit rule set below runs (matches
+# js.configs.recommended + tseslint.configs.strictTypeChecked + react-hooks recommended on .tsx,
+# without activating React hook rules on .ts addon accessors like useGrantedResource).
+[lint.categories]
+correctness = "off"
+
+# Bun still enables a few individual rules by default outside [lint.categories]:
+# - react-hooks/rules-of-hooks runs globally unless turned off here (re-enabled on **/*.tsx below).
+# - @typescript-eslint/require-await warns globally (intentionally off here; see comment below).
+# - bun:test/no-export warns on test/cors/cors.spec.ts (re-exported test constant).
+[lint.rules]
+"react-hooks/rules-of-hooks" = "off"
+"@typescript-eslint/require-await" = "off"
+"bun:test/no-export" = "off"
+
+[[lint.overrides]]
+files = ["**/*.ts", "**/*.tsx"]
+
+[lint.overrides.rules]
+# Core ESLint recommended (rules not superseded by TypeScript / @typescript-eslint)
+"for-direction" = "error"
+"no-async-promise-executor" = "error"
+"no-case-declarations" = "error"
+"no-compare-neg-zero" = "error"
+"no-cond-assign" = "error"
+"no-constant-binary-expression" = "error"
+"no-constant-condition" = "error"
+"no-control-regex" = "error"
+"no-debugger" = "error"
+"no-delete-var" = "error"
+"no-dupe-else-if" = "error"
+"no-duplicate-case" = "error"
+"no-empty" = "error"
+"no-empty-character-class" = "error"
+"no-empty-pattern" = "error"
+"no-empty-static-block" = "error"
+"no-ex-assign" = "error"
+"no-extra-boolean-cast" = "error"
+"no-fallthrough" = "error"
+"no-global-assign" = "error"
+"no-invalid-regexp" = "error"
+"no-irregular-whitespace" = "error"
+"no-loss-of-precision" = "error"
+"no-misleading-character-class" = "error"
+"no-nonoctal-decimal-escape" = "error"
+"no-octal" = "error"
+"no-prototype-builtins" = "error"
+"no-regex-spaces" = "error"
+"no-self-assign" = "error"
+"no-shadow-restricted-names" = "error"
+"no-sparse-arrays" = "error"
+"no-unassigned-vars" = "error"
+"no-unexpected-multiline" = "error"
+"no-unsafe-finally" = "error"
+"no-unsafe-optional-chaining" = "error"
+"no-unused-labels" = "error"
+"no-unused-private-class-members" = "error"
+"no-useless-assignment" = "error"
+"no-useless-backreference" = "error"
+"no-useless-catch" = "error"
+"no-useless-escape" = "error"
+"preserve-caught-error" = "error"
+"require-yield" = "error"
+"use-isnan" = "error"
+"valid-typeof" = "error"
+"no-var" = "error"
+"prefer-const" = "error"
+"prefer-rest-params" = "error"
+"prefer-spread" = "error"
+
+# @typescript-eslint strictTypeChecked (excluding no-unsafe-class-instance-assignment, which
+# Bun's native linter does not implement yet; no-dynamic-delete and require-await are off below).
+#
+# Removing a key from a plain record in place is the operation here, not an accident of style:
+# unknown request parameters, ungranted claims and unrecognised client metadata are stripped from
+# the object the caller keeps using. no-dynamic-delete is therefore omitted.
+#
+# An async function with nothing to await is how an async contract is implemented here: the
+# memory store beside the MongoDB and PostgreSQL ones, an addon default an override may make
+# async. Dropping `async` would turn a synchronous throw into an exception the caller's
+# `.catch()` or `allSettled` never sees. require-await is therefore omitted.
+"@typescript-eslint/await-thenable" = "error"
+"@typescript-eslint/ban-ts-comment" = [
+	"error",
+	{ minimumDescriptionLength = 10 }
+]
+"@typescript-eslint/no-array-constructor" = "error"
+"@typescript-eslint/no-array-delete" = "error"
+"@typescript-eslint/no-base-to-string" = "error"
+# `() => clearInterval(timer)` returns the void it was given, which reads as what it is. The rule
+# stays for what it is for: a void value used inside an expression or returned as a value.
+"@typescript-eslint/no-confusing-void-expression" = [
+	"error",
+	{ ignoreArrowShorthand = true }
+]
+"@typescript-eslint/no-deprecated" = "error"
+"@typescript-eslint/no-duplicate-enum-values" = "error"
+"@typescript-eslint/no-duplicate-type-constituents" = "error"
+"@typescript-eslint/no-empty-object-type" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-extra-non-null-assertion" = "error"
+"@typescript-eslint/no-extraneous-class" = "error"
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-for-in-array" = "error"
+"@typescript-eslint/no-generated-empty-object-type" = "error"
+"@typescript-eslint/no-implied-eval" = "error"
+"@typescript-eslint/no-invalid-void-type" = "error"
+"@typescript-eslint/no-meaningless-void-operator" = "error"
+"@typescript-eslint/no-misused-new" = "error"
+# An async handler on a JSX attribute — onClick, onFinish, onConfirm — is the React idiom, and a
+# click has nobody to await it. The admin client reports every such rejection to the administrator
+# through the console's feedback bridge (lib/admin/ui/adminClient.tsx, lib/admin/ui/frame/feedback.tsx),
+# so the rule keeps every other void-return check and drops this one.
+"@typescript-eslint/no-misused-promises" = [
+	"error",
+	{ checksVoidReturn = { attributes = false } }
+]
+"@typescript-eslint/no-misused-spread" = "error"
+"@typescript-eslint/no-mixed-enums" = "error"
+"@typescript-eslint/no-namespace" = "error"
+"@typescript-eslint/no-non-null-asserted-nullish-coalescing" = "error"
+"@typescript-eslint/no-non-null-asserted-optional-chain" = "error"
+"@typescript-eslint/no-non-null-assertion" = "error"
+"@typescript-eslint/no-redundant-type-constituents" = "error"
+"@typescript-eslint/no-require-imports" = "error"
+"@typescript-eslint/no-this-alias" = "error"
+"@typescript-eslint/no-unnecessary-boolean-literal-compare" = "error"
+"@typescript-eslint/no-unnecessary-condition" = "error"
+"@typescript-eslint/no-unnecessary-template-expression" = "error"
+"@typescript-eslint/no-unnecessary-type-arguments" = "error"
+"@typescript-eslint/no-unnecessary-type-assertion" = "error"
+"@typescript-eslint/no-unnecessary-type-constraint" = "error"
+"@typescript-eslint/no-unnecessary-type-conversion" = "error"
+"@typescript-eslint/no-unnecessary-type-parameters" = "error"
+"@typescript-eslint/no-unsafe-argument" = "error"
+"@typescript-eslint/no-unsafe-assignment" = "error"
+"@typescript-eslint/no-unsafe-call" = "error"
+"@typescript-eslint/no-unsafe-declaration-merging" = "error"
+"@typescript-eslint/no-unsafe-enum-assignment" = "error"
+"@typescript-eslint/no-unsafe-enum-comparison" = "error"
+"@typescript-eslint/no-unsafe-function-type" = "error"
+"@typescript-eslint/no-unsafe-member-access" = "error"
+"@typescript-eslint/no-unsafe-return" = "error"
+"@typescript-eslint/no-unsafe-unary-minus" = "error"
+"@typescript-eslint/no-unused-expressions" = "error"
+# A leading underscore marks a name unused on purpose. For a variable that is a type-level test:
+# a constant whose assignment is the check and whose value nothing reads.
+"@typescript-eslint/no-unused-vars" = [
+	"error",
+	{ argsIgnorePattern = "^_", varsIgnorePattern = "^_", ignoreRestSiblings = true }
+]
+"@typescript-eslint/no-useless-constructor" = "error"
+"@typescript-eslint/no-useless-default-assignment" = "error"
+"@typescript-eslint/no-wrapper-object-types" = "error"
+"@typescript-eslint/only-throw-error" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"@typescript-eslint/prefer-literal-enum-member" = "error"
+"@typescript-eslint/prefer-namespace-keyword" = "error"
+"@typescript-eslint/prefer-promise-reject-errors" = "error"
+"@typescript-eslint/prefer-reduce-type-parameter" = "error"
+"@typescript-eslint/prefer-return-this-type" = "error"
+"@typescript-eslint/related-getter-setter-pairs" = "error"
+"@typescript-eslint/restrict-plus-operands" = [
+	"error",
+	{ allowAny = false, allowBoolean = false, allowNullish = false, allowNumberAndString = false, allowRegExp = false }
+]
+# A number or a boolean interpolates the same way String() would print it: counts, ports,
+# lifetimes and status codes go into messages, and `enabled=${enabled}` names a test case. What
+# stays refused is the value that prints as "undefined" or "[object Object]".
+"@typescript-eslint/restrict-template-expressions" = [
+	"error",
+	{ allowAny = false, allowBoolean = true, allowNever = false, allowNullish = false, allowNumber = true, allowRegExp = false }
+]
+"@typescript-eslint/return-await" = ["error", "error-handling-correctness-only"]
+"@typescript-eslint/triple-slash-reference" = "error"
+"@typescript-eslint/unbound-method" = "error"
+"@typescript-eslint/unified-signatures" = "error"
+"@typescript-eslint/use-unknown-in-catch-callback-variable" = "error"
+
+# A spec hands a method to `expect(adapter.upsert).toHaveBeenCalled()` for its call record, and saves
+# one only to assign it back after a stub; neither calls it without its object, which is the hazard
+# the rule exists for. bun:test has no expect-aware variant of the rule. The rule stays on for lib/.
+[[lint.overrides]]
+files = ["test/**/*.ts"]
+
+[lint.overrides.rules]
+"@typescript-eslint/unbound-method" = "off"
+
+# Only the .tsx files are React. The server's addon accessors are also named use*
+# (`useGrantedResource`), and the hook rules would read them as hooks called outside a component.
+[[lint.overrides]]
+files = ["**/*.tsx"]
+
+[lint.overrides.rules]
+"react-hooks/rules-of-hooks" = "error"
+"react-hooks/exhaustive-deps" = "warn"
+"react-hooks/static-components" = "error"
+"react-hooks/use-memo" = "error"
+"react-hooks/preserve-manual-memoization" = "error"
+"react-hooks/incompatible-library" = "warn"
+"react-hooks/immutability" = "error"
+"react-hooks/globals" = "error"
+"react-hooks/refs" = "error"
+"react-hooks/set-state-in-effect" = "error"
+"react-hooks/error-boundaries" = "error"
+"react-hooks/purity" = "error"
+"react-hooks/set-state-in-render" = "error"
+"react-hooks/unsupported-syntax" = "warn"
+"react-hooks/config" = "error"
+"react-hooks/gating" = "error"
+
+# The console reports outcomes through antd's App context (lib/admin/ui/frame/feedback.tsx and
+# confirm.tsx), never the static functions: those render outside the console's theme, and under the
+# zeroRuntime build they generate the runtime CSS the strict style policy exists to keep out
+# (specs/079 research R9).
+[[lint.overrides]]
+files = ["lib/admin/ui/**/*.ts", "lib/admin/ui/**/*.tsx"]
+
+[lint.overrides.rules]
+"no-restricted-imports" = [
+	"error",
+	{ paths = [
+		{ name = "antd", importNames = ["message", "notification"], message = "Use useFeedback() from lib/admin/ui/frame/feedback.tsx (App.useApp underneath)." }
+	] }
+]
+"no-restricted-syntax" = [
+	"error",
+	{ selector = "CallExpression[callee.object.name='Modal'][callee.property.name=/^(confirm|info|success|error|warning)$/]", message = "Use useConfirm() from lib/admin/ui/frame/confirm.tsx, or App.useApp().modal." }
+]

@@ -25,8 +25,7 @@
 		"test/**/*.ts",
 		"database/**/*.ts",
 		"scripts/**/*.ts",
-		"build.ts",
-		"eslint.config.ts"
+		"build.ts"
 	],
 	"exclude": ["node_modules"]
 }
