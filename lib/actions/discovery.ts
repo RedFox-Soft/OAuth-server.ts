@@ -6,7 +6,10 @@ import {
 	isFeatureFlag,
 	metadataClassification
 } from 'lib/configs/discoverySupport.js';
-import { ApplicationConfig } from '../configs/application.js';
+import {
+	ApplicationConfig,
+	onSettingsApplied
+} from '../configs/application.js';
 import {
 	DiscoveryResponse,
 	OAuthError,
@@ -25,6 +28,20 @@ import { supportedPrompts } from '../addon/index.js';
 import { getBucketStore } from '../adapters/index.js';
 import { DEFAULT_BUCKET_ID } from '../admin/consts.js';
 import { passkeysAccepted } from '../passkeys/accepted.js';
+import {
+	bumpDiscoverySettingsVersion,
+	discoverySettingsVersion,
+	getCachedDiscovery,
+	getCachedPasskeys,
+	setCachedDiscovery,
+	setCachedPasskeys
+} from './discovery_cache.js';
+
+export {
+	clearDiscoveryCacheForTest,
+	invalidateDiscoveryPasskeys,
+	setDiscoveryCacheInTest
+} from './discovery_cache.js';
 
 type BucketAddress = { _id: string; slug?: string; host?: string };
 
@@ -66,6 +83,26 @@ function gateAndExtend(body: DiscoveryDocument): DiscoveryDocument {
 	return body;
 }
 
+onSettingsApplied(() => {
+	bumpDiscoverySettingsVersion();
+});
+
+/*
+ * Whether the issuer's project accepts passkeys (specs/142 research R7): the addressed project, or the default one,
+ * which signs people in at the root. Cached in production with a 30 s TTL and invalidated on bucket writes.
+ */
+async function acceptsPasskeys(bucket?: BucketAddress): Promise<boolean> {
+	const id = bucket?._id ?? DEFAULT_BUCKET_ID;
+	const cached = getCachedPasskeys(id);
+	if (cached !== undefined) {
+		return cached;
+	}
+	const project = await getBucketStore().find(id);
+	const value = project !== null && passkeysAccepted(project);
+	setCachedPasskeys(id, value);
+	return value;
+}
+
 /*
  * Compute the full candidate document from the live ApplicationConfig, then gate it. The issuer's keys —
  * the bucket's, or the root's — are read here, where awaiting is free, so the document itself stays a
@@ -73,31 +110,67 @@ function gateAndExtend(body: DiscoveryDocument): DiscoveryDocument {
  * reloads rather than the one this process booted with.
  */
 export async function openidConfiguration(bucket?: BucketAddress) {
-	return gateAndExtend(
-		calculateDiscovery(
-			bucket,
-			bucket ? await keysFor(bucket) : await rootKeys(),
-			[...supportedPrompts()],
-			await acceptsPasskeys(bucket)
-		)
-	);
-}
+	const keys = bucket ? await keysFor(bucket) : await rootKeys();
+	const prompts = [...supportedPrompts()];
+	const passkeys = await acceptsPasskeys(bucket);
+	const bucketId = bucket?._id ?? DEFAULT_BUCKET_ID;
+	const cacheKey = `oidc:${bucketId}`;
+	const promptsKey = prompts.join(' ');
+	const settingsVersion = discoverySettingsVersion();
 
-/*
- * Whether the issuer's project accepts passkeys (specs/142 research R7): the addressed project, or the default one,
- * which signs people in at the root. Read per request, so a changed setting shows at once.
- */
-async function acceptsPasskeys(bucket?: BucketAddress): Promise<boolean> {
-	const project = await getBucketStore().find(bucket?._id ?? DEFAULT_BUCKET_ID);
-	return project !== null && passkeysAccepted(project);
+	const cached = getCachedDiscovery<DiscoveryDocument>(cacheKey);
+	if (
+		cached &&
+		cached.keysRef === keys &&
+		cached.passkeys === passkeys &&
+		cached.promptsKey === promptsKey &&
+		cached.slug === bucket?.slug &&
+		cached.host === bucket?.host &&
+		cached.settingsVersion === settingsVersion
+	) {
+		return cached.doc;
+	}
+
+	const doc = gateAndExtend(
+		calculateDiscovery(bucket, keys, prompts, passkeys)
+	);
+	setCachedDiscovery(cacheKey, {
+		keysRef: keys,
+		passkeys,
+		promptsKey,
+		slug: bucket?.slug,
+		host: bucket?.host,
+		settingsVersion,
+		doc
+	});
+	return doc;
 }
 
 async function oauthAuthorizationServer(bucket?: BucketAddress) {
+	const keys = bucket ? await keysFor(bucket) : await rootKeys();
+	const passkeys = await acceptsPasskeys(bucket);
+	const bucketId = bucket?._id ?? DEFAULT_BUCKET_ID;
+	const cacheKey = `oauth:${bucketId}`;
+	const settingsVersion = discoverySettingsVersion();
+
+	const cached = getCachedDiscovery<DiscoveryDocument>(cacheKey);
+	if (
+		cached &&
+		cached.keysRef === keys &&
+		cached.passkeys === passkeys &&
+		cached.promptsKey === '' &&
+		cached.slug === bucket?.slug &&
+		cached.host === bucket?.host &&
+		cached.settingsVersion === settingsVersion
+	) {
+		return cached.doc;
+	}
+
 	const body: DiscoveryDocument = calculateDiscovery(
 		bucket,
-		bucket ? await keysFor(bucket) : await rootKeys(),
+		keys,
 		undefined,
-		await acceptsPasskeys(bucket)
+		passkeys
 	);
 
 	/*
@@ -112,7 +185,17 @@ async function oauthAuthorizationServer(bucket?: BucketAddress) {
 		}
 	}
 
-	return gateAndExtend(body);
+	const doc = gateAndExtend(body);
+	setCachedDiscovery(cacheKey, {
+		keysRef: keys,
+		passkeys,
+		promptsKey: '',
+		slug: bucket?.slug,
+		host: bucket?.host,
+		settingsVersion,
+		doc
+	});
+	return doc;
 }
 
 /*

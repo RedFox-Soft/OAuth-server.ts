@@ -38,6 +38,7 @@ import type {
 } from '../../adapters/types.js';
 import { isUniqueValueTaken } from '../../adapters/conflicts.js';
 import { presentAll } from '../federation/service.js';
+import { invalidateDiscoveryPasskeys } from '../../actions/discovery_cache.js';
 import {
 	ADMIN_BUCKET_ID,
 	UNASSIGNED_GROUP_ID,
@@ -1534,6 +1535,7 @@ export const bucketRoutes = new Elysia({ name: 'admin-buckets' })
 			});
 			const updated = await getBucketStore().update(params.id, changes);
 			if (!updated) throw new AdminError(404, 'project not found');
+			invalidateDiscoveryPasskeys(params.id);
 			return withInertTotpAdvisory(presentBucket(updated));
 		},
 		{ body: UpdateBucketBody }
@@ -1662,6 +1664,7 @@ export const bucketRoutes = new Elysia({ name: 'admin-buckets' })
 			 * move exists to avoid.
 			 */
 			forgetBucketAddresses();
+			invalidateDiscoveryPasskeys(params.id);
 			return { ...preview, moved: true, project: presentBucket(moved) };
 		},
 		{ body: ChangeBucketAddressBody }
