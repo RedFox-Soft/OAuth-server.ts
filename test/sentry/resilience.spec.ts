@@ -47,7 +47,7 @@ async function faultsOn(route: string) {
  * its shutdown drain, and answers every request regardless.
  */
 describe('sentry resilience', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		resetQueue();
 		resetOriginSalt();
 		dispatch.resetForTest();
@@ -56,7 +56,7 @@ describe('sentry resilience', () => {
 		ApplicationConfig['errorStore.enabled'] = true;
 		ApplicationConfig['sentry.enabled'] = true;
 		ApplicationConfig['sentry.dsn'] = 'https://publickey@o0.ingest.invalid/1';
-		initSentry();
+		await initSentry();
 	});
 
 	afterEach(() => {

@@ -72,6 +72,7 @@ import { verificationRoutes } from './routes/verification.js';
 import { passwordResetRoutes } from './routes/password_reset.js';
 /* Its own top-level instance because it cannot satisfy the `ui` guard: see lib/federation/routes.ts. */
 import { federationRoutes } from './federation/routes.js';
+import { ApplicationConfig } from './configs/application.js';
 import { initSentry } from './sentry/client.js';
 import { reportStartupFailure } from './sentry/startup.js';
 import { rootKeys } from './keys/issuer_keys.js';
@@ -98,7 +99,9 @@ import { selectBackend } from './adapters/selectBackend.js';
  * It is armed here rather than lazily so that a fault raised while the routes below are being
  * constructed still has somewhere to go.
  */
-initSentry();
+if (ApplicationConfig['sentry.enabled']) {
+	await initSentry();
+}
 
 export const elysia = new Elysia({ strictPath: true, normalize: false })
 	.error({

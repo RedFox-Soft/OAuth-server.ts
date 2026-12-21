@@ -43,12 +43,12 @@ function capturedEvents(): Static<typeof CapturedEvent>[] {
  * filterably, with no request data.
  */
 describe('sentry startup reporting', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		resetClient();
 		clearRecorded();
 		ApplicationConfig['sentry.enabled'] = true;
 		ApplicationConfig['sentry.dsn'] = 'https://publickey@o0.ingest.invalid/1';
-		initSentry();
+		await initSentry();
 	});
 
 	afterEach(() => {

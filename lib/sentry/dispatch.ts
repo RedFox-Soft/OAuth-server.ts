@@ -1,8 +1,8 @@
-import { captureEvent } from '@sentry/bun';
+import type * as SentryModule from '@sentry/bun';
 
 import type { ErrorOccurrence } from '../adapters/types.js';
 import { ApplicationConfig } from '../configs/application.js';
-import { initSentry, isArmed } from './client.js';
+import { initSentry, isArmed, sentrySdk } from './client.js';
 import { projectFault, unpermittedKeys } from './event.js';
 import { eventLabels } from './labels.js';
 import type { SentryFailureEvent } from './types.js';
@@ -73,13 +73,19 @@ async function drainOnce(): Promise<void> {
 	}
 	flushing = true;
 	try {
+		await initSentry();
+		if (!isArmed()) {
+			pending.length = 0;
+			return;
+		}
+		const { captureEvent } = await sentrySdk();
 		while (pending.length > 0) {
 			const event = pending.shift();
 			if (!event) {
 				break;
 			}
 			try {
-				send(event);
+				send(event, captureEvent);
 			} catch (error) {
 				/*
 				 * Reported here and nowhere else. The request that produced the fault was answered long
@@ -159,7 +165,10 @@ function headlineOf(event: SentryFailureEvent): string {
  * with no `{{ default }}` suppresses the destination's own grouping algorithm entirely, so how these
  * two read cannot split a group, merge two, or reorder anything.
  */
-function send(event: SentryFailureEvent): void {
+function send(
+	event: SentryFailureEvent,
+	captureEvent: (typeof SentryModule)['captureEvent']
+): void {
 	captureEvent({
 		message: headlineOf(event),
 		level: 'error',
@@ -263,15 +272,14 @@ function installShutdownDrain(): void {
  * flips them between cases.
  */
 export function reportFault(occurrence: ErrorOccurrence): void {
-	if (!ApplicationConfig['sentry.enabled']) {
+	if (
+		!ApplicationConfig['sentry.enabled'] ||
+		!ApplicationConfig['sentry.dsn'].trim()
+	) {
 		return;
 	}
 
 	try {
-		initSentry();
-		if (!isArmed()) {
-			return;
-		}
 		installShutdownDrain();
 
 		const event = projectFault(occurrence, eventLabels());

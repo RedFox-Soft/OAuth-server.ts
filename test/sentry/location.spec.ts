@@ -116,7 +116,7 @@ async function reported(occurrence: ErrorOccurrence): Promise<CapturedEvent> {
  * unresolvable location is reported rather than dropped.
  */
 describe('sentry fault location', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		resetQueue();
 		resetOriginSalt();
 		resetDispatch();
@@ -125,7 +125,7 @@ describe('sentry fault location', () => {
 		ApplicationConfig['errorStore.enabled'] = true;
 		ApplicationConfig['sentry.enabled'] = true;
 		ApplicationConfig['sentry.dsn'] = 'https://publickey@o0.ingest.invalid/1';
-		initSentry();
+		await initSentry();
 	});
 
 	afterEach(() => {

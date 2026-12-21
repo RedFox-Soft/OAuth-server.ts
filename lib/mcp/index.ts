@@ -1,5 +1,5 @@
 import { Elysia, t, type Context } from 'elysia';
-import { createMcpHandler } from '@modelcontextprotocol/server';
+import type { createMcpHandler } from '@modelcontextprotocol/server';
 
 import { ApplicationConfig, configuration } from '../configs/application.js';
 import { dPoPSigningAlgValues } from '../configs/jwaAlgorithms.js';
@@ -7,7 +7,6 @@ import { ISSUER } from '../configs/env.js';
 import { eventBus } from '../event_bus.js';
 import { noteAttack } from '../attack_reports/tally.js';
 import { UseDpopNonce } from '../helpers/validate_dpop.js';
-import { buildMcpServer } from './server.js';
 import {
 	McpUnauthorized,
 	resolveMcpPrincipal,
@@ -110,10 +109,24 @@ export function requestedScope(): string {
 }
 
 /*
+ * Lazily loaded on the first authenticated request to `/mcp` so deployments with `mcp.enabled=false`
+ * (the default) never parse `@modelcontextprotocol/server` or the 170-tool catalogue at startup.
+ *
  * One handler for the process, and one fresh `McpServer` per request — the factory is called per
  * exchange, so nothing an agent does leaks into the next request or into another operator's session.
  */
-const handler = createMcpHandler((ctx) => buildMcpServer(ctx));
+type McpRequestHandler = ReturnType<typeof createMcpHandler>;
+let handlerPromise: Promise<McpRequestHandler> | undefined;
+
+async function getHandler(): Promise<McpRequestHandler> {
+	handlerPromise ??= Promise.all([
+		import('@modelcontextprotocol/server'),
+		import('./server.js')
+	]).then(([sdk, srv]) =>
+		sdk.createMcpHandler((ctx) => srv.buildMcpServer(ctx))
+	);
+	return handlerPromise;
+}
 
 /*
  * The single 401 every rejection produces.
@@ -293,6 +306,7 @@ async function serve(
 	 * performs no verification of its own. That division is the right one: the token was verified
 	 * above, by this server, against its own storage.
 	 */
+	const handler = await getHandler();
 	return handler.fetch(request, {
 		parsedBody: body,
 		authInfo: {

@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/bun';
+import type * as SentryModule from '@sentry/bun';
 import type { BunOptions, ErrorEvent, EventHint } from '@sentry/bun';
 
 import {
@@ -28,6 +28,12 @@ import { recordingTransport } from './transport.js';
  * rather than by measurement.
  */
 let armed = false;
+let sdkPromise: Promise<typeof SentryModule> | undefined;
+
+export async function sentrySdk(): Promise<typeof SentryModule> {
+	sdkPromise ??= import('@sentry/bun');
+	return sdkPromise;
+}
 
 /*
  * The last options used to arm the client, kept for the guard spec.
@@ -110,7 +116,7 @@ function transportFor(): BunOptions['transport'] {
  * at boot by checkSentry, so anything reaching here and failing is unexpected — and an unexpected
  * failure in the monitoring channel must not be the thing that stops the server from starting.
  */
-export function initSentry(): void {
+export async function initSentry(): Promise<void> {
 	if (armed || !ApplicationConfig['sentry.enabled']) {
 		return;
 	}
@@ -137,6 +143,7 @@ export function initSentry(): void {
 	};
 
 	try {
+		const Sentry = await sentrySdk();
 		Sentry.init(options);
 		armed = true;
 		lastOptions = options;

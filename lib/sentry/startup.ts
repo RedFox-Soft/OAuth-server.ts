@@ -1,7 +1,5 @@
-import { captureEvent, flush } from '@sentry/bun';
-
 import { ApplicationConfig } from '../configs/application.js';
-import { initSentry, isArmed } from './client.js';
+import { initSentry, isArmed, sentrySdk } from './client.js';
 import { eventLabels } from './labels.js';
 import type { SentryStartupEvent } from './types.js';
 
@@ -47,10 +45,11 @@ export async function reportStartupFailure(
 	}
 
 	try {
-		initSentry();
+		await initSentry();
 		if (!isArmed()) {
 			return;
 		}
+		const { captureEvent, flush } = await sentrySdk();
 
 		const event = projectStartup(kind, phase);
 		captureEvent({

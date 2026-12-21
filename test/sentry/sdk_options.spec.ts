@@ -48,27 +48,27 @@ describe('sentry client options', () => {
 		resetLabelsForTest();
 	});
 
-	it('arms only when the capability is on', () => {
+	it('arms only when the capability is on', async () => {
 		ApplicationConfig['sentry.enabled'] = false;
-		initSentry();
+		await initSentry();
 		expect(isArmed()).toBe(false);
 		expect(initOptionsForTest()).toBeUndefined();
 	});
 
-	it('arms when the capability is on and a credential is present', () => {
-		initSentry();
+	it('arms when the capability is on and a credential is present', async () => {
+		await initSentry();
 		expect(isArmed()).toBe(true);
 	});
 
-	it('does not arm without a credential', () => {
+	it('does not arm without a credential', async () => {
 		ApplicationConfig['sentry.dsn'] = '';
-		initSentry();
+		await initSentry();
 		expect(isArmed()).toBe(false);
 	});
 
 	/* The load-bearing assertion of this file. */
-	it('disables every integration the SDK would add on its own', () => {
-		initSentry();
+	it('disables every integration the SDK would add on its own', async () => {
+		await initSentry();
 		const options = initOptionsForTest();
 		expect(options?.defaultIntegrations).toBe(false);
 		expect(options?.integrations).toEqual([]);
@@ -79,8 +79,8 @@ describe('sentry client options', () => {
 	 * chosen inside the client from NODE_ENV rather than injected by each spec, so a spec that arms
 	 * the capability without this harness still cannot reach the network.
 	 */
-	it('installs the recording transport under the test runner', () => {
-		initSentry();
+	it('installs the recording transport under the test runner', async () => {
+		await initSentry();
 		expect(initOptionsForTest()?.transport).toBe(recordingTransport);
 	});
 
@@ -88,8 +88,8 @@ describe('sentry client options', () => {
 	 * The environment is NODE_ENV, which the runner sets to 'test' — no setting and no variable of this
 	 * feature's own. The instance is the issuer rather than a container hostname.
 	 */
-	it('labels events from the deployment, not from configuration', () => {
-		initSentry();
+	it('labels events from the deployment, not from configuration', async () => {
+		await initSentry();
 		const options = initOptionsForTest();
 		expect(options?.environment).toBe('test');
 		expect(options?.serverName).toBe(process.env.ISSUER);
@@ -105,14 +105,14 @@ describe('sentry client options', () => {
 			await import('../../package.json', { with: { type: 'json' } })
 		).default;
 		expect(version).not.toBe('');
-		initSentry();
+		await initSentry();
 		expect(initOptionsForTest()?.release).toBe(version);
 	});
 
-	it('is idempotent', () => {
-		initSentry();
+	it('is idempotent', async () => {
+		await initSentry();
 		const first = initOptionsForTest();
-		initSentry();
+		await initSentry();
 		expect(initOptionsForTest()).toBe(first);
 	});
 });

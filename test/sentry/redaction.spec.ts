@@ -93,7 +93,7 @@ async function provoke(route: string, request: Request) {
  * a fault report, because the projection cannot construct one that would.
  */
 describe('sentry redaction', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		resetQueue();
 		resetOriginSalt();
 		statePeerThroughHeader();
@@ -104,7 +104,7 @@ describe('sentry redaction', () => {
 		ApplicationConfig['errorStore.originCaptureLevel'] = 'anonymized';
 		ApplicationConfig['sentry.enabled'] = true;
 		ApplicationConfig['sentry.dsn'] = 'https://publickey@o0.ingest.invalid/1';
-		initSentry();
+		await initSentry();
 	});
 
 	afterEach(() => {

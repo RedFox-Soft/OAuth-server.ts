@@ -82,7 +82,7 @@ async function settle() {
  * groups it, and nothing is sent for a routine rejection or when the capability is off.
  */
 describe('sentry dispatch', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		resetQueue();
 		resetOriginSalt();
 		resetDispatch();
@@ -91,7 +91,7 @@ describe('sentry dispatch', () => {
 		ApplicationConfig['errorStore.enabled'] = true;
 		ApplicationConfig['sentry.enabled'] = true;
 		ApplicationConfig['sentry.dsn'] = 'https://publickey@o0.ingest.invalid/1';
-		initSentry();
+		await initSentry();
 	});
 
 	afterEach(() => {
