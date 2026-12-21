@@ -18,6 +18,7 @@ import {
 	type VerifiedAdminIdToken
 } from './verifyIdToken.js';
 import { meets } from '../../helpers/acr_satisfaction.ts';
+import constantEquals from '../../helpers/constant_equals.js';
 import epochTime from '../../helpers/epoch_time.js';
 import { errorForCode } from '../../helpers/errors.js';
 import { eventBus } from '../../event_bus.js';
@@ -52,7 +53,8 @@ function base64url(buf: Buffer) {
  * console passkey requirement in that very session.
  */
 async function providerSignInInfo(
-	cookie: Record<string, { value: unknown }>
+	cookie: Record<string, { value: unknown }>,
+	expectedAccountId: string
 ): Promise<{
 	signedInWith: string | null;
 	signInAcr: string | null;
@@ -63,6 +65,13 @@ async function providerSignInInfo(
 	if (typeof id !== 'string' || !id) return null;
 	const session = await Session.tryFind(id);
 	if (!session) return null;
+	if (session.payload.accountId !== expectedAccountId) return null;
+	if (
+		session.payload.bucketId !== undefined &&
+		session.payload.bucketId !== ADMIN_BUCKET_ID
+	) {
+		return null;
+	}
 	return {
 		signedInWith: session.payload.upstream?.providerId ?? null,
 		signInAcr:
@@ -74,6 +83,48 @@ async function providerSignInInfo(
 			typeof session.payload.loginTs === 'number'
 				? session.payload.loginTs
 				: undefined
+	};
+}
+
+interface SavedAdminOAuth {
+	verifier: string;
+	state: string;
+	nonce: string;
+	next?: string;
+}
+
+function parseSavedOAuth(rawSaved: unknown): SavedAdminOAuth | null {
+	if (rawSaved === undefined || rawSaved === null || rawSaved === '') {
+		return null;
+	}
+	let parsed: unknown = rawSaved;
+	if (typeof rawSaved === 'string') {
+		try {
+			parsed = JSON.parse(rawSaved);
+		} catch {
+			return null;
+		}
+	}
+	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+		return null;
+	}
+	const candidate = parsed as Record<string, unknown>;
+	if (
+		typeof candidate.verifier !== 'string' ||
+		candidate.verifier.length === 0 ||
+		typeof candidate.state !== 'string' ||
+		candidate.state.length === 0 ||
+		typeof candidate.nonce !== 'string' ||
+		candidate.nonce.length === 0 ||
+		(candidate.next !== undefined && typeof candidate.next !== 'string')
+	) {
+		return null;
+	}
+	return {
+		verifier: candidate.verifier,
+		state: candidate.state,
+		nonce: candidate.nonce,
+		...(candidate.next !== undefined ? { next: candidate.next } : {})
 	};
 }
 
@@ -210,20 +261,9 @@ export const adminLogin = new Elysia({ name: 'admin-login' })
 		async ({ query, cookie, redirect, set }) => {
 			// Elysia auto-parses JSON-looking cookie values into objects on read,
 			// so the stored `{ verifier, state, nonce }` may arrive already deserialised.
-			const rawSaved = cookie.admin_oauth.value;
-			const saved =
-				rawSaved === undefined || rawSaved === null || rawSaved === ''
-					? null
-					: ((typeof rawSaved === 'string'
-							? JSON.parse(rawSaved)
-							: rawSaved) as {
-							verifier: string;
-							state: string;
-							nonce: string;
-							next?: string;
-						});
+			const saved = parseSavedOAuth(cookie.admin_oauth.value);
 			cookie.admin_oauth.remove();
-			if (!saved || saved.state !== query.state) {
+			if (!saved || !constantEquals(saved.state, query.state)) {
 				set.status = 400;
 				return { error: 'invalid_state', message: 'state mismatch' };
 			}
@@ -299,7 +339,7 @@ export const adminLogin = new Elysia({ name: 'admin-login' })
 				set.status = 403;
 				return { error: 'not_admin', message: 'no admin account' };
 			}
-			const providerInfo = await providerSignInInfo(cookie);
+			const providerInfo = await providerSignInInfo(cookie, user._id);
 			const session = await createAdminSession({
 				userId: user._id,
 				bucketId: ADMIN_BUCKET_ID,

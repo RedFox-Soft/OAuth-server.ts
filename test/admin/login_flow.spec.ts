@@ -9,7 +9,12 @@ import {
 } from 'bun:test';
 import bootstrap, { agent, getHeader } from '../test_helper.ts';
 import { ensureAdminSeed } from 'lib/admin/seed.ts';
-import { getUserStore, resetAdminMemoryStores } from 'lib/adapters/index.ts';
+import {
+	adminSessionStore,
+	getUserStore,
+	resetAdminMemoryStores
+} from 'lib/adapters/index.ts';
+import { configuration } from 'lib/configs/application.ts';
 import { ADMIN_BUCKET_ID } from 'lib/admin/consts.ts';
 import { grantSuperAdmin } from 'lib/admin/super_admins.ts';
 import { routeNames } from 'lib/consts/param_list.ts';
@@ -394,5 +399,72 @@ describe('admin OIDC login (BFF)', () => {
 		const out = await agent.admin.api.logout.post(undefined, {});
 		expect(out.status).toBe(200);
 		expect(out.data).toEqual({ ok: true });
+	});
+
+	it('ignores a provider session belonging to another administrator in /admin/callback', async () => {
+		const otherSession = new Session({ uid: 'other-admin-session' });
+		otherSession.loginAccount({ accountId: 'other-admin' });
+		otherSession.payload.bucketId = ADMIN_BUCKET_ID;
+		otherSession.payload.acr = configuration.acrMap.phishing_resistant;
+		otherSession.payload.amr = ['pop', 'mfa'];
+		otherSession.payload.upstream = { providerId: 'idp-other' };
+		await otherSession.save();
+
+		const login = await agent.admin.login.get();
+		const oauthCookie = cookiePair(
+			login.response.headers.getSetCookie(),
+			'admin_oauth'
+		);
+		const params = new URL(getHeader(login.response, 'location')).searchParams;
+		const state = present(params.get('state'), 'a state parameter');
+
+		const idToken = await mintAdminIdToken({
+			sub: superAdminId,
+			nonce: params.get('nonce') ?? undefined,
+			acr: configuration.acrMap.password,
+			amr: ['pwd']
+		});
+		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+			fetchAnswering(async () =>
+				Response.json({ access_token: 'x', id_token: idToken })
+			)
+		);
+
+		const cb = await agent.admin.callback.get({
+			query: { code: 'valid-code', state },
+			headers: {
+				cookie: `${oauthCookie}; ${ADMIN_BUCKET_SESSION_COOKIE}=${otherSession.id}`
+			}
+		});
+		expect(cb.status).toBe(302);
+		const sessionId = cookiePair(
+			cb.response.headers.getSetCookie(),
+			'_admin_session'
+		).split('=')[1];
+		const created = present(
+			await adminSessionStore.find(sessionId),
+			'created admin session'
+		);
+		expect(created.signedInWith).toBeNull();
+		expect(created.signInAcr).toBe(configuration.acrMap.password);
+		expect(created.signInAmr).toEqual(['pwd']);
+	});
+
+	it('returns 400 invalid_state when admin_oauth cookie is malformed', async () => {
+		for (const badCookie of [
+			'admin_oauth={not-json',
+			'admin_oauth=null',
+			'admin_oauth={"state":"s"}'
+		]) {
+			const cb = await agent.admin.callback.get({
+				query: { code: 'x', state: 's' },
+				headers: { cookie: badCookie }
+			});
+			expect(cb.status).toBe(400);
+			expect(cb.error?.value as unknown).toEqual({
+				error: 'invalid_state',
+				message: 'state mismatch'
+			});
+		}
 	});
 });
