@@ -896,6 +896,20 @@ expiry and recency indexes, and declares no schema migration (`db:migrate` repor
 - **Atomic concurrent refresh-token reuse revocation.** Concurrent reuse races destroy the replayed token before
   revoking the grant and fence concurrent rotations so zero usable tokens survive.
 
+### Then 2.5.1
+
+2.5.1 adds no new storage areas and declares no schema migrations (`db:setup` and `db:migrate` are no-ops against a
+2.5.0 database).
+
+- **Non-root bundled Docker image.** The shipped image now runs as the unprivileged `bun` user (UID 1000) and ships
+  bundled server/database entrypoints (`dist/server.js`, `dist/db/*.js`) without `node_modules`. If you bind-mount a
+  `KEYRING_FILE` on the host, ensure it is readable by UID 1000.
+- **Hardened admin API and `/verify-email` confirmation.** Mutating `/admin/api/*` requests now require same-origin
+  headers and `Content-Type: application/json`, and `/verify-email` requires a POST confirmation click so email
+  security scanners cannot consume links via GET prefetch.
+- **Discovery caching and lazy-loaded subsystems.** Discovery metadata and passkey lookup are cached in production
+  (invalidated immediately on settings, bucket and key changes), and Sentry SDK / MCP server load lazily on demand.
+
 ## Check readiness and the issuer after the restart {#after-the-restart}
 
 ```bash

@@ -9,6 +9,29 @@ the retired `TASKS.md` and in the knowledge base at `wiki/`.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-21
+
+Security hardening across the admin API, email verification, password policy, outbound egress/federation, host isolation and container runtime; Docker image bundling, startup and Discovery performance improvements; Bun 1.5 built-in tooling and dependency updates; reproducible Docker benchmarks and OAuth 2.1 draft-18 alignment. No new storage areas and no schema migrations.
+
+### Security
+
+- **Admin API CSRF & session hardening.** Enforce same-origin and `application/json` checks on mutating admin API routes (`2a5d99be`), bind OAuth callback provider session metadata to the verified account and guard cookie parsing (`2de6654a`), and enforce admin lock checks across console and MCP (`bf30d53b`).
+- **Outbound egress & federation protection.** Strip credential headers (`Authorization`, `Proxy-Authorization`, `Cookie`) on cross-origin redirects in `guardedFetch` (`10872b6c`) and route GitHub federation profile fetches through `guardedFetch` and `readBounded` (`cc780d69`).
+- **Email verification prefetch protection.** `/verify-email` now requires explicit POST confirmation so email security scanners cannot consume single-use verification links via GET prefetch (`adc134b8`).
+- **Consistent password length bounds.** Enforce consistent minimum and maximum password length bounds across all admin and end-user registration, invitation, setup and reset endpoints (`1bbe378a`).
+- **Protocol & surface hardening.** Harden early-return security headers, MCP protected-resource metadata host isolation, RP-initiated logout XSRF checks, and LRU cache bounds (`bf30d53b`).
+- **Non-root container runtime.** Run the Docker image as the unprivileged `bun` user and exclude non-runtime files via `.dockerignore` (`8251dc5e`).
+
+### Changed
+
+- **Performance & Docker packaging.** Cache OpenID Connect / OAuth 2.0 Discovery metadata and passkey presence lookup in production with immediate invalidation on settings, bucket and key changes (`46b30102`); lazy-load `@sentry/bun` and the MCP server on demand (`c24a7bbc`); bundle server and database scripts in the Docker build (`9519b98e`), cutting the runtime image from ~570 MB to ~274 MB and improving cold start and Discovery throughput.
+- **Bun 1.5 toolchain & dependencies.** Switch lint, format and typecheck to built-in `bun lint`, `bun fmt` and `bun check` on TypeScript 7.1 (`c9793c7e`), and update server/website dependencies and GitHub Actions (`59c9da93`, `00fb8e5d`, `2fe645e4`, `087774de`, `6997e124`).
+- **Documentation, OAuth 2.1 `draft-18` & benchmarks.** Update `README.md` with conformance, passkeys, PostgreSQL quick start and OAuth 2.1 `draft-18` alignment (`452b9d5b`, `daca30ff`); add reproducible Docker benchmark harness (`scripts/benchmark_compare.ts`, `BENCHMARKS.md`) and measured comparison tables across the site (`8390a4e9`).
+
+### Fixed
+
+- **Documentation site.** Normalize Starlight title `href` trailing slash and fix the `README.md` screenshot link (`64f608be`).
+
 ## [2.5.0] - 2026-12-14
 
 Bounded sliding `offline_access` refresh-token lifecycle, live-reloadable inactivity and ceiling lifetime controls across Console Settings and MCP, resilient CIMD caching (`s-maxage` + bounded `stale-if-error`), atomic concurrent refresh-token reuse revocation, clearer consent and Agent access lifetime visibility, and strict agent identity host parsing. No new storage areas and no schema migrations.
@@ -806,7 +829,8 @@ The first tagged release: everything the server accumulated before a version num
 - **Admin id_token** (spec 017). The console verifies its signature, `nonce`, expiry and audience.
 - **DPoP nonce secret** (spec 014). Provisioned at startup, so `requireNonce` can no longer answer 500.
 
-[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.2.0...v2.3.0
