@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 
 import { AdminError, adminErrorBody, resolveAdmin } from './auth/rbac.js';
+import { adminCsrfGuard } from './auth/csrf.js';
 import { getFirstError } from '../shared/first_validation_error.js';
 import { adminSetup } from './auth/setup.js';
 import { adminLogin } from './auth/login.js';
@@ -109,6 +110,7 @@ export const adminApiRoutes = new Elysia({ name: 'admin-api' })
 			return validationRefusal(error);
 		}
 	})
+	.use(adminCsrfGuard)
 	.use(adminSetup)
 	.use(adminLogin)
 	.use(resolveAdmin)
