@@ -150,7 +150,11 @@ jobs:
       # config rather than restating it here is what stops this check from agreeing with itself.
       - name: Smoke check
         run: |
-          ISSUER=$(grep -m1 "^  ISSUER = " "$CONFIG" | cut -d"'" -f2)
+          ISSUER=$(grep -Em1 '^[[:space:]]*ISSUER[[:space:]]*=' "$CONFIG" | sed -E "s/^[^=]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/")
+          if [ -z "$ISSUER" ]; then
+            echo "could not read ISSUER from $CONFIG" >&2
+            exit 1
+          fi
           echo "config: $CONFIG"
           echo "expecting issuer: $ISSUER"
           # Retries cover a cold start: the conformance instance stops when idle, so the first
