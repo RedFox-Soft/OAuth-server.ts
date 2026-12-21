@@ -89,6 +89,64 @@ groups:
           }
         verdict: them
         why: 'Both let people sign in with an account they already have; Zitadel also connects SAML and LDAP directories.'
+  - label: Measured footprint and throughput
+    rows:
+      - dimension: Container image and processes
+        us:
+          {
+            status: yes,
+            text: '274.2 MB uncompressed image, 1 app container (database separate).'
+          }
+        them:
+          {
+            status: yes,
+            text: '237.9 MB uncompressed image, 1 app container (PostgreSQL 17 separate).'
+          }
+        verdict: even
+        why: 'Both run a single container beside PostgreSQL with comparable image size (~15% difference; FoxAuth ships no `node_modules` in the runtime image).'
+        note: 'Measured 2026-12-21: FoxAuth (`main` @ `9519b98e`, bundled `Dockerfile` after `2.5.0`) vs Zitadel v4.22.1.'
+      - dimension: Cold start (DB ready)
+        us:
+          {
+            status: yes,
+            text: '1.4 s median (1.3 / 1.4 / 1.8 s across 3 runs).'
+          }
+        them:
+          {
+            status: yes,
+            text: '0.89 s median (0.89 / 0.89 / 0.87 s across 3 runs).'
+          }
+        verdict: them
+        why: 'Zitadel starts 1.6x faster after first-time init and setup have completed.'
+        note: 'Measured 2026-12-21 after `init zitadel` and `setup`; timed runs use `start --tlsMode disabled` on Docker Desktop Linux VM (20 CPUs, 15.5 GiB RAM).'
+      - dimension: Idle memory (RAM)
+        us:
+          {
+            status: yes,
+            text: '73.2 MiB idle, 83.9 MiB under load (database: 36.6 MiB separate).'
+          }
+        them:
+          {
+            status: yes,
+            text: '73.6 MiB idle, 122.3 MiB under load (PostgreSQL 17: 65.7 MiB separate).'
+          }
+        verdict: even
+        why: 'Virtually identical idle RAM (73.2 vs 73.6 MiB); under load FoxAuth used ~31% less memory (83.9 vs 122.3 MiB).'
+        note: 'Sampled via `docker stats` 30 s after startup + warmup requests against PostgreSQL 17 (app containers only).'
+      - dimension: Discovery and JWKS throughput
+        us:
+          {
+            status: yes,
+            text: 'Discovery: 9,865 RPS (p95 3.43 ms). JWKS: 11,578 RPS (p95 2.75 ms). 0 errors.'
+          }
+        them:
+          {
+            status: yes,
+            text: 'Discovery: 4,654 RPS (p95 6.93 ms). JWKS: 3,428 RPS (p95 10.18 ms). 0 errors.'
+          }
+        verdict: us
+        why: '2.1x higher Discovery throughput and 3.4x higher JWKS throughput under the same 20-worker load, with lower tail latency.'
+        note: 'Measured 2026-12-21: 20 concurrent keep-alive workers, 2 s warmup + 10 s window. FoxAuth public rate limiter (1,200 req/60s) disabled for the synthetic localhost test.'
   - label: Protocol coverage
     rows:
       - dimension: Core OAuth and OIDC
@@ -333,3 +391,5 @@ anything except offer FoxAuth to others in a commercial product or service that 
 version converting to Apache 2.0 two years after it ships.
 
 Neither licence is permissive. If you need a permissive licence, neither of these is your answer.
+
+- [Full benchmark methodology and raw results](https://github.com/RedFox-Soft/OAuth-server.ts/blob/main/BENCHMARKS.md)

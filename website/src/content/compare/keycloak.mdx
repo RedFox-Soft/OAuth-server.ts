@@ -33,7 +33,7 @@ faq:
   - question: 'Can I migrate from Keycloak to FoxAuth?'
     answer: "Clients usually move from Keycloak to FoxAuth without much trouble. Users need more planning, because their password hashes do not carry over. Both are OpenID Connect servers, so a client written against Keycloak's token endpoint works against FoxAuth's once the issuer and the client id change. A Keycloak realm maps onto a FoxAuth project more directly than the names suggest: a project is its own issuer, so `https://auth.example.com/acme` publishes its own metadata and mints tokens carrying itself as `iss`, exactly as `/realms/acme` does. A project can also take a subdomain of the instance, such as `https://acme.auth.example.com`, or a hostname of its own. A Keycloak realm cannot: Keycloak's hostname is a server-wide setting, so a hostname per tenant is something you build in front of Keycloak rather than configure in it. A project with an address also signs with keys of its own and publishes them at its own `jwks_uri`, as a realm does. What does not map is the rest of what a realm carries: its authentication flows and mappers. Custom behaviour lives in 31 named override seams (behaviour functions you replace with your own TypeScript), where Keycloak would have you write SPI implementations in Java."
   - question: 'Is FoxAuth lighter to run than Keycloak?'
-    answer: 'FoxAuth is a Bun process and one database, PostgreSQL or MongoDB, which is a smaller operational surface than a JVM application server and its relational schema. It starts faster and needs less memory than a JVM server. That difference is real, but it changes nothing about what the protocol endpoints do. Keycloak has years more production hardening behind it, and that is worth weighing against a server whose first stable release, 1.0.0, shipped in October 2026.'
+    answer: "Yes. Measured on the same Docker host against PostgreSQL 17 (2026-12-21), FoxAuth (bundled `main` build `9519b98e`, after `2.5.0`) started in 1.4 s (median), used 73.2 MiB idle RAM (83.9 MiB under load), and had a 274.2 MB image. Keycloak 26.8.4 in optimized production mode (`kc.sh build --db=postgres`, `start --optimized`) started in 10.0 s, used 628.6 MiB idle RAM (3,292.2 MiB under load with an uncapped default JVM heap), and had a 750.8 MB stock image. On throughput, FoxAuth served 9,865 RPS on Discovery and 11,578 RPS on JWKS vs Keycloak's 4,927 / 7,294 RPS. Keycloak still has years more production hardening behind it, which is worth weighing against a server whose first stable release, 1.0.0, shipped in October 2026."
   - question: 'Does FoxAuth support SAML?'
     answer: 'FoxAuth does not support SAML, and none is planned. For sign-in it implements OAuth 2.1 and OpenID Connect only; it also accepts SCIM 2.0 provisioning from a directory, which does not sign anyone in. If an application in your estate can only speak SAML, FoxAuth cannot serve it and Keycloak can, which is a good reason to stay where you are.'
   - question: 'Can an AI agent administer FoxAuth?'
@@ -115,6 +115,64 @@ groups:
           }
         verdict: them
         why: 'Years of production use count.'
+  - label: Measured footprint and throughput
+    rows:
+      - dimension: Container image and processes
+        us:
+          {
+            status: yes,
+            text: '274.2 MB uncompressed image, 1 app container (database separate).'
+          }
+        them:
+          {
+            status: yes,
+            text: '750.8 MB stock image, 1 app container (PostgreSQL 17 separate).'
+          }
+        verdict: us
+        why: '2.7x smaller on disk with no `node_modules` in the runtime image; both run a single app container beside PostgreSQL.'
+        note: 'Measured 2026-12-21: FoxAuth (`main` @ `9519b98e`, bundled `Dockerfile` after `2.5.0`) vs Keycloak 26.8.4 (pre-built with `kc.sh build --db=postgres`).'
+      - dimension: Cold start (DB ready)
+        us:
+          {
+            status: yes,
+            text: '1.4 s median (1.3 / 1.4 / 1.8 s across 3 runs).'
+          }
+        them:
+          {
+            status: yes,
+            text: '10.0 s median (11.5 / 9.8 / 10.0 s across 3 runs, `start --optimized`).'
+          }
+        verdict: us
+        why: '7.2x faster from container start to HTTP 200 Discovery with `jwks_uri`, even in Quarkus optimized mode.'
+        note: 'Measured 2026-12-21 after first-time schema migrations completed; Docker Desktop Linux VM (20 CPUs, 15.5 GiB RAM).'
+      - dimension: Idle memory (RAM)
+        us:
+          {
+            status: yes,
+            text: '73.2 MiB idle, 83.9 MiB under load (database: 36.6 MiB separate).'
+          }
+        them:
+          {
+            status: yes,
+            text: '628.6 MiB idle, 3,292.2 MiB under load (PostgreSQL 17: 51.2 MiB separate).'
+          }
+        verdict: us
+        why: '8.6x less idle RAM and predictable memory under load. Keycloak ran without an explicit `-Xmx` cap, so the JVM expanded freely on a 15.5 GiB VM.'
+        note: 'Sampled via `docker stats` 30 s after startup + warmup requests against PostgreSQL 17 (app containers only).'
+      - dimension: Discovery and JWKS throughput
+        us:
+          {
+            status: yes,
+            text: 'Discovery: 9,865 RPS (p95 3.43 ms). JWKS: 11,578 RPS (p95 2.75 ms). 0 errors.'
+          }
+        them:
+          {
+            status: yes,
+            text: 'Discovery: 4,927 RPS (p95 8.57 ms). JWKS: 7,294 RPS (p95 4.05 ms). 0 errors.'
+          }
+        verdict: us
+        why: '2.0x higher Discovery throughput and 1.6x higher JWKS throughput under the same 20-worker load, with lower tail latency.'
+        note: 'Measured 2026-12-21: 20 concurrent keep-alive workers, 2 s warmup + 10 s window. FoxAuth public rate limiter (1,200 req/60s) disabled for the synthetic localhost test.'
   - label: Protocol coverage
     rows:
       - dimension: PKCE for every client (OAuth 2.1)
@@ -399,3 +457,4 @@ plan a reset-on-first-login window or run both servers during a cut-over.
 
 - [Features, flag by flag](/features/)
 - [What self-hosting costs](/pricing/)
+- [Full benchmark methodology and raw results](https://github.com/RedFox-Soft/OAuth-server.ts/blob/main/BENCHMARKS.md)

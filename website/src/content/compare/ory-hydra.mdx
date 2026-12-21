@@ -93,6 +93,64 @@ groups:
         them: { status: yes, text: 'PostgreSQL, MySQL and SQLite.' }
         verdict: them
         why: 'Both speak PostgreSQL; Hydra also speaks MySQL and SQLite.'
+  - label: Measured footprint and throughput
+    rows:
+      - dimension: Container image and processes
+        us:
+          {
+            status: yes,
+            text: '274.2 MB uncompressed image, 1 app container (includes login/consent UI, user store and console; database separate).'
+          }
+        them:
+          {
+            status: yes,
+            text: '73.7 MB uncompressed image, 1 app container (OAuth/OIDC core only, no login UI or user store; PostgreSQL 17 separate).'
+          }
+        verdict: them
+        why: 'Hydra is 3.7x smaller as a standalone container, though adding a login/consent app or Ory Kratos adds separate images and processes.'
+        note: 'Measured 2026-12-21: FoxAuth (`main` @ `9519b98e`, bundled `Dockerfile` after `2.5.0`) vs Ory Hydra 26.2.0 (`serve all --dev`).'
+      - dimension: Cold start (DB ready)
+        us:
+          {
+            status: yes,
+            text: '1.4 s median (1.3 / 1.4 / 1.8 s across 3 runs).'
+          }
+        them:
+          {
+            status: yes,
+            text: '0.44 s median (0.48 / 0.42 / 0.44 s across 3 runs).'
+          }
+        verdict: them
+        why: 'A compiled Go binary serving OAuth/OIDC only starts 3.1x faster than a Bun server bundling the console and UI.'
+        note: 'Measured 2026-12-21 after first-time SQL migrations completed; Docker Desktop Linux VM (20 CPUs, 15.5 GiB RAM).'
+      - dimension: Idle memory (RAM)
+        us:
+          {
+            status: yes,
+            text: '73.2 MiB idle, 83.9 MiB under load (database: 36.6 MiB separate).'
+          }
+        them:
+          {
+            status: yes,
+            text: '17.6 MiB idle, 42.3 MiB under load (PostgreSQL 17: 38.1 MiB separate).'
+          }
+        verdict: them
+        why: 'Hydra uses 4.2x less idle RAM on its own, though that figure excludes the separate login/consent application or Kratos instance you pair with it.'
+        note: 'Sampled via `docker stats` 30 s after startup + warmup requests against PostgreSQL 17 (app containers only).'
+      - dimension: Discovery and JWKS throughput
+        us:
+          {
+            status: yes,
+            text: 'Discovery: 9,865 RPS (p95 3.43 ms). JWKS: 11,578 RPS (p95 2.75 ms). 0 errors.'
+          }
+        them:
+          {
+            status: yes,
+            text: 'Discovery: 496 RPS (p95 55.97 ms). JWKS: 2,240 RPS (p95 13.83 ms). 0 errors.'
+          }
+        verdict: us
+        why: '19.9x higher Discovery throughput and 5.2x higher JWKS throughput under the same 20-worker load.'
+        note: 'Measured 2026-12-21: 20 concurrent keep-alive workers, 2 s warmup + 10 s window. FoxAuth public rate limiter (1,200 req/60s) disabled for the synthetic localhost test.'
   - label: Protocol coverage
     rows:
       - dimension: Core OAuth and OIDC
@@ -346,3 +404,5 @@ this page does not make claims a vendor has not made about its own product.
 
 If you need sender-constrained tokens or the banking-grade profiles today, that gap is the reason to
 look at FoxAuth. If you do not, that gap is no reason to choose FoxAuth.
+
+- [Full benchmark methodology and raw results](https://github.com/RedFox-Soft/OAuth-server.ts/blob/main/BENCHMARKS.md)
