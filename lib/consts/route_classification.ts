@@ -615,6 +615,7 @@ const bareRateRoutes: readonly RateRoute[] = [
 	{ method: 'POST', path: routeNames.account_sign_ins, rate: 'strict' },
 	// "This wasn't me" sweeps every record of the account like it (specs/138).
 	{ method: 'POST', path: routeNames.account_not_me, rate: 'strict' },
+	{ method: 'POST', path: '/verify-email', rate: 'strict' },
 	{ method: 'POST', path: '/verify-email/code', rate: 'strict' },
 	{ method: 'POST', path: '/verify-email/resend', rate: 'strict' },
 	{ method: 'POST', path: '/reset-password', rate: 'strict' },

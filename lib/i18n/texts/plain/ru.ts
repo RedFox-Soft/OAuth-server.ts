@@ -2,6 +2,12 @@ import type { PlainTexts } from './index.js';
 
 export const ru: PlainTexts = {
 	verify: {
+		confirm: {
+			title: 'Подтверждение адреса',
+			heading: 'Подтвердите адрес электронной почты',
+			body: 'Нажмите кнопку ниже, чтобы подтвердить свой адрес электронной почты.',
+			submit: 'Подтвердить адрес'
+		},
 		success: {
 			title: 'Адрес подтверждён',
 			heading: 'Адрес подтверждён',

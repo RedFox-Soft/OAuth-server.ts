@@ -209,6 +209,7 @@ describe('route classification', () => {
 			'POST /ui/:uid/passkey-recovery',
 			'POST /ui/:uid/passkey-recovery/totp',
 			'POST /ui/:uid/passkey-recovery/create',
+			'POST /verify-email',
 			'POST /verify-email/code',
 			'POST /verify-email/resend',
 			'POST /reset-password',

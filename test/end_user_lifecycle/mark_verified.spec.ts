@@ -142,7 +142,12 @@ describe('marking an address verified by hand', () => {
 		const unknown = await agent['verify-email'].get({
 			query: { token: 'never-issued' }
 		});
+		const posted = await agent['verify-email'].post({ token });
+		const unknownPost = await agent['verify-email'].post({
+			token: 'never-issued'
+		});
 		expect(opened.response.status).toBe(unknown.response.status);
+		expect(posted.response.status).toBe(unknownPost.response.status);
 	});
 
 	it('lets the person sign in where the bucket requires verification', async () => {

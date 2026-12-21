@@ -146,7 +146,7 @@ describe('registering an administrator account', () => {
 				'extractVerifyUrl'
 			);
 			const token = present(new URL(url).searchParams.get('token'), 'token');
-			const opened = await agent['verify-email'].get({ query: { token } });
+			const opened = await agent['verify-email'].post({ token });
 			expect(shaped(Type.String(), opened.data)).toContain(
 				`href="${ISSUER}/admin"`
 			);
@@ -169,7 +169,7 @@ describe('registering an administrator account', () => {
 				'extractVerifyUrl'
 			);
 			const token = present(new URL(url).searchParams.get('token'), 'token');
-			const opened = await agent['verify-email'].get({ query: { token } });
+			const opened = await agent['verify-email'].post({ token });
 			expect(opened.response.status).toBe(200);
 
 			expect(await signIn(email)).toBe(303);

@@ -1,5 +1,11 @@
 export const en = {
 	verify: {
+		confirm: {
+			title: 'Confirm your email',
+			heading: 'Confirm your email address',
+			body: 'Select the button below to confirm your email address.',
+			submit: 'Confirm email'
+		},
 		success: {
 			title: 'Email verified',
 			heading: 'Email verified',

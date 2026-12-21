@@ -68,8 +68,13 @@ describe('verifying an address that has since changed', () => {
 		const unknown = await agent['verify-email'].get({
 			query: { token: 'not-a-real-token' }
 		});
+		const posted = await agent['verify-email'].post({ token });
+		const unknownPost = await agent['verify-email'].post({
+			token: 'not-a-real-token'
+		});
 
 		expect(opened.response.status).toBe(unknown.response.status);
+		expect(posted.response.status).toBe(unknownPost.response.status);
 		expect((await getUserStore(bucket._id).find(user._id))?.verified).toBe(
 			false
 		);
@@ -112,8 +117,8 @@ describe('verifying an address that has since changed', () => {
 		);
 		await issueAndSend(moved, bucket);
 
-		const opened = await agent['verify-email'].get({
-			query: { token: tokenMailedTo('current@example.com') }
+		const opened = await agent['verify-email'].post({
+			token: tokenMailedTo('current@example.com')
 		});
 
 		expect(opened.response.status).toBe(200);

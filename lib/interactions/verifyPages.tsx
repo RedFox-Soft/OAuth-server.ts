@@ -9,6 +9,21 @@ import type { Language } from '../i18n/languages.js';
 import { html } from '../i18n/message.js';
 import { PLAIN_TEXTS } from '../i18n/texts/plain/index.js';
 
+// Confirmation page rendered on GET /verify-email so mail scanners and link prefetchers
+// cannot consume the single-use verification token or verify an account on GET.
+export function verifyConfirmPage(
+	token: string,
+	language: Language = 'en'
+): Response {
+	const t = PLAIN_TEXTS[language].verify.confirm;
+	return page(
+		t.title,
+		`<h2 style="color:${foxVar('text')};">${html(t.heading)}</h2><p style="color:${foxVar('text-secondary')};">${html(t.body)}</p><form method="post" action="/verify-email"><input type="hidden" name="token" value="${esc(token)}"/><button type="submit" style="background:${foxVar('primary-solid')}; color:${foxVar('on-primary')}; border:none; padding:10px 20px; border-radius:6px; cursor:pointer; width:100%;">${html(t.submit)}</button></form>`,
+		200,
+		{ language }
+	);
+}
+
 /*
  * `consoleUrl` is given only for an administrator's address. That is the one case where the server knows
  * where the reader is going next; an end user's application is somewhere this page cannot name, so they

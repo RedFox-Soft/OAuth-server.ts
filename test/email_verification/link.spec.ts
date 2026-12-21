@@ -18,7 +18,8 @@ import {
 	extractVerifyUrl
 } from '../mail_capture.ts';
 import { UNASSIGNED_GROUP_ID } from 'lib/admin/consts.ts';
-import { present } from 'test/shape.js';
+import { Type } from '@sinclair/typebox';
+import { present, shaped } from 'test/shape.js';
 import { elysia } from 'lib/index.ts';
 
 const CLIENT_ID = 'verify-link-app';
@@ -117,7 +118,16 @@ describe('email verification — link method', () => {
 		const start = await startInteraction();
 		expect(await login(start.uid, start.cookie, email)).toBe(400);
 
-		const res = await agent['verify-email'].get({ query: { token } });
+		const preview = await agent['verify-email'].get({ query: { token } });
+		expect(preview.response.status).toBe(200);
+		expect(shaped(Type.String(), preview.data)).toContain(
+			'<form method="post" action="/verify-email">'
+		);
+		expect((await getUserStore(bucketId).findByEmail(email))?.verified).toBe(
+			false
+		);
+
+		const res = await agent['verify-email'].post({ token });
 		expect(res.response.status).toBe(200);
 		const user = await getUserStore(bucketId).findByEmail(email);
 		expect(user?.verified).toBe(true);
@@ -125,6 +135,38 @@ describe('email verification — link method', () => {
 		// verified → login succeeds (303 back into the auth pipeline)
 		const start2 = await startInteraction();
 		expect(await login(start2.uid, start2.cookie, email)).toBe(303);
+	});
+
+	it('does not verify or burn the token on repeated GET requests', async () => {
+		const email = 'link-prefetch@x.io';
+		await register(email);
+		const url = present(
+			extractVerifyUrl(present(lastEmail(), 'lastEmail()')),
+			'extractVerifyUrl(lastEmail())'
+		);
+		const token = present(
+			new URL(url).searchParams.get('token'),
+			"new URL(url).searchParams.get('token')"
+		);
+
+		const scan1 = await agent['verify-email'].get({ query: { token } });
+		const scan2 = await agent['verify-email'].get({ query: { token } });
+		expect(scan1.response.status).toBe(200);
+		expect(scan2.response.status).toBe(200);
+		expect((await getUserStore(bucketId).findByEmail(email))?.verified).toBe(
+			false
+		);
+
+		const confirmed = await agent['verify-email'].post({ token });
+		expect(confirmed.response.status).toBe(200);
+		expect((await getUserStore(bucketId).findByEmail(email))?.verified).toBe(
+			true
+		);
+
+		const afterGet = await agent['verify-email'].get({ query: { token } });
+		const afterPost = await agent['verify-email'].post({ token });
+		expect(afterGet.response.status).toBe(400);
+		expect(afterPost.response.status).toBe(400);
 	});
 
 	it('sends a verification link, and says so, when an account that never received one signs in with the right password', async () => {
@@ -167,15 +209,19 @@ describe('email verification — link method', () => {
 			new URL(url).searchParams.get('token'),
 			"new URL(url).searchParams.get('token')"
 		);
-		const res = await agent['verify-email'].get({ query: { token } });
+		const res = await agent['verify-email'].post({ token });
 		expect(res.response.status).toBe(200);
 	});
 
 	it('rejects an unknown or already-used token', async () => {
-		const unknown = await agent['verify-email'].get({
+		const unknownGet = await agent['verify-email'].get({
 			query: { token: 'not-a-real-token' }
 		});
-		expect(unknown.response.status).toBe(400);
+		const unknownPost = await agent['verify-email'].post({
+			token: 'not-a-real-token'
+		});
+		expect(unknownGet.response.status).toBe(400);
+		expect(unknownPost.response.status).toBe(400);
 
 		const email = 'link-reuse@x.io';
 		await register(email);
@@ -188,11 +234,13 @@ describe('email verification — link method', () => {
 			).searchParams.get('token'),
 			"new URL(extractVerifyUrl(lastEmail())).searchParams.get( 'token' )"
 		);
-		const first = await agent['verify-email'].get({ query: { token } });
+		const first = await agent['verify-email'].post({ token });
 		expect(first.response.status).toBe(200);
 		// second use of the same token is refused (single-use)
-		const second = await agent['verify-email'].get({ query: { token } });
-		expect(second.response.status).toBe(400);
+		const secondPost = await agent['verify-email'].post({ token });
+		const secondGet = await agent['verify-email'].get({ query: { token } });
+		expect(secondPost.response.status).toBe(400);
+		expect(secondGet.response.status).toBe(400);
 	});
 
 	describe('sending the link again from the sign-in page', () => {
@@ -242,7 +290,7 @@ describe('email verification — link method', () => {
 				'link'
 			);
 			const token = present(new URL(url).searchParams.get('token'), 'token');
-			const opened = await agent['verify-email'].get({ query: { token } });
+			const opened = await agent['verify-email'].post({ token });
 			expect(opened.response.status).toBe(200);
 		});
 

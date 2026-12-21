@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import {
 	challengeLanguage,
+	loadLink,
 	verifyLink,
 	verifyCode,
 	resend
@@ -9,6 +10,7 @@ import type { Language } from '../i18n/languages.js';
 import { languageOfRequest } from '../i18n/request.js';
 import { singleRange } from '../i18n/resolve.js';
 import {
+	verifyConfirmPage,
 	verifySuccessPage,
 	verifyFailurePage,
 	codeEntryPage,
@@ -41,8 +43,24 @@ export const verificationRoutes = new Elysia({ name: 'verification' })
 	.get(
 		'/verify-email',
 		async ({ query, request }) => {
-			const language = await pageLanguage(request, query.token);
-			const result = await verifyLink(query.token);
+			const loaded = await loadLink(query.token);
+			const language = languageOfRequest(request, [
+				singleRange(loaded.ok ? loaded.challenge.language : undefined)
+			]).language;
+			return loaded.ok
+				? verifyConfirmPage(query.token, language)
+				: verifyFailurePage(
+						PLAIN_TEXTS[language].verify.messages.invalidLink,
+						language
+					);
+		},
+		{ query: t.Object({ token: t.String() }) }
+	)
+	.post(
+		'/verify-email',
+		async ({ body, request }) => {
+			const language = await pageLanguage(request, body.token);
+			const result = await verifyLink(body.token);
 			return result.ok
 				? verifySuccessPage(language, consoleFor(result.bucketId))
 				: verifyFailurePage(
@@ -50,7 +68,7 @@ export const verificationRoutes = new Elysia({ name: 'verification' })
 						language
 					);
 		},
-		{ query: t.Object({ token: t.String() }) }
+		{ body: t.Object({ token: t.String() }) }
 	)
 	.get(
 		'/verify-email/code',

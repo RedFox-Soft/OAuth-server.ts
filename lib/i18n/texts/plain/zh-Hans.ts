@@ -2,6 +2,12 @@ import type { PlainTexts } from './index.js';
 
 export const zhHans: PlainTexts = {
 	verify: {
+		confirm: {
+			title: '确认您的电子邮件地址',
+			heading: '确认您的电子邮件地址',
+			body: '请点击下方按钮以确认您的电子邮件地址。',
+			submit: '确认电子邮件地址'
+		},
 		success: {
 			title: '电子邮件地址已验证',
 			heading: '电子邮件地址已验证',

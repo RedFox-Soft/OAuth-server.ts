@@ -25,6 +25,7 @@ import {
 } from '../helpers/rate_window.js';
 import { sendVerificationEmail } from '../mail/send.js';
 import { MailNotConfiguredError } from '../mail/mailer.js';
+import { ReplayDetection } from '../models/replay_detection.js';
 import {
 	LINK_TTL_SECONDS,
 	CODE_TTL_SECONDS,
@@ -167,24 +168,43 @@ async function addressStillHeld(challenge: {
 	);
 }
 
+export type LoadLinkOutcome =
+	| { ok: true; challenge: VerificationChallengePayload }
+	| { ok: false; reason: 'invalid' };
+
+// Resolve a link token without consuming it, so retrieving the confirmation page cannot
+// verify the account or burn the token when mail scanners or link-preview bots prefetch it.
+export async function loadLink(token: string): Promise<LoadLinkOutcome> {
+	const challenge = await challenges().find(token);
+	if (
+		!challenge ||
+		challenge.method !== 'link' ||
+		challenge.exp <= epochTime() ||
+		!(await addressStillHeld(challenge))
+	) {
+		return { ok: false, reason: 'invalid' };
+	}
+	return { ok: true, challenge };
+}
+
 // Consume a link token: mark the bound account verified and delete the challenge so it
 // cannot be reused. Unknown/expired/already-used tokens fail as 'invalid', and so does a
 // token for an address the account no longer holds — the same answer, so the refusal says
 // nothing about whether the address changed.
 export async function verifyLink(token: string): Promise<VerifyOutcome> {
-	const challenge = await challenges().find(token);
-	if (
-		!challenge ||
-		challenge.method !== 'link' ||
-		!(await addressStillHeld(challenge))
-	) {
+	const loaded = await loadLink(token);
+	if (!loaded.ok) {
+		return loaded;
+	}
+	const { challenge } = loaded;
+	if (!(await ReplayDetection.unique('email-verify', token, challenge.exp))) {
 		return { ok: false, reason: 'invalid' };
 	}
+	await challenges().destroy(token);
+	await resends().destroy(resendKey(challenge.bucketId, challenge.email));
 	await getUserStore(challenge.bucketId).update(challenge.accountId, {
 		verified: true
 	});
-	await challenges().destroy(token);
-	await resends().destroy(resendKey(challenge.bucketId, challenge.email));
 	return { ok: true, bucketId: challenge.bucketId };
 }
 

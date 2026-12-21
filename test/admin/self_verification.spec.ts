@@ -55,7 +55,7 @@ describe('verifying your own address from the console', () => {
 			'link'
 		);
 		const token = present(new URL(url).searchParams.get('token'), 'token');
-		const opened = await agent['verify-email'].get({ query: { token } });
+		const opened = await agent['verify-email'].post({ token });
 		expect(opened.response.status).toBe(200);
 
 		const me = await call('GET', '/admin/api/me', cookie);

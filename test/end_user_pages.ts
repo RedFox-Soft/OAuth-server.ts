@@ -22,6 +22,7 @@ import {
 } from 'lib/interactions/serverRender.tsx';
 import { emptyConsentView } from 'lib/interactions/consentView.ts';
 import {
+	verifyConfirmPage,
 	verifySuccessPage,
 	verifyFailurePage,
 	codeEntryPage,
@@ -277,6 +278,11 @@ export const END_USER_PAGES: Array<
 				},
 				language
 			)
+	],
+	[
+		'email verification confirm',
+		'plain',
+		(language) => verifyConfirmPage('token-1', language)
 	],
 	['email verified', 'plain', (language) => verifySuccessPage(language)],
 	[
