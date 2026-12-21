@@ -7,6 +7,9 @@ import { issuingBucket } from 'lib/admin/auth/bucketAddress.ts';
 import { DEFAULT_BUCKET_ID } from 'lib/admin/consts.ts';
 import { discover, forgetDiscovery } from 'lib/federation/discovery.ts';
 import { exchangeCode } from 'lib/federation/flow.ts';
+import { githubProfile } from 'lib/federation/identity/github.ts';
+import { IdentityError } from 'lib/federation/identity/contract.ts';
+import { MAX_UPSTREAM_DOCUMENT_BYTES } from 'lib/federation/consts.ts';
 import { keySetFor } from 'lib/federation/jwks.ts';
 import { resolver } from 'lib/shared/egress.ts';
 import { provider } from './harness.ts';
@@ -54,6 +57,7 @@ describe('outbound requests to an upstream identity provider', () => {
 
 	afterEach(() => {
 		mock.restore();
+		resolving([]);
 	});
 
 	it('does not request a discovery document from a private address', async () => {
@@ -119,5 +123,86 @@ describe('outbound requests to an upstream identity provider', () => {
 		expect(requestsTo(fetchSpy.mock.calls, 'jwks-private.test')).toHaveLength(
 			0
 		);
+		fetchSpy.mockRestore();
+	});
+
+	it('does not request a GitHub profile from a private address', async () => {
+		resolving(['api.github.com']);
+		const fetchSpy = spyOn(globalThis, 'fetch');
+
+		try {
+			await expect(githubProfile('gho_private')).rejects.toThrow(IdentityError);
+			expect(requestsTo(fetchSpy.mock.calls, 'api.github.com')).toHaveLength(0);
+		} finally {
+			fetchSpy.mockRestore();
+		}
+	});
+
+	it('rejects a GitHub profile response larger than the upstream document limit', async () => {
+		resolving([]);
+		mock('https://api.github.com')
+			.intercept({ path: '/user' })
+			.reply(
+				200,
+				JSON.stringify({
+					id: 1,
+					email: 'a@example.com',
+					padding: 'x'.repeat(MAX_UPSTREAM_DOCUMENT_BYTES)
+				}),
+				{ headers: { 'content-type': 'application/json' } }
+			);
+
+		let caught: unknown;
+		try {
+			await githubProfile('gho_large');
+		} catch (err) {
+			caught = err;
+		}
+		expect(caught).toBeInstanceOf(IdentityError);
+		expect((caught as IdentityError).stage).toBe('upstream');
+	});
+
+	it('does not follow a redirect from the GitHub API to another origin', async () => {
+		resolving([]);
+		const fetchSpy = spyOn(globalThis, 'fetch');
+		mock('https://api.github.com')
+			.intercept({ path: '/user' })
+			.reply(302, '', {
+				headers: { location: 'https://evil.test/steal' }
+			});
+
+		let caught: unknown;
+		try {
+			await githubProfile('gho_redirect');
+		} catch (err) {
+			caught = err;
+		} finally {
+			const calls = [...fetchSpy.mock.calls];
+			fetchSpy.mockRestore();
+			expect(requestsTo(calls, 'evil.test')).toHaveLength(0);
+		}
+		expect(caught).toBeInstanceOf(IdentityError);
+		expect((caught as IdentityError).stage).toBe('upstream');
+	});
+
+	it('passes manual redirect mode and an abort signal when reading a GitHub profile', async () => {
+		resolving([]);
+		const fetchSpy = spyOn(globalThis, 'fetch');
+		mock('https://api.github.com')
+			.intercept({ path: '/user' })
+			.reply(200, JSON.stringify({ id: 42, email: 'user@example.com' }), {
+				headers: { 'content-type': 'application/json' }
+			});
+
+		try {
+			await githubProfile('gho_signal');
+			const githubCalls = requestsTo(fetchSpy.mock.calls, 'api.github.com');
+			expect(githubCalls).toHaveLength(1);
+			const init = githubCalls[0]?.[1] as RequestInit | undefined;
+			expect(init?.redirect).toBe('manual');
+			expect(init?.signal).toBeInstanceOf(AbortSignal);
+		} finally {
+			fetchSpy.mockRestore();
+		}
 	});
 });

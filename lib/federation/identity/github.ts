@@ -1,5 +1,7 @@
 import { IdentityError } from './contract.js';
 import type { UpstreamIdentity } from './contract.js';
+import { MAX_UPSTREAM_DOCUMENT_BYTES, UPSTREAM_TIMEOUT_MS } from '../consts.js';
+import { guardedFetch, readBounded } from '../../shared/egress.js';
 
 /*
  * Who signed in at GitHub, read back from GitHub.
@@ -127,12 +129,14 @@ async function request(
 ): Promise<unknown> {
 	let response: Response;
 	try {
-		response = await fetch(`${API}${path}`, {
+		response = await guardedFetch(`${API}${path}`, {
 			headers: {
 				authorization: `Bearer ${token}`,
 				accept: 'application/vnd.github+json',
 				'user-agent': USER_AGENT
-			}
+			},
+			timeoutMs: UPSTREAM_TIMEOUT_MS,
+			maxRedirects: 0
 		});
 	} catch (err) {
 		throw new IdentityError(
@@ -156,8 +160,18 @@ async function request(
 		throw new IdentityError('upstream', `status ${response.status}`);
 	}
 
+	let text: string;
 	try {
-		return await response.json();
+		text = await readBounded(response, MAX_UPSTREAM_DOCUMENT_BYTES);
+	} catch (err) {
+		throw new IdentityError(
+			'upstream',
+			err instanceof Error ? err.message : 'unreachable'
+		);
+	}
+
+	try {
+		return JSON.parse(text);
 	} catch {
 		throw new IdentityError('upstream', `${path} is not JSON`);
 	}
