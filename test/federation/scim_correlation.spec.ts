@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import bootstrap from '../test_helper.ts';
 import {
@@ -254,7 +254,7 @@ describe('signing in at a provider bound to a provisioning connection', () => {
 		if (!provider) throw new Error('expected the bound provider');
 
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.oneof(
 					fc.constantFrom(...population.keys()),
 					fc.string({ maxLength: 12 })

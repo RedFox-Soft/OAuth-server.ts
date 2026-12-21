@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { planRoleMigration, planSuperAdmins } from 'lib/consts/migrations.js';
 
@@ -57,9 +57,9 @@ describe('turning a bucket’s roles into groups', () => {
 		expect(plan.skipped).toBe(2);
 	});
 
-	it('for every generated set of assignments, maps each (user, role) pair to exactly one membership', () => {
+	it('for every generated set of assignments, maps each (user, role) pair to exactly one membership', async () => {
 		const name = fc.constantFrom('a', 'A', 'b', 'Beta', 'beta', 'c ', ' c');
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(name, { maxLength: 4 }),
 				fc.array(

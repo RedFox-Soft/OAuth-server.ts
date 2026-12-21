@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import bootstrap from '../test_helper.js';
 import {
@@ -70,7 +70,7 @@ describe('what recent sign-ins never shows', () => {
 	it('shows no address and no network category, in any language', async () => {
 		const { browser, accountId } = await signedIn();
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				address,
 				categories,
 				callerText,

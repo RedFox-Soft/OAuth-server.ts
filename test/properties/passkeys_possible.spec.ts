@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import {
 	passkeysNeedHttps,
@@ -51,8 +51,8 @@ const issuer = fc
  * for HTTPS exactly when a browser would not offer passkeys there.
  */
 describe('instance addresses and passkeys', () => {
-	it('allows passkeys exactly when the host is a name, never an IP address', () => {
-		fc.assert(
+	it('allows passkeys exactly when the host is a name, never an IP address', async () => {
+		await fc.assert(
 			fc.property(issuer, ({ form, issuer: address }) => {
 				expect(passkeysPossible(address)).toBe(
 					form !== 'ipv4' && form !== 'ipv6'
@@ -61,8 +61,8 @@ describe('instance addresses and passkeys', () => {
 		);
 	});
 
-	it('asks for HTTPS exactly over plain http at a host other than localhost or a name under it', () => {
-		fc.assert(
+	it('asks for HTTPS exactly over plain http at a host other than localhost or a name under it', async () => {
+		await fc.assert(
 			fc.property(issuer, ({ form, scheme, issuer: address }) => {
 				expect(passkeysNeedHttps(address)).toBe(
 					scheme === 'http' &&

@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import bootstrap from '../test_helper.ts';
 import { takeAll, takeUse } from 'lib/person_activity/buffer.ts';
@@ -45,8 +45,8 @@ describe("a person's activity and the caller's own text", () => {
 		takeUse();
 	});
 
-	it('never keeps the browser string a sign-in sent', () => {
-		fc.assert(
+	it('never keeps the browser string a sign-in sent', async () => {
+		await fc.assert(
 			fc.property(headerText, (userAgent) => {
 				const request = new Request('http://e.ly/ui/x/resume', {
 					headers: { 'user-agent': userAgent }
@@ -71,8 +71,8 @@ describe("a person's activity and the caller's own text", () => {
 		);
 	});
 
-	it('never keeps a tool name the caller wrote that is not a row of the table', () => {
-		fc.assert(
+	it('never keeps a tool name the caller wrote that is not a row of the table', async () => {
+		await fc.assert(
 			fc.property(
 				callerText.filter((name) => name !== 'search_files'),
 				(tool) => {
@@ -94,8 +94,8 @@ describe("a person's activity and the caller's own text", () => {
 		);
 	});
 
-	it('never keeps a tool name the caller wrote on what a person used, nor anything but the table and the place', () => {
-		fc.assert(
+	it('never keeps a tool name the caller wrote on what a person used, nor anything but the table and the place', async () => {
+		await fc.assert(
 			fc.property(
 				callerText.filter((name) => name !== 'search_files'),
 				(tool) => {

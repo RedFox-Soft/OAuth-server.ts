@@ -1,5 +1,5 @@
 import { describe, it, beforeAll, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { ScimError } from 'lib/scim/errors.js';
 import { parseUserFilter } from 'lib/scim/filter.js';
@@ -64,7 +64,7 @@ describe('SCIM input over generated cases', () => {
 		await bootstrap(import.meta.url, { config: 'scim' });
 	});
 
-	it('for every generated filter, yields a lookup on declared fields or refuses with invalidFilter, in linear time', () => {
+	it('for every generated filter, yields a lookup on declared fields or refuses with invalidFilter, in linear time', async () => {
 		const filterText = fc.oneof(
 			fc.string({ maxLength: 200 }),
 			fc
@@ -90,7 +90,7 @@ describe('SCIM input over generated cases', () => {
 				.map((parts) => parts.join('')),
 			fc.nat({ max: 1500 }).map((n) => `userName eq "${'\n'.repeat(n)}`)
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(filterText, (text) => {
 				const started = performance.now();
 				try {
@@ -109,7 +109,7 @@ describe('SCIM input over generated cases', () => {
 		);
 	});
 
-	it('for every generated patch, yields a valid user or changes nothing', () => {
+	it('for every generated patch, yields a valid user or changes nothing', async () => {
 		const view = {
 			userName: 'gen@contoso.com',
 			active: true,
@@ -123,7 +123,7 @@ describe('SCIM input over generated cases', () => {
 			},
 			{ requiredKeys: ['op'] }
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(operation, { minLength: 1, maxLength: 4 }),
 				fc.boolean(),
@@ -174,7 +174,7 @@ describe('SCIM input over generated cases', () => {
 
 	it('for every generated population and page size, pages through each of the connection’s users exactly once', async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.integer({ min: 0, max: 25 }),
 				fc.integer({ min: 1, max: 30 }),
 				async (population, pageSize) => {

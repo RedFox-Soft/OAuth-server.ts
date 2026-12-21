@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import {
 	personalGroupRepairReport,
@@ -34,8 +34,8 @@ function applied(
  * Story 3; FR-007, SC-001).
  */
 describe('making shared personal groups personal again', () => {
-	it('leaves every personal group with only its first member, as owner, and every other group as it was', () => {
-		fc.assert(
+	it('leaves every personal group with only its first member, as owner, and every other group as it was', async () => {
+		await fc.assert(
 			fc.property(fc.array(group, { maxLength: 6 }), (groups) => {
 				const after = applied(groups);
 				groups.forEach((before, i) => {
@@ -52,8 +52,8 @@ describe('making shared personal groups personal again', () => {
 		);
 	});
 
-	it('finds nothing to repair in groups it has already repaired', () => {
-		fc.assert(
+	it('finds nothing to repair in groups it has already repaired', async () => {
+		await fc.assert(
 			fc.property(fc.array(group, { maxLength: 6 }), (groups) => {
 				expect(planPersonalGroupRepair(applied(groups))).toEqual([]);
 			})

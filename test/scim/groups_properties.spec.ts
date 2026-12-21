@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { ScimError } from 'lib/scim/errors.js';
 import { parseGroupFilter } from 'lib/scim/filter.js';
@@ -53,7 +53,7 @@ const anyValue = fc.oneof(
  * (spec 071, FR-025, FR-028).
  */
 describe('SCIM group input over generated cases', () => {
-	it('for every generated group filter, yields a lookup on declared fields or refuses with invalidFilter, in linear time', () => {
+	it('for every generated group filter, yields a lookup on declared fields or refuses with invalidFilter, in linear time', async () => {
 		const filterText = fc.oneof(
 			fc.string({ maxLength: 200 }),
 			fc
@@ -79,7 +79,7 @@ describe('SCIM group input over generated cases', () => {
 				.map((parts) => parts.join('')),
 			fc.nat({ max: 1500 }).map((n) => `displayName eq "${'\n'.repeat(n)}`)
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(filterText, (text) => {
 				const started = performance.now();
 				try {
@@ -98,7 +98,7 @@ describe('SCIM group input over generated cases', () => {
 		);
 	});
 
-	it('for every generated group patch, yields a group of members or changes nothing', () => {
+	it('for every generated group patch, yields a group of members or changes nothing', async () => {
 		const view = {
 			displayName: 'Finance',
 			members: [{ value: 'u1' }, { value: 'u2' }]
@@ -111,7 +111,7 @@ describe('SCIM group input over generated cases', () => {
 			},
 			{ requiredKeys: ['op'] }
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.array(operation, { minLength: 1, maxLength: 4 }),
 				fc.boolean(),

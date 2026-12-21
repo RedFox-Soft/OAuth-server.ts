@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'bun:test';
 import { BlockList, isIPv6 } from 'node:net';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import {
 	inAnyWindow,
@@ -66,8 +66,8 @@ const v6Groups = fc
  * matcher, so a range an operator writes means exactly what their firewall would take it to mean.
  */
 describe('addresses and ranges, against node:net', () => {
-	it('an IPv4 address is in a range exactly when node:net says so', () => {
-		fc.assert(
+	it('an IPv4 address is in a range exactly when node:net says so', async () => {
+		await fc.assert(
 			fc.property(
 				fc.nat({ max: 0xffffffff }),
 				fc.nat({ max: 0xffffffff }),
@@ -86,8 +86,8 @@ describe('addresses and ranges, against node:net', () => {
 		);
 	});
 
-	it('an IPv6 address is in a range exactly when node:net says so', () => {
-		fc.assert(
+	it('an IPv6 address is in a range exactly when node:net says so', async () => {
+		await fc.assert(
 			fc.property(
 				v6Groups,
 				v6Groups,
@@ -108,7 +108,7 @@ describe('addresses and ranges, against node:net', () => {
 		);
 	});
 
-	it('an address in any spelling a parser could read differently is no address', () => {
+	it('an address in any spelling a parser could read differently is no address', async () => {
 		const loose = fc.oneof(
 			fc.nat({ max: 0xffffffff }).map((a) => `${v4(a)}:80`),
 			fc.nat({ max: 0xffffffff }).map((a) => `[${v4(a)}]`),
@@ -121,7 +121,7 @@ describe('addresses and ranges, against node:net', () => {
 			v6Groups.map((g) => `[${v6(g)}]:443`),
 			fc.constantFrom('64:ff9b::1.2.3.4', '::1.2.3.4', '1.2.3.4, 5.6.7.8', '')
 		);
-		fc.assert(
+		await fc.assert(
 			fc.property(loose, (text) => {
 				expect(parseAddress(text)).toBeNull();
 			}),
@@ -187,8 +187,8 @@ const timeWindow = fc
  * included — the time condition opens exactly when a reference built from the local calendar says it does.
  */
 describe('time windows, against the local calendar', () => {
-	it('a moment is inside the windows exactly when the reference says so', () => {
-		fc.assert(
+	it('a moment is inside the windows exactly when the reference says so', async () => {
+		await fc.assert(
 			fc.property(
 				fc.integer({
 					min: Date.UTC(2026, 0, 1),
@@ -344,9 +344,9 @@ describe('widening of rules with conditions', () => {
 			return [before, after] as const;
 		});
 
-	it('a change reported as no widening lets no refused request through', () => {
+	it('a change reported as no widening lets no refused request through', async () => {
 		let judged = 0;
-		fc.assert(
+		await fc.assert(
 			fc.property(
 				fc.oneof(fc.tuple(rules, rules), narrowedPair),
 				fc.array(request, { minLength: 20, maxLength: 20 }),
@@ -516,8 +516,8 @@ describe('a fresh sign-in condition with a code', () => {
 		}
 	});
 
-	it('a condition without the flag never asks for a code, whatever the sign-in carried', () => {
-		fc.assert(
+	it('a condition without the flag never asks for a code, whatever the sign-in carried', async () => {
+		await fc.assert(
 			fc.property(
 				fc.integer({ min: 0, max: 60 }),
 				fc.option(fc.boolean()),

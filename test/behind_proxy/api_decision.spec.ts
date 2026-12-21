@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import {
 	decideApiCall,
@@ -397,8 +397,8 @@ function refusedBy(
 }
 
 describe('what a tool row can never do', () => {
-	it('never lets through a request the API’s own conditions refuse', () => {
-		fc.assert(
+	it('never lets through a request the API’s own conditions refuse', async () => {
+		await fc.assert(
 			fc.property(conditionsArb, conditionsArb, factsArb, (api, row, f) => {
 				const given = factsFrom(f);
 				fc.pre(refusedBy(api, given));
@@ -409,8 +409,8 @@ describe('what a tool row can never do', () => {
 		);
 	});
 
-	it('never lets through a call of a conditioned tool that does not meet its conditions', () => {
-		fc.assert(
+	it('never lets through a call of a conditioned tool that does not meet its conditions', async () => {
+		await fc.assert(
 			fc.property(conditionsArb, factsArb, (row, f) => {
 				const given = factsFrom({ ...f, named: 'delete_files' });
 				fc.pre(row.length > 0 && refusedBy(row, given));
@@ -419,8 +419,8 @@ describe('what a tool row can never do', () => {
 		);
 	});
 
-	it("answers a token without the tool's scope for the scope, whatever the tool's conditions", () => {
-		fc.assert(
+	it("answers a token without the tool's scope for the scope, whatever the tool's conditions", async () => {
+		await fc.assert(
 			fc.property(conditionsArb, factsArb, (row, f) => {
 				const given = factsFrom({
 					...f,
@@ -432,8 +432,8 @@ describe('what a tool row can never do', () => {
 		);
 	});
 
-	it('answers "unknown" only to the console, never to the check', () => {
-		fc.assert(
+	it('answers "unknown" only to the console, never to the check', async () => {
+		await fc.assert(
 			fc.property(conditionsArb, conditionsArb, factsArb, (api, row, f) => {
 				expect(
 					decideApiCall(view(row, { api }), factsFrom(f, false)).outcome

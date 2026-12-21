@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import type { FederationProvider } from 'lib/federation/types.js';
 import {
@@ -83,8 +83,8 @@ const isSubsequence = (part: string[], whole: string[]) => {
 };
 
 describe('for every provider list a project can offer', () => {
-	it('keeps every recognised provider out of the fold', () => {
-		fc.assert(
+	it('keeps every recognised provider out of the fold', async () => {
+		await fc.assert(
 			fc.property(project, (bucket) => {
 				const { folded } = layout(bucket);
 				expect(folded.every((p) => p.brand === undefined)).toBe(true);
@@ -92,8 +92,8 @@ describe('for every provider list a project can offer', () => {
 		);
 	});
 
-	it('folds nothing while there are six providers or fewer', () => {
-		fc.assert(
+	it('folds nothing while there are six providers or fewer', async () => {
+		await fc.assert(
 			fc.property(project, (bucket) => {
 				const { order, folded } = layout(bucket);
 				if (order.length <= 6) expect(folded).toEqual([]);
@@ -101,8 +101,8 @@ describe('for every provider list a project can offer', () => {
 		);
 	});
 
-	it('folds two providers or more, or none', () => {
-		fc.assert(
+	it('folds two providers or more, or none', async () => {
+		await fc.assert(
 			fc.property(project, (bucket) => {
 				const { folded } = layout(bucket);
 				expect(folded.length === 0 || folded.length >= 2).toBe(true);
@@ -110,8 +110,8 @@ describe('for every provider list a project can offer', () => {
 		);
 	});
 
-	it('leaves five visible, or every brand when there are more, whenever it folds', () => {
-		fc.assert(
+	it('leaves five visible, or every brand when there are more, whenever it folds', async () => {
+		await fc.assert(
 			fc.property(project, (bucket) => {
 				const { visible, folded, branded } = layout(bucket);
 				if (folded.length > 0)
@@ -120,8 +120,8 @@ describe('for every provider list a project can offer', () => {
 		);
 	});
 
-	it('keeps the administrator’s order inside each group', () => {
-		fc.assert(
+	it('keeps the administrator’s order inside each group', async () => {
+		await fc.assert(
 			fc.property(project, (bucket) => {
 				const { order, visible, folded } = layout(bucket);
 				expect(order).toEqual(bucket.signInOrder);
@@ -141,8 +141,8 @@ describe('for every provider list a project can offer', () => {
 		);
 	});
 
-	it('names a connection under its brand exactly when another shares that brand', () => {
-		fc.assert(
+	it('names a connection under its brand exactly when another shares that brand', async () => {
+		await fc.assert(
 			fc.property(project, (bucket) => {
 				const { providers } = signInOptionsOf('b', bucket, true);
 				for (const p of providers) {

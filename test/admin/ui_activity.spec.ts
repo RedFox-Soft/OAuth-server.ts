@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import {
 	figureRow,
@@ -121,8 +121,8 @@ function rowsOf(
  * includes a figure which may still grow is never shown as final.
  */
 describe('totals across buckets', () => {
-	it('is the sum of the bucket figures, for every set of figures', () => {
-		fc.assert(
+	it('is the sum of the bucket figures, for every set of figures', async () => {
+		await fc.assert(
 			fc.property(rowsArb, (generated) => {
 				const rows = rowsOf(generated);
 				const instance = instanceSummary(rows, MONTHS, false);
@@ -146,8 +146,8 @@ describe('totals across buckets', () => {
 		);
 	});
 
-	it('is final only when every figure in it is final, for every set of figures', () => {
-		fc.assert(
+	it('is final only when every figure in it is final, for every set of figures', async () => {
+		await fc.assert(
 			fc.property(rowsArb, (generated) => {
 				const rows = rowsOf(generated);
 				const instance = instanceSummary(rows, MONTHS, false);

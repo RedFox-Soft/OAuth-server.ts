@@ -19,7 +19,7 @@
 
 import { describe, it, expect } from 'bun:test';
 import * as crypto from 'node:crypto';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import getWWWAuthenticate from 'lib/shared/authorization_error_handler.js';
 import { contentSecurityPolicyFor } from 'lib/html/csp.js';
@@ -69,8 +69,8 @@ describe('the WWW-Authenticate challenge', () => {
 	 * is no quoted-pair, so every quote is a delimiter, and a fixed parameter count means a fixed number
 	 * of them. Any escape from the quoted string shows up here as an odd count.
 	 */
-	it('never emits a character that could end a parameter early', () => {
-		fc.assert(
+	it('never emits a character that could end a parameter early', async () => {
+		await fc.assert(
 			fc.property(hostile, text(60), (description, error) => {
 				const header = getWWWAuthenticate('bearer', false, {
 					error,
@@ -92,8 +92,8 @@ describe('the WWW-Authenticate challenge', () => {
 	});
 
 	// The DPoP challenge carries `algs` as well, so the same invariant with one more parameter.
-	it('holds the same invariant for a DPoP challenge', () => {
-		fc.assert(
+	it('holds the same invariant for a DPoP challenge', async () => {
+		await fc.assert(
 			fc.property(hostile, (description) => {
 				const header = getWWWAuthenticate('dpop', true, {
 					error: 'invalid_token',
@@ -130,8 +130,8 @@ describe('the derived content security policy', () => {
 		'</script/>'
 	);
 
-	it('authorizes every inline script it serves, however the tags are spelled', () => {
-		fc.assert(
+	it('authorizes every inline script it serves, however the tags are spelled', async () => {
+		await fc.assert(
 			fc.property(fc.oneof(hostile, text()), endTag, (body, close) => {
 				// An empty body is deliberately not hashed, and a body carrying its own end tag ends the
 				// block early — in both cases there is no single script for the policy to authorize.
@@ -164,14 +164,14 @@ describe('the derived content security policy', () => {
 	 * tag named `scriptfoo`. Reading it as a close would hash the wrong span rather than none, which is
 	 * the one failure here that is worse than withholding a hash.
 	 */
-	it('does not read a longer tag name as a closing tag', () => {
+	it('does not read a longer tag name as a closing tag', async () => {
 		const letters = fc.string({
 			unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz'.split('')),
 			minLength: 1,
 			maxLength: 8
 		});
 
-		fc.assert(
+		await fc.assert(
 			fc.property(letters, (suffix) => {
 				const policy = contentSecurityPolicyFor(
 					`<!DOCTYPE html><html><body><script>alert(1)</script${suffix}></body></html>`
@@ -185,8 +185,8 @@ describe('the derived content security policy', () => {
 
 describe('the HTML escaper', () => {
 	// The whole of its contract: nothing it returns can open a tag or close an attribute.
-	it('leaves no character that could escape its position', () => {
-		fc.assert(
+	it('leaves no character that could escape its position', async () => {
+		await fc.assert(
 			fc.property(hostile, (value) => {
 				expect(esc(value)).not.toMatch(/[<>"]/);
 			}),
@@ -227,8 +227,8 @@ describe('the description delivered with an authorization error', () => {
 		})
 		.filter((s) => s.trim() === s);
 
-	it('never carries a character outside the set RFC 6749 permits', () => {
-		fc.assert(
+	it('never carries a character outside the set RFC 6749 permits', async () => {
+		await fc.assert(
 			fc.property(fc.oneof(outside, text(60)), (description) => {
 				const delivered = restrictDescription(description);
 				if (delivered !== undefined) {
@@ -239,8 +239,8 @@ describe('the description delivered with an authorization error', () => {
 		);
 	});
 
-	it('reaches the client unchanged when it is already inside the set', () => {
-		fc.assert(
+	it('reaches the client unchanged when it is already inside the set', async () => {
+		await fc.assert(
 			fc.property(allowed, (description) => {
 				expect(restrictDescription(description)).toBe(
 					description === '' ? undefined : description
@@ -253,8 +253,8 @@ describe('the description delivered with an authorization error', () => {
 describe('base32', () => {
 	const bytes = fc.uint8Array({ maxLength: 64 });
 
-	it('round-trips any byte string', () => {
-		fc.assert(
+	it('round-trips any byte string', async () => {
+		await fc.assert(
 			fc.property(bytes, (value) => {
 				const buffer = Buffer.from(value);
 				expect(decodeBase32(encodeBase32(buffer)).equals(buffer)).toBe(true);
@@ -267,8 +267,8 @@ describe('base32', () => {
 	 * page prints it in fours and a person retyping it may lowercase it. Stated as a property because
 	 * the decoder's tolerance is the feature, not an accident of its implementation.
 	 */
-	it('reads back a secret however it was retyped', () => {
-		fc.assert(
+	it('reads back a secret however it was retyped', async () => {
+		await fc.assert(
 			fc.property(bytes, fc.constantFrom(' ', '-', '  '), (value, gap) => {
 				const buffer = Buffer.from(value);
 				const encoded = encodeBase32(buffer);

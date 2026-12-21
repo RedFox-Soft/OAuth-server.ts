@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { openMmdb, UNREADABLE } from 'lib/network_facts/mmdb.ts';
 import { makePair } from 'lib/network_facts/facts.ts';
@@ -51,8 +51,8 @@ function pairOf(entries: readonly Entry[], recordSize: 24 | 28 | 32) {
 
 describe('Reading FoxTrust snapshot files', () => {
 	for (const recordSize of [24, 28, 32] as const) {
-		it(`for every generated set of blocks and address, finds what a range table finds (record size ${String(recordSize)})`, () => {
-			fc.assert(
+		it(`for every generated set of blocks and address, finds what a range table finds (record size ${String(recordSize)})`, async () => {
+			await fc.assert(
 				fc.property(
 					blocks,
 					fc.integer({ min: 0, max: 4200 }),

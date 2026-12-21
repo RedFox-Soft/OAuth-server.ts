@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { ActivityStore } from 'lib/adapters/memory/activityStore.ts';
 import { ACTIVITY_KINDS, type ActivityKind } from 'lib/adapters/types.ts';
@@ -54,7 +54,7 @@ async function replay(store: ActivityStore, sequence: readonly Activity[]) {
 describe('activity figures and the records they are counted from', () => {
 	it('counts every distinct account once in a closed period, in total and per kind', async () => {
 		await fc.assert(
-			fc.asyncProperty(activities, async (sequence) => {
+			fc.property(activities, async (sequence) => {
 				const store = new ActivityStore();
 				await replay(store, sequence);
 
@@ -75,7 +75,7 @@ describe('activity figures and the records they are counted from', () => {
 
 	it('returns the figure first recorded when a period is closed again after more activity', async () => {
 		await fc.assert(
-			fc.asyncProperty(activities, activities, async (before, after) => {
+			fc.property(activities, activities, async (before, after) => {
 				const store = new ActivityStore();
 				await replay(store, before);
 				const first = await store.freeze(BUCKET, MONTH, SNAPSHOT, AFTER_MONTH);

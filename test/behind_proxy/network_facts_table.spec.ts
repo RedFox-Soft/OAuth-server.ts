@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import { decide, type PathRule } from 'lib/behind_proxy/decide.ts';
 import {
@@ -299,8 +299,8 @@ const part: fc.Arbitrary<NetworkFactsPart> = fc
 	);
 
 describe('Changing a network facts condition', () => {
-	it('lists as a loosening every change that lets in an address the old condition refused', () => {
-		fc.assert(
+	it('lists as a loosening every change that lets in an address the old condition refused', async () => {
+		await fc.assert(
 			fc.property(
 				part,
 				part,

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import bootstrap, {
 	clearSeededBuckets,
@@ -151,7 +151,7 @@ describe('sign-ins and requests interleaved across buckets', () => {
 	 */
 	it('answers a request with an identity only where that bucket was signed in to', async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.array(
 					fc.constantFrom(
 						'signIn:default',
