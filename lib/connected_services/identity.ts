@@ -51,7 +51,8 @@ async function fromEndpoint(
 				// GitHub refuses an API request without one.
 				'user-agent': 'FoxAuth'
 			},
-			timeoutMs: UPSTREAM_TIMEOUT_MS
+			timeoutMs: UPSTREAM_TIMEOUT_MS,
+			httpsRedirectsOnly: true
 		});
 		if (!response.ok)
 			throw new IdentityUnavailable(`status ${response.status}`);

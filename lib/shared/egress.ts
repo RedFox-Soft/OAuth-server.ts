@@ -128,6 +128,25 @@ export interface EgressOptions {
  * returned unread, its Location never parsed or requested, for a caller whose target must be answered
  * where it is or not at all.
  */
+const CROSS_ORIGIN_STRIPPED_HEADERS = new Set([
+	'authorization',
+	'proxy-authorization',
+	'cookie'
+]);
+
+function stripCredentialHeaders(
+	headers: Record<string, string> | undefined
+): Record<string, string> | undefined {
+	if (!headers) return undefined;
+	const filtered: Record<string, string> = {};
+	for (const [name, value] of Object.entries(headers)) {
+		if (!CROSS_ORIGIN_STRIPPED_HEADERS.has(name.toLowerCase())) {
+			filtered[name] = value;
+		}
+	}
+	return filtered;
+}
+
 export async function guardedFetch(
 	url: string | URL,
 	options: EgressOptions
@@ -135,6 +154,7 @@ export async function guardedFetch(
 	const method = options.method ?? 'GET';
 	const maxRedirects = options.maxRedirects ?? 4;
 	let target = new URL(url);
+	let headers = options.headers;
 
 	for (let hop = 0; hop <= maxRedirects; hop += 1) {
 		const blocked = await assertReachable(target.hostname);
@@ -144,7 +164,7 @@ export async function guardedFetch(
 		try {
 			response = await fetch(target.href, {
 				method,
-				headers: options.headers,
+				headers,
 				body: options.body,
 				redirect: 'manual',
 				signal: AbortSignal.timeout(options.timeoutMs)
@@ -175,6 +195,9 @@ export async function guardedFetch(
 			(target.protocol === 'https:' && next.protocol !== 'https:')
 		) {
 			throw new EgressRefused('bad_redirect');
+		}
+		if (next.origin !== target.origin) {
+			headers = stripCredentialHeaders(headers);
 		}
 		target = next;
 	}
