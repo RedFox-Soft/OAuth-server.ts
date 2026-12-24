@@ -89,6 +89,12 @@ import {
 	RefusalsBody as AppRefusalsBody,
 	UpdateBehindProxyAppBody
 } from '../admin/behind-proxy/schema.js';
+import {
+	AcknowledgeStepsBody,
+	ApplyMigrationJobBody,
+	CreateMigrationJobBody,
+	MigrationJobListQuery
+} from '../admin/migrations/schema.js';
 
 /*
  * THE published surface of the administrative MCP control plane: one entry per tool, mapped to the one
@@ -2589,6 +2595,97 @@ const catalogue = [
 		pathParams: [],
 		summary:
 			'Change where recorded faults are reported. The ingestion credential is write-only: it can be set but never read back, and sending the mask keeps the stored one. Enabling this requires the error store, because the outbound event is built from the internal record. Both settings take effect in the instance that serves this call; the result reports anything stored but not in force here.'
+	},
+	{
+		tool: 'migration_job_list',
+		method: 'GET',
+		path: '/admin/api/projects/:id/migrations',
+		action: null,
+		consequence: 'read',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: MigrationJobListQuery,
+		pathParams: ['id'],
+		summary:
+			'List persistent migration jobs for a project. Returns non-secret summaries only (never staged package payloads, password hashes, TOTP seeds, or client secrets).'
+	},
+	{
+		tool: 'migration_job_plan',
+		method: 'POST',
+		path: '/admin/api/projects/:id/migrations',
+		action: 'migration.job.create',
+		consequence: 'ordinary',
+		superAdminOnly: false,
+		bodySchema: CreateMigrationJobBody,
+		querySchema: null,
+		pathParams: ['id'],
+		summary:
+			'Validate a canonical v1 migration package, compute a dry-run plan with its approval fingerprint, 11-category capability passport, and 3-phase developer checklist, and persist the job with its temporarily sealed package. Makes no changes to project entities.'
+	},
+	{
+		tool: 'migration_job_get',
+		method: 'GET',
+		path: '/admin/api/projects/:id/migrations/:jobId',
+		action: null,
+		consequence: 'read',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: null,
+		pathParams: ['id', 'jobId'],
+		summary:
+			'Inspect a project migration job, including its dry-run plan, checkpoint status, latest apply/verify reports, and secret-free cutoverPrompt. Never exposes staged package contents or rotated secrets.'
+	},
+	{
+		tool: 'migration_job_acknowledge',
+		method: 'PATCH',
+		path: '/admin/api/projects/:id/migrations/:jobId/acknowledgements',
+		action: 'migration.job.acknowledge',
+		consequence: 'ordinary',
+		superAdminOnly: false,
+		bodySchema: AcknowledgeStepsBody,
+		querySchema: null,
+		pathParams: ['id', 'jobId'],
+		summary:
+			'Acknowledge completed before-cutover developer steps for a migration job without invalidating its approved planHash.'
+	},
+	{
+		tool: 'migration_job_apply',
+		method: 'POST',
+		path: '/admin/api/projects/:id/migrations/:jobId/apply',
+		action: 'migration.job.apply',
+		consequence: 'high',
+		superAdminOnly: false,
+		bodySchema: ApplyMigrationJobBody,
+		querySchema: null,
+		pathParams: ['id', 'jobId'],
+		summary:
+			'Apply or resume a planned migration job after confirming its exact planHash. Protected by the high-consequence confirmation gate and atomic run locking. Any newly rotated client secrets are returned strictly once on completion and never stored or re-exposed.'
+	},
+	{
+		tool: 'migration_job_verify',
+		method: 'GET',
+		path: '/admin/api/projects/:id/migrations/:jobId/verify',
+		action: null,
+		consequence: 'read',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: null,
+		pathParams: ['id', 'jobId'],
+		summary:
+			'Run a read-only live cutover readiness check (GO / NO-GO) against the target project using non-secret job expectations. Works even after the staged package has been purged.'
+	},
+	{
+		tool: 'migration_job_delete',
+		method: 'DELETE',
+		path: '/admin/api/projects/:id/migrations/:jobId',
+		action: 'migration.job.delete',
+		consequence: 'high',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: null,
+		pathParams: ['id', 'jobId'],
+		summary:
+			'Delete a non-running migration job and purge any temporary staged package payload while preserving imported project records and immutable audit entries.'
 	}
 ] as const satisfies readonly McpTool[];
 

@@ -301,6 +301,23 @@ export class SealingStore implements SealingStoreInstance {
 				}
 				return leaves;
 			}
+			case 'migrationStagedPackage': {
+				const jobs = await this.collection(STORE_AREAS.migrationJobs)
+					.find(
+						{ stagedPackage: { $type: 'string' } },
+						{ projection: { stagedPackage: 1 } }
+					)
+					.toArray();
+				for (const job of jobs) {
+					if (filled(job.stagedPackage)) {
+						leaves.push({
+							target: { kind, id: job._id },
+							value: job.stagedPackage
+						});
+					}
+				}
+				return leaves;
+			}
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':
 			case 'instanceSigningKey':
@@ -416,6 +433,15 @@ export class SealingStore implements SealingStoreInstance {
 				).updateOne(
 					{ _id: target.id, [target.field]: text(observed) },
 					{ $set: { [target.field]: text(next) } }
+				);
+				return result.matchedCount === 1;
+			}
+			case 'migrationStagedPackage': {
+				const result = await this.collection(
+					STORE_AREAS.migrationJobs
+				).updateOne(
+					{ _id: target.id, stagedPackage: text(observed) },
+					{ $set: { stagedPackage: text(next) } }
 				);
 				return result.matchedCount === 1;
 			}

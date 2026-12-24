@@ -14,7 +14,8 @@ import {
 	getSealingStore,
 	getSmtpSettingsStore,
 	getUserStore,
-	instanceSigningKeyStore
+	instanceSigningKeyStore,
+	migrationJobStore
 } from 'lib/adapters/index.ts';
 import {
 	bindingOf,
@@ -225,6 +226,37 @@ const writers: Record<
 	async foxtrustKey() {
 		await foxtrustKeyStore.create(Buffer.from('ftk_sealedkey01_value', 'utf8'));
 		return (target) => target.kind === 'foxtrustKey';
+	},
+	async migrationStagedPackage() {
+		const now = new Date();
+		await migrationJobStore.create({
+			_id: 'mig_sealed_test',
+			bucketId: 'bkt_sealed_test',
+			source: 'csv',
+			sourceIssuer: 'https://old.example.test',
+			status: 'planned',
+			planHash: 'a'.repeat(64),
+			bundleSha256: 'b'.repeat(64),
+			usersSha256: 'c'.repeat(64),
+			decisionsSha256: 'd'.repeat(64),
+			decisions: {},
+			plan: {},
+			verifySpec: {
+				verificationKeyKids: [],
+				providerIds: [],
+				groupNames: [],
+				resourceIdentifiers: [],
+				expectedClientIds: [],
+				expectedUserCount: 0
+			},
+			stagedPackage: '{"bundle":{},"usersNdjson":""}',
+			createdBy: 'adm_test',
+			createdAt: now,
+			updatedAt: now
+		});
+		return (target) =>
+			target.kind === 'migrationStagedPackage' &&
+			target.id === 'mig_sealed_test';
 	}
 };
 

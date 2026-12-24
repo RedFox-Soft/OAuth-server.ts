@@ -1,0 +1,71 @@
+---
+title: Migrate a project into FoxAuth
+description: Move users, applications, APIs, groups, sign-in providers, and public verification keys into a FoxAuth project with dry-run review, resumable checkpoints, and GO/NO-GO cutover checks.
+sidebar:
+  order: 12
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+FoxAuth migrates projects through one canonical v1 package (`bundle.json` and streaming `users.ndjson`)
+so every source follows the same honest capability passport, dry-run review, approval fingerprint,
+resumable execution, and cutover verification workflow.
+
+## Supported extractors {#extractors}
+
+Run a read-only extractor outside the server to produce `bundle.json` and `users.ndjson`:
+
+- **File-based**: `migration:extract-foxauth`, `migration:extract-keycloak`, `migration:extract-firebase`, `migration:extract-csv`.
+- **Read-only SaaS APIs** (credentials read strictly from environment variables):
+  - `AUTH0_MGMT_TOKEN` → `migration:extract-auth0`
+  - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (optional `AWS_SESSION_TOKEN`) → `migration:extract-cognito`
+  - `CLERK_SECRET_KEY` → `migration:extract-clerk`
+
+Private signing key members are stripped unconditionally before emission, and masked placeholders
+(such as Keycloak `********` or Auth0 dummy strings) become `secretUnavailable: true` rather than
+being imported as live secrets.
+
+## Four-step workflow in the console {#console-workflow}
+
+Open any non-reserved project's **Migrations** tab:
+
+<Steps>
+
+1. **Upload & decisions.** Upload `bundle.json` and `users.ndjson` (up to 10 MiB / 25,000 user records
+   per console upload) and choose policies for missing client secrets, invalid users, unsupported
+   password hashes, passkey RP ID mismatches, and verification-key retention hours.
+
+2. **Plan review.** Inspect the 11-category source capability passport, issuer cutover mode
+   (`same-issuer` vs `new-issuer`), counts, warnings, blockers, and the 3-phase developer checklist.
+   No project records are changed during planning.
+
+3. **Apply / resume.** Confirm the exact 64-character `planHash` to start or resume execution.
+   Checkpoints persist durably in `migrationJobs` so interrupted runs resume without duplicating
+   already-imported records. Newly rotated client secrets are shown **strictly once** — save them
+   immediately.
+
+4. **Cutover & verify.** Acknowledge completed pre-cutover developer steps, run the live readiness
+   check until the verdict reaches **GO**, and copy the secret-free AI-agent cutover prompt to hand
+   off remaining application changes.
+
+</Steps>
+
+## Secret separation and cleanup {#secrets}
+
+<Aside type="caution">
+	Temporary staged uploads are sealed at rest with the instance keyring and
+	purged automatically once a migration job completes or is deleted. Newly
+	rotated client secrets are never stored in readable form in job metadata,
+	audit entries, or subsequent read responses.
+</Aside>
+
+After cutover succeeds, delete local export files (`bundle.json`, `users.ndjson`, and any rotated
+secrets file) and optionally delete the finished migration job record while keeping all imported
+project data and immutable audit history.
+
+## AI-agent (MCP) tools {#mcp-tools}
+
+The administrative MCP surface exposes the same seven operations with identical authorization and
+audit rules: `migration_job_list`, `migration_job_plan`, `migration_job_get`,
+`migration_job_acknowledge`, `migration_job_verify`, plus `migration_job_apply` and
+`migration_job_delete` gated behind the two-step `high`-consequence confirmation challenge.

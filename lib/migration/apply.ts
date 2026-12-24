@@ -142,6 +142,7 @@ export interface ApplyMigrationInput {
 	decisions?: Partial<MigrationDecisions>;
 	checkpointStore: CheckpointStore;
 	resume?: boolean;
+	returnRotatedSecrets?: boolean;
 	rotatedSecretsPath?: string;
 	rotatedSecretsFormat?: 'json' | 'env';
 	overwriteSecrets?: boolean;
@@ -685,7 +686,7 @@ export async function applyMigration(
 		let rotatedSecretsFile: string | undefined;
 		let osPermissionWarning: string | undefined;
 		const rotatedCount = Object.keys(rotatedSecrets).length;
-		if (rotatedCount > 0) {
+		if (rotatedCount > 0 && !input.returnRotatedSecrets) {
 			const targetSecretsPath =
 				input.rotatedSecretsPath ??
 				path.join(
@@ -900,6 +901,9 @@ export async function applyMigration(
 			counters: state.counters,
 			...(rotatedSecretsFile ? { rotatedSecretsFile } : {}),
 			rotatedSecretsCount: rotatedCount,
+			...(input.returnRotatedSecrets && rotatedCount > 0
+				? { rotatedSecrets }
+				: {}),
 			...(osPermissionWarning ? { osPermissionWarning } : {}),
 			steps: plan.steps,
 			failures

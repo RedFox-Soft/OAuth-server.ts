@@ -682,6 +682,47 @@ export const statedRightRoutes: readonly StatedRightRoute[] = [
 		method: 'DELETE',
 		path: `${BUCKET}/proxy-keys/:keyId`
 	},
+	/* Project migration jobs (specs/152): read and mutated only by those who may edit the project. */
+	{ on: 'bucket', flag: 'edit', method: 'GET', path: `${BUCKET}/migrations` },
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'POST',
+		path: `${BUCKET}/migrations`,
+		body: { bundle: {}, usersNdjson: '' }
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'GET',
+		path: `${BUCKET}/migrations/:jobId`
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'PATCH',
+		path: `${BUCKET}/migrations/:jobId/acknowledgements`,
+		body: { acknowledgedSteps: [] }
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'POST',
+		path: `${BUCKET}/migrations/:jobId/apply`,
+		body: { confirmPlanHash: '0'.repeat(64) }
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'GET',
+		path: `${BUCKET}/migrations/:jobId/verify`
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'DELETE',
+		path: `${BUCKET}/migrations/:jobId`
+	},
 	{
 		on: 'bucket',
 		flag: 'edit',

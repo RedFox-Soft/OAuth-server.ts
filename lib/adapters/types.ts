@@ -3885,3 +3885,80 @@ export interface ActivityStoreInstance {
 export interface ActivityStoreConstructor {
 	new (): ActivityStoreInstance;
 }
+
+export const MigrationJobStatus = t.Union([
+	t.Literal('planned'),
+	t.Literal('running'),
+	t.Literal('completed'),
+	t.Literal('completed_with_errors'),
+	t.Literal('failed')
+]);
+export type MigrationJobStatus = Static<typeof MigrationJobStatus>;
+
+export const MigrationVerifySpec = t.Object({
+	verificationKeyKids: t.Array(t.String()),
+	providerIds: t.Array(t.String()),
+	groupNames: t.Array(t.String()),
+	resourceIdentifiers: t.Array(t.String()),
+	expectedClientIds: t.Array(t.String()),
+	expectedUserCount: t.Number()
+});
+export type MigrationVerifySpec = Static<typeof MigrationVerifySpec>;
+
+/*
+ * Durable migration job metadata stored in `migrationJobs` (specs/152). `stagedPackage` holds the
+ * serialized `{ bundle, usersNdjson }` upload only until completion or deletion and is declared in
+ * `SEALED_FIELDS` (`migrationStagedPackage`) so it is sealed at rest with the instance keyring.
+ */
+export const MigrationJobRecord = t.Object({
+	_id: t.String(),
+	bucketId: t.String(),
+	source: t.String(),
+	sourceIssuer: t.String(),
+	status: MigrationJobStatus,
+	planHash: t.String(),
+	bundleSha256: t.String(),
+	usersSha256: t.String(),
+	decisionsSha256: t.String(),
+	decisions: t.Record(t.String(), t.Unknown()),
+	plan: t.Record(t.String(), t.Unknown()),
+	verifySpec: MigrationVerifySpec,
+	checkpoint: t.Optional(t.Record(t.String(), t.Unknown())),
+	lastApplyReport: t.Optional(t.Record(t.String(), t.Unknown())),
+	lastVerifyReport: t.Optional(t.Record(t.String(), t.Unknown())),
+	stagedPackage: t.Optional(t.String()),
+	createdBy: t.String(),
+	createdAt: t.Date(),
+	updatedAt: t.Date(),
+	completedAt: t.Optional(t.Date())
+});
+export type MigrationJobRecord = Static<typeof MigrationJobRecord>;
+
+export type MigrationJobPatch = Partial<
+	Omit<MigrationJobRecord, '_id' | 'bucketId' | 'createdBy' | 'createdAt'>
+>;
+
+export interface MigrationJobStoreInstance {
+	create(record: MigrationJobRecord): Promise<void>;
+	findById(bucketId: string, jobId: string): Promise<MigrationJobRecord | null>;
+	listByBucket(bucketId: string, limit?: number): Promise<MigrationJobRecord[]>;
+	update(
+		bucketId: string,
+		jobId: string,
+		patch: MigrationJobPatch
+	): Promise<MigrationJobRecord | null>;
+	tryAcquireRunLock(
+		bucketId: string,
+		jobId: string,
+		now: Date
+	): Promise<boolean>;
+	delete(bucketId: string, jobId: string): Promise<boolean>;
+	deleteForBucket(bucketId: string): Promise<number>;
+	listAllWithStagedPackage?(): Promise<
+		Array<{ _id: string; stagedPackage: string }>
+	>;
+}
+
+export interface MigrationJobStoreConstructor {
+	new (): MigrationJobStoreInstance;
+}

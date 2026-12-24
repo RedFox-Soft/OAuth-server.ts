@@ -16,6 +16,7 @@ export { BucketGroupStore } from './bucketGroupStore.js';
 export { BucketKeysStore } from './bucketKeysStore.js';
 export { McpClientPermissionStore } from './mcpClientPermissionStore.js';
 export { McpBlockedAttemptStore } from './mcpBlockedAttemptStore.js';
+export { MigrationJobStore } from './migrationJobStore.js';
 export { UserBucketStore } from './userBucketStore.js';
 export { AdminSessionStore } from './adminSessionStore.js';
 export { AdminAuditStore } from './adminAuditStore.js';

@@ -229,6 +229,11 @@ export const STORE_AREAS = {
 	 * Keyed by a deterministic digest of `(reason, clientId)` so repeated attempts increment in place.
 	 */
 	mcpBlockedAttempts: 'mcpBlockedAttempts',
+	/*
+	 * Durable project migration job records and temporary keyring-sealed staged package payloads (specs/152).
+	 * Removed explicitly upon job deletion or project destruction; never reaped on TTL.
+	 */
+	migrationJobs: 'migrationJobs',
 	/* Recorded internal server faults, grouped by fingerprint. */
 	errorStore: 'errorStore',
 	/*
@@ -993,6 +998,18 @@ export const STORAGE_INVENTORY: readonly StorageArea[] = [
 			'diagnostic summary of refused administrative MCP connection attempts; belongs to no principal and no group'
 		),
 		[{ key: { lastSeenAt: 1 } }]
+	),
+	/*
+	 * Durable project migration job metadata and temporary sealed staged package payload (specs/152).
+	 * Never reaped automatically; deleted explicitly by operators or when its project is destroyed.
+	 */
+	storeArea(
+		STORE_AREAS.migrationJobs,
+		null,
+		unowned(
+			'project migration job metadata and temporary sealed package payload; removed explicitly or when its project is deleted'
+		),
+		[{ key: { bucketId: 1 } }, { key: { bucketId: 1, updatedAt: 1 } }]
 	),
 	storeArea(
 		STORE_AREAS.userBuckets,

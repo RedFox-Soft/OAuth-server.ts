@@ -44,6 +44,7 @@ import { auditRoutes } from './audit/routes.js';
 import { errorRoutes } from './errors/routes.js';
 import { activityRoutes } from './activity/routes.js';
 import { keyringRoutes } from './keyring/routes.js';
+import { migrationAdminRoutes } from './migrations/routes.js';
 
 /*
  * A request body, query or path the schema refused, said in words and named by field.
@@ -169,3 +170,5 @@ adminApiRoutes.use(proxyKeyRoutes);
 adminApiRoutes.use(passwordGuessingRoutes);
 // Personal passkeys for console administrators (specs/144), for the same reason.
 adminApiRoutes.use(mePasskeyRoutes);
+// Persistent migration jobs & console wizard API (specs/152), for the same reason.
+adminApiRoutes.use(migrationAdminRoutes);

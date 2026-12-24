@@ -3900,6 +3900,75 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			'Check which administrators already have a passkey, enable Passkeys on the administrators’ project, and once every super administrator has signed in with a passkey, turn on consolePasskeyRequired.',
 			'admin_list and project_update (id: admin, passkeyLogin, consolePasskeyRequired)'
 		)
+	},
+	{
+		id: 'migrate',
+		tab: 'enterprise',
+		group: 'console',
+		title: 'Migrate an existing project into FoxAuth',
+		sentence:
+			'Export your current users, applications, APIs, groups, and public signing verification keys into a canonical package, review the dry-run plan and capability passport, apply with approval, and verify cutover readiness before moving traffic.',
+		protocol: 'Migration Bundle v1 · JWKS · Audit Trail',
+		lanes: lanes('admin', 'idp', 'fox'),
+		steps: [
+			step(
+				'admin',
+				'idp',
+				'Exports package',
+				'You run a read-only extractor against Keycloak, Firebase, CSV, Auth0, Cognito, or Clerk to produce bundle.json and users.ndjson.'
+			),
+			step(
+				'admin',
+				'fox',
+				'Reviews dry-run plan',
+				'You upload the package on the project’s Migrations tab to review capabilities, warnings, blockers, and the 3-phase developer checklist.',
+				'request'
+			),
+			step(
+				'admin',
+				'fox',
+				'Approves and applies',
+				'You confirm the approval fingerprint to apply with resumable checkpoints; any newly rotated client secrets are shown strictly once.',
+				'token'
+			),
+			step(
+				'fox',
+				'admin',
+				'Verifies cutover',
+				'After acknowledging blocking pre-cutover steps, FoxAuth reports GO or NO-GO and gives you a secret-free AI-agent cutover prompt.'
+			)
+		],
+		problem: {
+			at: 'idp',
+			mark: 'password',
+			caption:
+				'Moving without a plan breaks tokens, loses masked secrets, or drops accounts.'
+		},
+		fixCaption:
+			'Dry-run plan, honest capability passport, and GO/NO-GO verify.',
+		sees: {
+			kind: 'none',
+			lines: [
+				'A 4-step migration wizard: Upload & decisions, Plan review, Apply / resume, Cutover & verify',
+				'A one-time panel for newly rotated application secrets that are never stored in readable form',
+				'A secret-free AI-agent cutover prompt you can copy after reviewing the checklist'
+			]
+		},
+		needs: { role: 'edit' },
+		action: {
+			kind: 'open',
+			label: 'Open the project’s Migrations tab',
+			target: { area: 'migrations' }
+		},
+		goodToKnow: [
+			'Temporary staged package uploads are sealed at rest and purged automatically when migration completes or the job is deleted.',
+			'Newly rotated client secrets are returned strictly once on completion — save them immediately before clearing the panel.',
+			'Applying or deleting a migration job through administrative MCP requires the two-step high-consequence confirmation gate in addition to the approval fingerprint.'
+		],
+		prompt: prompt(
+			'Review the migration job plan for this project, confirm the exact planHash before applying, acknowledge completed pre-cutover developer steps, and verify readiness until the verdict is GO.',
+			'migration_job_plan, migration_job_apply, migration_job_acknowledge, and migration_job_verify'
+		)
 	}
 ];
 

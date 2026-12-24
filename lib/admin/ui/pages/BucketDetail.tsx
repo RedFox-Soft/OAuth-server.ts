@@ -27,6 +27,7 @@ import { SignInTab, signInKey } from './signin/SignInTab.js';
 import { OutsideServersPanel } from './OutsideServersPanel.js';
 import { ConnectedServicesPanel } from './ConnectedServicesPanel.js';
 import { GuidePage } from './guide/GuidePage.js';
+import { BucketMigrationsPanel } from './migrations/BucketMigrationsPanel.js';
 
 /*
  * Said once, above an area the caller may look at but not change, instead of a page of controls that
@@ -61,6 +62,7 @@ export type BucketTab =
 	| 'connectedServices'
 	| 'keys'
 	| 'activity'
+	| 'migrations'
 	| 'settings';
 
 const TABS: { key: BucketTab; segment?: string; label: string }[] = [
@@ -89,6 +91,7 @@ const TABS: { key: BucketTab; segment?: string; label: string }[] = [
 	},
 	{ key: 'keys', segment: 'keys', label: 'Signing keys' },
 	{ key: 'activity', segment: 'activity', label: 'Activity' },
+	{ key: 'migrations', segment: 'migrations', label: 'Migrations' },
 	{ key: 'settings', segment: 'settings', label: 'Settings' }
 ];
 
@@ -109,7 +112,7 @@ function tabAllowed(key: BucketTab, can: BucketCan): boolean {
 	if (key === 'applications' || key === 'apis' || key === 'outsideServers') {
 		return can.manageUsers;
 	}
-	if (key === 'keys') return can.edit;
+	if (key === 'keys' || key === 'migrations') return can.edit;
 	if (key === 'activity') return can.readActivity;
 	return true;
 }
@@ -211,7 +214,12 @@ export function BucketDetail({
 
 	const shownTab = tab;
 	const held = summary !== null && summary.held > 0;
-	const tabs = TABS.filter((t) => tabAllowed(t.key, granted)).map((t) => ({
+	const special = bucket ? reservedOf(bucket._id) : null;
+	const tabs = TABS.filter(
+		(t) =>
+			tabAllowed(t.key, granted) &&
+			(t.key !== 'migrations' || special !== 'administrators')
+	).map((t) => ({
 		key: t.key,
 		/*
 		 * A held directory is marked on the tab that holds it (specs/084 US6), so it is seen from every area of
@@ -231,7 +239,6 @@ export function BucketDetail({
 			),
 		href: bucketHref(bucketId, t.segment)
 	}));
-	const special = bucket ? reservedOf(bucket._id) : null;
 	const groupName = bucket
 		? (groupNames.get(bucket.ownerTeamId) ?? 'a team you are not in')
 		: '';
@@ -469,6 +476,15 @@ export function BucketDetail({
 					usageLink={me?.superAdmin === true}
 				/>
 			)}
+			{bucket &&
+				!tabRefused &&
+				shownTab === 'migrations' &&
+				special !== 'administrators' && (
+					<BucketMigrationsPanel
+						bucketId={bucketId}
+						canEdit={can.edit}
+					/>
+				)}
 		</>
 	);
 }

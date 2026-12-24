@@ -1,0 +1,61 @@
+---
+title: 将项目迁移到 FoxAuth
+description: 通过试运行计划、断点续传和 GO/NO-GO 切换检查，将用户、应用、API、用户组、登录提供方和公钥验签密钥迁入 FoxAuth 项目。
+source: f859419db2ee
+sidebar:
+  order: 12
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+FoxAuth 通过统一的标准迁移包 v1（`bundle.json` 和流式 `users.ndjson`）执行项目迁移，使所有来源都遵循
+相同的能力清单、试运行审查、指纹确认、断点续传和切换验证流程。
+
+## 支持的导出器 {#extractors}
+
+在服务器外部运行只读导出器生成 `bundle.json` 和 `users.ndjson`：
+
+- **文件导出**：`migration:extract-foxauth`、`migration:extract-keycloak`、`migration:extract-firebase`、`migration:extract-csv`。
+- **只读 SaaS API**（凭证仅从环境变量读取）：
+  - `AUTH0_MGMT_TOKEN` → `migration:extract-auth0`
+  - `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY`（可选 `AWS_SESSION_TOKEN`）→ `migration:extract-cognito`
+  - `CLERK_SECRET_KEY` → `migration:extract-clerk`
+
+导出时会自动剥离所有私钥字段，并将被遮蔽的占位符（如 Keycloak 的 `********` 或 Auth0 的假密钥）标记为
+`secretUnavailable: true`。
+
+## 控制台四步流程 {#console-workflow}
+
+打开任意非保留项目的 **Migrations** 标签页：
+
+<Steps>
+
+1. **上传与策略。** 上传 `bundle.json` 和 `users.ndjson`（控制台单次上传上限 10 MiB / 25,000 条用户），
+   并设置缺失客户端密钥、无效用户、不支持密码哈希、通行密钥 RP ID 不匹配及验签密钥保留小时数的策略。
+
+2. **计划审查。** 查看 11 类来源能力清单、签发者切换模式（`same-issuer` 或 `new-issuer`）、统计数量、
+   警告、阻塞项及三阶段开发者检查清单。规划阶段不会修改项目数据。
+
+3. **执行 / 续传。** 输入完全一致的 64 位 `planHash` 开始或继续导入。检查点持久化在 `migrationJobs` 中，
+   中断后可无重复续传。新轮换的客户端密钥**仅显示一次**，请立即保存。
+
+4. **切换与验证。** 勾选已完成的切换前步骤，运行实时就绪检查直至结果为 **GO**，并复制不含任何密钥的
+   AI 智能体切换提示词。
+
+</Steps>
+
+## 密钥隔离与清理 {#secrets}
+
+<Aside type="caution">
+	临时上传的迁移包使用实例密钥环静态加密，并在任务完成或删除后自动清除。新轮换的客户端密钥绝不会以可读形式
+	存储在任务元数据、审计日志或后续读取响应中。
+</Aside>
+
+切换完成后，请删除本地导出的临时文件（`bundle.json`、`users.ndjson` 及轮换密钥文件）。删除已完成的迁移任务
+会保留所有已导入的项目数据和不可变审计记录。
+
+## AI 智能体（MCP）工具 {#mcp-tools}
+
+管理用 MCP 接口以相同的权限和审计规则公开了全部 7 个操作：`migration_job_list`、`migration_job_plan`、
+`migration_job_get`、`migration_job_acknowledge`、`migration_job_verify`，以及受高风险二次确认门控保护的
+`migration_job_apply` 和 `migration_job_delete`。

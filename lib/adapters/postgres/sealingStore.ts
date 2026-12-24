@@ -285,6 +285,21 @@ export class SealingStore implements SealingStoreInstance {
 				}
 				return leaves;
 			}
+			case 'migrationStagedPackage': {
+				const rows = await handle`
+					SELECT id, doc->>'stagedPackage' AS value
+					FROM ${handle(STORE_AREAS.migrationJobs)}
+					WHERE jsonb_typeof(doc->'stagedPackage') = 'string'
+				`;
+				for (const row of rows) {
+					const id = column(row, 'id');
+					const value = column(row, 'value');
+					if (id !== undefined && value) {
+						leaves.push({ target: { kind, id }, value });
+					}
+				}
+				return leaves;
+			}
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':
 			case 'instanceSigningKey':
@@ -442,6 +457,16 @@ export class SealingStore implements SealingStoreInstance {
 					SET doc = jsonb_set(doc, ARRAY[${target.field}::text], to_jsonb(${text(next)}::text))
 					WHERE id = ${target.id}
 						AND doc->>${target.field}::text = ${text(observed)}
+					RETURNING id
+				`;
+				return rows.length === 1;
+			}
+			case 'migrationStagedPackage': {
+				const rows = await handle`
+					UPDATE ${handle(STORE_AREAS.migrationJobs)}
+					SET doc = jsonb_set(doc, '{stagedPackage}', to_jsonb(${text(next)}::text))
+					WHERE id = ${target.id}
+						AND doc->>'stagedPackage' = ${text(observed)}
 					RETURNING id
 				`;
 				return rows.length === 1;

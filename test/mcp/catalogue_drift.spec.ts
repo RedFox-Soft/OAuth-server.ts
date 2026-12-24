@@ -220,6 +220,8 @@ describe('MCP tool catalogue', () => {
 			'jwks_retire',
 			'jwks_revoke',
 			'jwks_rotate',
+			'migration_job_apply',
+			'migration_job_delete',
 			'outside_authorization_server_create',
 			'outside_authorization_server_delete',
 			'outside_authorization_server_update',

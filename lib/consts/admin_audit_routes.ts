@@ -972,6 +972,30 @@ const routes = [
 		method: 'DELETE',
 		path: '/admin/api/errors',
 		targetType: 'ErrorRecord'
+	},
+	{
+		action: 'migration.job.create',
+		method: 'POST',
+		path: '/admin/api/projects/:id/migrations',
+		targetType: 'MigrationJob'
+	},
+	{
+		action: 'migration.job.acknowledge',
+		method: 'PATCH',
+		path: '/admin/api/projects/:id/migrations/:jobId/acknowledgements',
+		targetType: 'MigrationJob'
+	},
+	{
+		action: 'migration.job.apply',
+		method: 'POST',
+		path: '/admin/api/projects/:id/migrations/:jobId/apply',
+		targetType: 'MigrationJob'
+	},
+	{
+		action: 'migration.job.delete',
+		method: 'DELETE',
+		path: '/admin/api/projects/:id/migrations/:jobId',
+		targetType: 'MigrationJob'
 	}
 ] as const satisfies readonly AuditedAdminRoute[];
 

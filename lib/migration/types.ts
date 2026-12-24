@@ -327,6 +327,7 @@ export interface ApplyReport {
 	counters: Record<MigrationStage, StageCounters>;
 	rotatedSecretsFile?: string;
 	rotatedSecretsCount: number;
+	rotatedSecrets?: Record<string, string>;
 	osPermissionWarning?: string;
 	steps: DeveloperStep[];
 	failures: ApplyFailure[];

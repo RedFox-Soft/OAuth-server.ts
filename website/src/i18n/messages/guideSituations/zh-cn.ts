@@ -1,6 +1,6 @@
 import type { GuideTexts } from '../../guide-texts.ts';
 
-export const source = '2dd806a677ef';
+export const source = 'dde9385b620f';
 
 export default {
 	questions: {
@@ -1895,6 +1895,44 @@ export default {
 				'FoxAuth 会拒绝任何会导致没有超级管理员能用通行密钥登录的操作。'
 			],
 			actionLabel: '打开管理员项目的登录设置'
+		},
+		migrate: {
+			title: '将现有项目迁移到 FoxAuth',
+			sentence:
+				'将现有用户、应用、API、用户组和公钥验签密钥导出为标准迁移包，先审查试运行计划和能力清单，确认指纹后执行迁移，并在切换流量前完成就绪验证。',
+			protocol: 'Migration Bundle v1 · JWKS · 审计日志',
+			problemCaption: '缺乏计划的迁移会破坏令牌、丢失被遮蔽的密钥或遗漏账号。',
+			fixCaption: '试运行计划、如实的能力清单与 GO/NO-GO 验证。',
+			lanes: { admin: '管理员', idp: '现有 IdP', fox: 'FoxAuth' },
+			steps: [
+				{
+					label: '导出迁移包',
+					text: '运行 Keycloak、Firebase、CSV、Auth0、Cognito 或 Clerk 的只读导出器，生成 bundle.json 和 users.ndjson。'
+				},
+				{
+					label: '审查计划',
+					text: '在项目的 Migrations 标签页上传迁移包，查看能力清单、警告、阻塞项及三阶段开发者检查清单。'
+				},
+				{
+					label: '确认并执行',
+					text: '确认计划指纹后执行支持断点续传的导入；新轮换的客户端密钥仅显示一次。'
+				},
+				{
+					label: '验证切换',
+					text: '确认阻塞项完成后，FoxAuth 输出 GO 或 NO-GO 结论，并提供不含密钥的 AI 智能体切换提示词。'
+				}
+			],
+			sees: [
+				'四步迁移向导：上传与策略、计划审查、执行/续传、切换与验证',
+				'仅显示一次的新轮换客户端密钥面板，不会以可读形式存储',
+				'可直接复制的无密钥 AI 智能体切换提示词'
+			],
+			goodToKnow: [
+				'临时上传的迁移包在静态存储时会加密，并在任务完成或删除后自动清除。',
+				'新轮换的客户端密钥仅在完成响应中返回一次，请立即保存。',
+				'通过管理用 MCP 执行或删除迁移任务时，除计划指纹外还必须通过高风险二次确认门控。'
+			],
+			actionLabel: '打开项目的 Migrations 标签页'
 		}
 	}
 } satisfies GuideTexts;

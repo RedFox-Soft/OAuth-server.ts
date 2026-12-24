@@ -4,6 +4,7 @@ import {
 	PRIVATE_JWK_MEMBERS
 } from '../../consts/sealed_fields.js';
 import type { ConnectedAccountStore } from './connectedAccountStore.js';
+import type { MigrationJobStore } from './migrationJobStore.js';
 import { ROOT_KEY_OWNER } from '../../consts/key_owner.js';
 import type {
 	SealKind,
@@ -30,6 +31,7 @@ export interface MemorySealingSources {
 	keys(): BucketKeysStoreInstance;
 	smtp(): SmtpSettingsStoreInstance;
 	connectedAccounts(): ConnectedAccountStore;
+	migrationJobs(): MigrationJobStore;
 	secret(kind: SingletonSecretKind): SecretStoreInstance;
 }
 
@@ -202,6 +204,16 @@ export class SealingStore implements SealingStoreInstance {
 					}
 				}
 				return leaves;
+			case 'migrationStagedPackage':
+				for (const entry of await this.sources
+					.migrationJobs()
+					.listAllWithStagedPackage()) {
+					leaves.push({
+						target: { kind, id: entry._id },
+						value: entry.stagedPackage
+					});
+				}
+				return leaves;
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':
 			case 'instanceSigningKey':
@@ -321,6 +333,12 @@ export class SealingStore implements SealingStoreInstance {
 				if (!kept || !same(kept.tokens, observed)) return false;
 				record.kept = { ...kept, tokens: next };
 				return true;
+			}
+			case 'migrationStagedPackage': {
+				if (typeof observed !== 'string' || typeof next !== 'string') {
+					return false;
+				}
+				return this.sources.migrationJobs().sealRaw(target.id, observed, next);
 			}
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':

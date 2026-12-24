@@ -10,6 +10,9 @@ import type {
 	BucketKey,
 	BucketKeysStoreInstance,
 	ConnectedAccountStoreInstance,
+	MigrationJobPatch,
+	MigrationJobRecord,
+	MigrationJobStoreInstance,
 	ModelAdapter,
 	SecretStoreInstance,
 	SmtpSettingsStoreInstance,
@@ -887,6 +890,89 @@ export function sealedConnectedAccountStore(
 					(record) => accountTokens(record, openedText),
 					0
 				)
+		}
+	);
+}
+
+/*
+ * Seals the temporary `stagedPackage` payload on `migrationJobs` at rest (specs/152) and opens it on
+ * point reads (`findById`). List reads (`listByBucket`) keep it untouched so non-secret job summaries
+ * never decrypt staged user credentials.
+ */
+export function sealedMigrationJobStore(
+	store: MigrationJobStoreInstance
+): MigrationJobStoreInstance {
+	const sealPayload = async (
+		id: string,
+		value: string | undefined
+	): Promise<string | undefined> => {
+		if (typeof value !== 'string' || value === '') return value;
+		const target = { kind: 'migrationStagedPackage' as const, id };
+		noteReadableUnder(`migrationJobs/${id}/`);
+		return (await sealedText(value, target)) as string;
+	};
+
+	const openRecord = async (
+		record: MigrationJobRecord | null
+	): Promise<MigrationJobRecord | null> => {
+		if (!record || typeof record.stagedPackage !== 'string') return record;
+		const target = {
+			kind: 'migrationStagedPackage' as const,
+			id: record._id
+		};
+		const opened = await openedText(record.stagedPackage, target);
+		if (typeof opened === 'string') {
+			return { ...record, stagedPackage: opened };
+		}
+		const { stagedPackage: _dropped, ...rest } = record;
+		return rest;
+	};
+
+	return decorate(
+		store,
+		[
+			'create',
+			'findById',
+			'listByBucket',
+			'update',
+			'tryAcquireRunLock',
+			'delete',
+			'deleteForBucket',
+			'listAllWithStagedPackage'
+		],
+		{
+			args: {
+				create: async ([record]) => {
+					const job = record as MigrationJobRecord;
+					if (typeof job.stagedPackage !== 'string') return [job];
+					return [
+						{
+							...job,
+							stagedPackage: await sealPayload(job._id, job.stagedPackage)
+						}
+					];
+				},
+				update: async ([bucketId, jobId, patch]) => {
+					const p = patch as MigrationJobPatch;
+					if (!('stagedPackage' in p) || typeof p.stagedPackage !== 'string') {
+						return [bucketId, jobId, patch];
+					}
+					return [
+						bucketId,
+						jobId,
+						{
+							...p,
+							stagedPackage: await sealPayload(String(jobId), p.stagedPackage)
+						}
+					];
+				}
+			},
+			result: async (result, args) => {
+				if (args.length === 2 && result && !Array.isArray(result)) {
+					return openRecord(result as MigrationJobRecord);
+				}
+				return result;
+			}
 		}
 	);
 }

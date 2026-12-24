@@ -236,6 +236,12 @@ const PERMANENT = [
 	 * from, and a closed month whose figure vanished could not be counted again: its marks are gone too.
 	 */
 	'activityFigures',
+	/*
+	 * Durable project migration job records and temporary sealed staged uploads (specs/152). Removed
+	 * explicitly by operators or on project destruction, never reaped on a timer while a job might
+	 * still need resumption or cutover verification.
+	 */
+	'migrationJobs',
 	'serviceConfig',
 	USER_AREA_PREFIX
 ];

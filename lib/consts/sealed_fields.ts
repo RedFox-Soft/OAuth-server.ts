@@ -23,7 +23,8 @@ export type SealKind =
 	| 'connectedAccountToken'
 	| 'signInTokenInTransit'
 	| 'instanceSigningKey'
-	| 'foxtrustKey';
+	| 'foxtrustKey'
+	| 'migrationStagedPackage';
 
 /*
  * The server-wide secrets held one to a `serviceConfig` document by a SecretStore. The first two are regenerated when
@@ -140,6 +141,16 @@ export const SEALED_FIELDS: readonly SealedField[] = [
 		area: 'serviceConfig',
 		path: 'foxtrustKey.secret',
 		owner: 'the instance'
+	},
+	/*
+	 * Temporary validated migration upload held only while a job is planned, running, or failed so an
+	 * interrupted apply can resume without re-uploading (specs/152). Purged immediately on completion or delete.
+	 */
+	{
+		kind: 'migrationStagedPackage',
+		area: 'migrationJobs',
+		path: 'stagedPackage',
+		owner: 'a staged migration package awaiting completion'
 	}
 ];
 
@@ -224,6 +235,46 @@ export const DECLARED_PLAINTEXT: readonly { field: string; reason: string }[] =
 		{
 			field: 'publicKey',
 			reason: 'a public key: a copy grants nothing'
+		},
+		{
+			field: 'missingClientSecretPolicy',
+			reason:
+				'non-secret migration policy enum (rotate or skip) describing how unavailable client secrets are handled'
+		},
+		{
+			field: 'unsupportedPasswordPolicy',
+			reason:
+				'non-secret migration policy enum (fail or import-without-password) describing how unsupported password hashes are handled'
+		},
+		{
+			field: 'secretsUnavailable',
+			reason:
+				'non-secret integer count of applications lacking an exported secret in a migration plan summary'
+		},
+		{
+			field: 'secretsToRotate',
+			reason:
+				'non-secret integer count of applications whose secret will be rotated during migration apply'
+		},
+		{
+			field: 'rotatedSecretsCount',
+			reason:
+				'non-secret integer count of newly generated application secrets returned once on apply completion'
+		},
+		{
+			field: 'passwordHashes',
+			reason:
+				'non-secret migration capability passport entry (status and reason), never a password hash'
+		},
+		{
+			field: 'clientSecrets',
+			reason:
+				'non-secret migration capability passport entry (status and reason), never a client secret'
+		},
+		{
+			field: 'totpSecrets',
+			reason:
+				'non-secret migration capability passport entry (status and reason), never a TOTP seed'
 		}
 	];
 
@@ -259,7 +310,8 @@ export type SealTarget =
 			bucketId: string;
 			accountId: string;
 	  }
-	| { kind: 'signInTokenInTransit'; id: string; accountId: string };
+	| { kind: 'signInTokenInTransit'; id: string; accountId: string }
+	| { kind: 'migrationStagedPackage'; id: string };
 
 export const CONNECTED_ACCOUNT_TOKEN_FIELDS = [
 	'refreshToken',
@@ -303,5 +355,7 @@ export function bindingOf(target: SealTarget): string {
 			return `connectedAccounts/${target.id}/${target.field}`;
 		case 'signInTokenInTransit':
 			return `FederationState/${target.id}/${target.accountId}/kept.tokens`;
+		case 'migrationStagedPackage':
+			return `migrationJobs/${target.id}/stagedPackage`;
 	}
 }

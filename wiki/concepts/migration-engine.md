@@ -78,6 +78,26 @@ exclusively from environment variables (`AUTH0_MGMT_TOKEN`, `AWS_ACCESS_KEY_ID`/
   resolving primary email via `primary_email_address_id`, `banned || locked` → `active: false`, external
   federated accounts, and optional supported `password_digest` values.
 
+## Persistent jobs, console wizard & MCP parity (spec 152)
+
+- **Storage & sealing**: `STORE_AREAS.migrationJobs` across Memory, MongoDB, and PostgreSQL with atomic
+  CAS run locking (`tryAcquireRunLock`), bucket-destruction cleanup inside `destroyBucket`
+  (`lib/admin/buckets/destroy.ts`), and keyring sealing of temporary `stagedPackage` payloads
+  (`SealKind = 'migrationStagedPackage'`, scanned and re-sealed across all three `sealingStore` backends).
+  Purged unconditionally when `status === 'completed'` or when a job is deleted; live cutover checks use
+  the non-secret `MigrationVerifySpec` via shared `verifyAgainstTarget`.
+- **Database checkpoints & single-delivery secrets**: `DatabaseCheckpointStore`
+  (`lib/migration/db_checkpoint.ts`) plugs into Spec 149's `applyMigration`; `returnRotatedSecrets`
+  captures newly generated client secrets strictly in memory for the single completion response without
+  writing them to server disk, job records, or audit entries.
+- **Admin API & MCP**: 7 routes under `/admin/api/projects/:id/migrations` (mounted standalone via
+  `adminApiRoutes.use(migrationAdminRoutes)`, refusing `ADMIN_BUCKET_ID`, audit-first on all 4 mutating
+  routes) published 1:1 in `mcpCatalogue` as `migration_job_*` with `consequence: 'high'` two-step
+  confirmation on `migration_job_apply` and `migration_job_delete`.
+- **Console wizard, situation guide & docs**: 4-step Ant Design wizard (`BucketMigrationsPanel.tsx`)
+  with secret-free `renderCutoverPrompt` (`lib/migration/cutover_prompt.ts`), `'migrate'` situation in
+  `lib/consts/situation_guide.ts`, RU/ZH-CN texts, and EN/RU/ZH-Hans `migrate-a-project.mdx` docs.
+
 ## Related
 
 - [[signing-keys]] — `verify_only` keys and independent `MAX_VERIFICATION_KEYS = 12` limit.

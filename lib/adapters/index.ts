@@ -17,6 +17,7 @@ import {
 	BucketKeysStore as MemoryBucketKeysStore,
 	McpClientPermissionStore as MemoryMcpClientPermissionStore,
 	McpBlockedAttemptStore as MemoryMcpBlockedAttemptStore,
+	MigrationJobStore as MemoryMigrationJobStore,
 	UserBucketStore as MemoryUserBucketStore,
 	AdminSessionStore as MemoryAdminSessionStore,
 	AdminAuditStore as MemoryAdminAuditStore,
@@ -76,6 +77,8 @@ import type {
 	McpClientPermissionStoreInstance,
 	McpBlockedAttemptStoreConstructor,
 	McpBlockedAttemptStoreInstance,
+	MigrationJobStoreConstructor,
+	MigrationJobStoreInstance,
 	MigrationLeaseStoreConstructor,
 	MigrationLeaseStoreInstance,
 	SchemaMigrationStoreConstructor,
@@ -102,6 +105,7 @@ import {
 	sealedClientAdapter,
 	sealedConnectedAccountStore,
 	sealedFederationStateAdapter,
+	sealedMigrationJobStore,
 	sealedSecretStore,
 	sealedSmtpSettingsStore,
 	sealedTotpEnrollmentAdapter,
@@ -145,6 +149,8 @@ let McpClientPermissionStoreClass: McpClientPermissionStoreConstructor =
 	MemoryMcpClientPermissionStore;
 let McpBlockedAttemptStoreClass: McpBlockedAttemptStoreConstructor =
 	MemoryMcpBlockedAttemptStore;
+let MigrationJobStoreClass: MigrationJobStoreConstructor =
+	MemoryMigrationJobStore;
 let ActivityStoreClass: ActivityStoreConstructor = MemoryActivityStore;
 let BucketStoreClass: UserBucketStoreConstructor = MemoryUserBucketStore;
 let AdminSessionStoreClass: AdminSessionStoreConstructor =
@@ -183,6 +189,13 @@ let sealingStoreFactory: () => SealingStoreInstance = () =>
 			}
 			return store;
 		},
+		migrationJobs: () => {
+			const store = rawMigrationJobStore();
+			if (!(store instanceof MemoryMigrationJobStore)) {
+				throw new Error('MemorySealingStore requires MemoryMigrationJobStore');
+			}
+			return store;
+		},
 		secret: (kind) => rawSecretStores[kind]
 	});
 export let configStore: AdapterConfigStore = memoryConfig;
@@ -217,6 +230,7 @@ if (backend === 'postgres') {
 	BucketKeysStoreClass = postgres.BucketKeysStore;
 	McpClientPermissionStoreClass = postgres.McpClientPermissionStore;
 	McpBlockedAttemptStoreClass = postgres.McpBlockedAttemptStore;
+	MigrationJobStoreClass = postgres.MigrationJobStore;
 	BucketStoreClass = postgres.UserBucketStore;
 	AdminSessionStoreClass = postgres.AdminSessionStore;
 	AdminAuditStoreClass = postgres.AdminAuditStore;
@@ -262,6 +276,7 @@ if (backend === 'mongodb') {
 	BucketKeysStoreClass = mongodb.BucketKeysStore;
 	McpClientPermissionStoreClass = mongodb.McpClientPermissionStore;
 	McpBlockedAttemptStoreClass = mongodb.McpBlockedAttemptStore;
+	MigrationJobStoreClass = mongodb.MigrationJobStore;
 	BucketStoreClass = mongodb.UserBucketStore;
 	AdminSessionStoreClass = mongodb.AdminSessionStore;
 	AdminAuditStoreClass = mongodb.AdminAuditStore;
@@ -301,6 +316,13 @@ export let mcpClientPermissionStore: McpClientPermissionStoreInstance =
 	new McpClientPermissionStoreClass();
 export let mcpBlockedAttemptStore: McpBlockedAttemptStoreInstance =
 	new McpBlockedAttemptStoreClass();
+let rawMigrationJobStoreSingleton: MigrationJobStoreInstance | null = null;
+function rawMigrationJobStore(): MigrationJobStoreInstance {
+	rawMigrationJobStoreSingleton ??= new MigrationJobStoreClass();
+	return rawMigrationJobStoreSingleton;
+}
+export let migrationJobStore: MigrationJobStoreInstance =
+	sealedMigrationJobStore(rawMigrationJobStore());
 export let errorStore: ErrorStoreInstance = new ErrorStoreClass();
 /* Eagerly constructed like the stores above, because both secrets are resolved at module scope —
  * configs/application.ts for the nonce secret, configs/pairwiseSalt.ts for the salt — before any
@@ -827,5 +849,7 @@ export function resetStoresForTests(): void {
 	mcpConfirmationStore = new McpConfirmationStoreClass();
 	mcpClientPermissionStore = new McpClientPermissionStoreClass();
 	mcpBlockedAttemptStore = new McpBlockedAttemptStoreClass();
+	rawMigrationJobStoreSingleton = null;
+	migrationJobStore = sealedMigrationJobStore(rawMigrationJobStore());
 	errorStore = new ErrorStoreClass();
 }

@@ -52,6 +52,7 @@ export type PageKey =
 	| 'bucket.connectedServices'
 	| 'bucket.keys'
 	| 'bucket.activity'
+	| 'bucket.migrations'
 	| 'bucket.settings'
 	| 'groups'
 	| 'group'
@@ -315,6 +316,12 @@ export const ROUTES: readonly RouteSpec[] = [
 		pattern: ['projects', ':project', 'activity'],
 		section: 'projects',
 		area: 'Activity'
+	},
+	{
+		key: 'bucket.migrations',
+		pattern: ['projects', ':project', 'migrations'],
+		section: 'projects',
+		area: 'Migrations'
 	},
 	{
 		key: 'bucket.settings',

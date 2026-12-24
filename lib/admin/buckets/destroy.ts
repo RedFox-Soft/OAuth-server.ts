@@ -8,7 +8,8 @@ import {
 	getGroupStore,
 	getOutsideAuthorizationServerStore,
 	getPasskeyStore,
-	getUserStore
+	getUserStore,
+	migrationJobStore
 } from '../../adapters/index.js';
 import {
 	forgetAssertionUsage,
@@ -240,6 +241,8 @@ async function destroyClaimed(
 	await getPasskeyStore().removeAllIn(claimed._id);
 	/* Nor the "This wasn't me" links mailed to them: unowned so a sign-out everywhere keeps them. */
 	await forgetNotMeLinksIn(claimed._id);
+	/* Nor project migration jobs and their temporary sealed packages (specs/152). */
+	await migrationJobStore.deleteForBucket(claimed._id);
 	/* Its groups and every membership in them; nothing outside the bucket refers to either. */
 	await getBucketGroupStore().destroyByBucket(id);
 	/* The half that was missing: without this a deleted bucket left its `user_<bucket>` area behind for

@@ -108,6 +108,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
 	sentry_settings_update: {
 		enabled: false,
 		dsn: ''
+	},
+	migration_job_apply: {
+		confirmPlanHash: '0'.repeat(64)
 	}
 };
 
@@ -134,7 +137,7 @@ describe('every high-consequence tool is gated', () => {
 		 * membership is named in catalogue_drift rather than counted here.
 		 */
 		expect(HIGH.length).toBeGreaterThan(0);
-		expect(HIGH.length).toBe(56);
+		expect(HIGH.length).toBe(58);
 	});
 
 	it.each(HIGH.map((t) => [t.tool, t] as const))(

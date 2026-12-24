@@ -71,6 +71,7 @@ const BUCKET_TABS: Partial<Record<PageKey, BucketTab>> = {
 	'bucket.connectedServices': 'connectedServices',
 	'bucket.keys': 'keys',
 	'bucket.activity': 'activity',
+	'bucket.migrations': 'migrations',
 	'bucket.settings': 'settings'
 };
 
