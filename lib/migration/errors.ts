@@ -4,7 +4,11 @@ export type MigrationErrorCode =
 	| 'checkpoint_mismatch'
 	| 'forbidden_target'
 	| 'secret_file_exists'
-	| 'io_error';
+	| 'io_error'
+	| 'auth_error'
+	| 'not_found'
+	| 'network_error'
+	| 'rate_limited';
 
 export type MigrationExitCode = 1 | 2 | 3 | 4;
 

@@ -29,7 +29,7 @@ export const PRIVATE_JWK_MEMBERS = [
 export const MAX_EXTRACTOR_WARNINGS = 50;
 
 export interface ExtractionSummary {
-	source: 'keycloak' | 'firebase' | 'csv';
+	source: 'keycloak' | 'firebase' | 'csv' | 'auth0' | 'cognito' | 'clerk';
 	bundlePath: string;
 	usersPath: string;
 	userCount: number;

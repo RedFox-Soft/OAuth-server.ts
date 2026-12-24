@@ -58,6 +58,26 @@ mode on POSIX and zero datastore connection required:
   delimiter/group separator), default aliases + custom mapping, strict `verified: false` default, and
   5-family hash validation.
 
+## Read-only SaaS extractors (spec 151)
+
+Read-only API extractors share `http.ts` (native `fetch` with HTTPS-only production enforcement, loopback
+opt-in only for explicit test/emulator overrides, `redirect: 'manual'` refusing cross-origin redirects
+without forwarding credentials, bounded timeouts, and `429`/`Retry-After` + transient `5xx` + provider
+throttle retries) and `aws_sigv4.ts` (zero-dependency `AWS4-HMAC-SHA256` signer with an explicit 6-action
+read-only Cognito allowlist). CLI wrappers (`migration:extract-{auth0,cognito,clerk}`) read credentials
+exclusively from environment variables (`AUTH0_MGMT_TOKEN`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/
+`AWS_SESSION_TOKEN`, `CLERK_SECRET_KEY`) and never connect to FoxAuth's database:
+
+- **`auth0.ts`**: public JWKS (no `Authorization` header, private members stripped), skips global/system
+  clients and Auth0's Management API, detects masked secrets via `isMaskedSecret`, skips `samlp`
+  connections honestly, maps roles/memberships, preserves sole social/OIDC `identities[]`, streams paginated
+  users, and merges optional JSON/NDJSON support password-hash exports (otherwise `passwordHashes: unavailable`).
+- **`cognito.ts`**: public pool JWKS, signed read-only client/resource-server/group/user calls, skips
+  email-less/phone-only accounts honestly (`users: partial`), and always marks `passwordHashes: unavailable`.
+- **`clerk.ts`**: public JWKS, OAuth applications, organizations/memberships, paginated streaming users
+  resolving primary email via `primary_email_address_id`, `banned || locked` → `active: false`, external
+  federated accounts, and optional supported `password_digest` values.
+
 ## Related
 
 - [[signing-keys]] — `verify_only` keys and independent `MAX_VERIFICATION_KEYS = 12` limit.
