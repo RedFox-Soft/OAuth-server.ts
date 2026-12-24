@@ -240,4 +240,101 @@ describe('reference extractor and GO/NO-GO verification', () => {
 			revokedKey.checks.find((c) => c.id === 'verification-keys')?.status
 		).toBe('fail');
 	});
+
+	it('preserves public PKCE client metadata stored under snake_case keys without flagging secretUnavailable', async () => {
+		const pkgDir = path.join(tempRoot, 'foxauth-public-client');
+		const source = await getBucketStore().create({
+			name: 'Public Client Source',
+			slug: `pub-src-${crypto.randomUUID().slice(0, 8)}`,
+			ownerGroupId: 'grp-e2e'
+		});
+		const target = await getBucketStore().create({
+			name: 'Public Client Target',
+			slug: `pub-dst-${crypto.randomUUID().slice(0, 8)}`,
+			ownerGroupId: 'grp-e2e'
+		});
+		await keysFor(source);
+
+		const clientId = `spa-pub-${crypto.randomUUID().slice(0, 6)}`;
+		await importClient(
+			source,
+			{
+				clientId,
+				clientName: 'Public SPA',
+				applicationType: 'web',
+				grantTypes: ['authorization_code'],
+				redirectUris: ['https://spa.example.com/callback'],
+				postLogoutRedirectUris: ['https://spa.example.com/logout'],
+				tokenEndpointAuthMethod: 'none'
+			},
+			async () => {}
+		);
+
+		const extracted = await extractFoxAuthProject({
+			sourceBucketId: source._id,
+			outputDir: pkgDir
+		});
+		const bundle = JSON.parse(
+			await fs.readFile(extracted.bundlePath, 'utf8')
+		) as MigrationBundle;
+		const exported = bundle.clients.find((c) => c.clientId === clientId);
+		expect(exported).toBeDefined();
+		expect(exported?.tokenEndpointAuthMethod).toBe('none');
+		expect(exported?.clientName).toBe('Public SPA');
+		expect(exported?.postLogoutRedirectUris).toEqual([
+			'https://spa.example.com/logout'
+		]);
+		expect(exported?.clientSecret).toBeUndefined();
+		expect(exported?.secretUnavailable).toBeUndefined();
+
+		await deleteClientRecord(clientId);
+
+		const { plan } = await planMigration({
+			packageDir: pkgDir,
+			targetBucketId: target._id
+		});
+		expect(
+			plan.steps.some((s) => s.id === `rotate-client-secret:${clientId}`)
+		).toBe(false);
+	});
+
+	it('paginates user exports with 1-based startIndex so multi-page exports have zero duplicates or skipped rows', async () => {
+		const pkgDir = path.join(tempRoot, 'foxauth-multipage');
+		const source = await getBucketStore().create({
+			name: 'Multipage Source',
+			slug: `mp-src-${crypto.randomUUID().slice(0, 8)}`,
+			ownerGroupId: 'grp-e2e'
+		});
+		await keysFor(source);
+
+		const totalUsers = 205;
+		const store = getUserStore(source._id);
+		const expectedIds = new Set<string>();
+		for (let i = 0; i < totalUsers; i += 1) {
+			const created = await store.create(
+				`mp-${String(i).padStart(3, '0')}@example.com`,
+				'',
+				true,
+				undefined,
+				{ passwordSet: false }
+			);
+			expectedIds.add(created._id);
+		}
+
+		const extracted = await extractFoxAuthProject({
+			sourceBucketId: source._id,
+			outputDir: pkgDir
+		});
+		expect(extracted.userCount).toBe(totalUsers);
+
+		const lines = (await fs.readFile(extracted.usersPath, 'utf8'))
+			.trim()
+			.split('\n');
+		expect(lines.length).toBe(totalUsers);
+		const exportedIds = lines.map(
+			(line) => (JSON.parse(line) as { id: string }).id
+		);
+		expect(new Set(exportedIds).size).toBe(totalUsers);
+		expect(new Set(exportedIds)).toEqual(expectedIds);
+	});
 });

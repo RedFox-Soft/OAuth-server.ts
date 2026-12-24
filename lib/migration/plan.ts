@@ -13,6 +13,7 @@ import {
 	MAX_VERIFICATION_KEY_RETENTION_HOURS,
 	MIN_VERIFICATION_KEY_RETENTION_HOURS
 } from '../admin/key_lifecycle.js';
+import { toMetadata } from '../admin/clients/service.js';
 import { issuerFor } from '../configs/issuer.js';
 import { isMaskedSecret } from '../helpers/masked_secret.js';
 import { needsSecret } from '../models/client.js';
@@ -349,7 +350,7 @@ export async function planMigration(input: {
 				clientSummary.toSkip += 1;
 				continue;
 			}
-			const requiresSecret = needsSecret(client);
+			const requiresSecret = needsSecret(toMetadata(client, client.clientId));
 			const masked =
 				validation.maskedClientSecrets.includes(client.clientId) ||
 				(typeof client.clientSecret === 'string' &&

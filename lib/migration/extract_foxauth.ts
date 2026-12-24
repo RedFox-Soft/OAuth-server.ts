@@ -15,6 +15,7 @@ import { ADMIN_BUCKET_ID } from '../admin/consts.js';
 import { issuerFor } from '../configs/issuer.js';
 import { toPublicJwk } from '../configs/keystore.js';
 import { verifyPublicJWK } from '../configs/verifyJWKs.js';
+import { needsSecret } from '../models/client.js';
 import { canonicalJson, sha256Hex } from './canonical.js';
 import { MigrationError } from './errors.js';
 import type {
@@ -30,6 +31,7 @@ import type {
 } from './types.js';
 
 const USER_PAGE_SIZE = 200;
+const GROUP_PAGE_SIZE = 200;
 
 export interface ExtractFoxAuthInput {
 	sourceBucketId: string;
@@ -132,18 +134,30 @@ export async function extractFoxAuthProject(
 		}
 	);
 
-	// 3. Groups and memberships
+	// 3. Groups and memberships (1-based SCIM pagination)
 	const groupStore = getBucketGroupStore();
-	const rawGroups = await groupStore.query(
-		{ bucketId: bucket._id },
-		{ startIndex: 0, count: 1000 }
-	);
-	const groups: BundleGroup[] = rawGroups.groups.map((g) => ({
+	const allGroups: Awaited<ReturnType<typeof groupStore.query>>['groups'] = [];
+	for (let startIndex = 1; ;) {
+		const page = await groupStore.query(
+			{ bucketId: bucket._id },
+			{ startIndex, count: GROUP_PAGE_SIZE }
+		);
+		if (page.groups.length === 0) break;
+		allGroups.push(...page.groups);
+		startIndex += page.groups.length;
+		if (
+			allGroups.length >= page.totalResults ||
+			page.groups.length < GROUP_PAGE_SIZE
+		) {
+			break;
+		}
+	}
+	const groups: BundleGroup[] = allGroups.map((g) => ({
 		key: g._id,
 		displayName: g.displayName
 	}));
 	const groupMemberships: BundleGroupMembership[] = [];
-	for (const g of rawGroups.groups) {
+	for (const g of allGroups) {
 		const userIds = await groupStore.memberIds(g._id);
 		if (userIds.length > 0) {
 			groupMemberships.push({ groupKey: g._id, userIds });
@@ -180,22 +194,38 @@ export async function extractFoxAuthProject(
 	let anyClientSecretUnavailable = false;
 	const clients: BundleClient[] = rawClients.map((stored) => {
 		const authMethod =
-			typeof stored.tokenEndpointAuthMethod === 'string'
-				? stored.tokenEndpointAuthMethod
-				: 'client_secret_basic';
-		const isPublic = authMethod === 'none';
+			typeof stored.token_endpoint_auth_method === 'string'
+				? stored.token_endpoint_auth_method
+				: typeof stored.tokenEndpointAuthMethod === 'string'
+					? stored.tokenEndpointAuthMethod
+					: 'client_secret_basic';
+		const clientName =
+			typeof stored.client_name === 'string'
+				? stored.client_name
+				: typeof stored.clientName === 'string'
+					? stored.clientName
+					: undefined;
+		const postLogoutRedirectUris = Array.isArray(
+			stored.post_logout_redirect_uris
+		)
+			? [...(stored.post_logout_redirect_uris as string[])]
+			: Array.isArray(stored.postLogoutRedirectUris)
+				? [...(stored.postLogoutRedirectUris as string[])]
+				: undefined;
+		const requiresSecret = needsSecret({
+			...stored,
+			token_endpoint_auth_method: authMethod
+		});
 		const rawSecret =
 			typeof stored.clientSecret === 'string' ? stored.clientSecret : undefined;
 		const secretUnavailable =
-			!isPublic && (!includeSecrets || rawSecret === undefined);
+			requiresSecret && (!includeSecrets || rawSecret === undefined);
 		if (secretUnavailable) {
 			anyClientSecretUnavailable = true;
 		}
 		return {
 			clientId: String(stored.clientId),
-			...(typeof stored.clientName === 'string'
-				? { clientName: stored.clientName }
-				: {}),
+			...(clientName !== undefined ? { clientName } : {}),
 			...(typeof stored.applicationType === 'string'
 				? { applicationType: stored.applicationType as 'web' | 'native' }
 				: {}),
@@ -208,33 +238,29 @@ export async function extractFoxAuthProject(
 			...(Array.isArray(stored.redirectUris)
 				? { redirectUris: [...(stored.redirectUris as string[])] }
 				: {}),
-			...(Array.isArray(stored.postLogoutRedirectUris)
-				? {
-						postLogoutRedirectUris: [
-							...(stored.postLogoutRedirectUris as string[])
-						]
-					}
+			...(postLogoutRedirectUris !== undefined
+				? { postLogoutRedirectUris }
 				: {}),
 			tokenEndpointAuthMethod: authMethod,
 			...(Array.isArray(stored.corsOrigins)
 				? { corsOrigins: [...(stored.corsOrigins as string[])] }
 				: {}),
 			...(typeof stored.scope === 'string' ? { scope: stored.scope } : {}),
-			...(!isPublic && includeSecrets && rawSecret !== undefined
+			...(requiresSecret && includeSecrets && rawSecret !== undefined
 				? { clientSecret: rawSecret }
 				: {}),
 			...(secretUnavailable ? { secretUnavailable: true } : {})
 		};
 	});
 
-	// 6. Stream users page by page into users.ndjson
+	// 6. Stream users page by page into users.ndjson (1-based SCIM pagination)
 	const userStore = getUserStore(bucket._id);
 	const passkeyStore = getPasskeyStore();
 	const hash = crypto.createHash('sha256');
 	const fileHandle = await fs.open(usersPath, 'w', 0o600);
 	let userCount = 0;
 	try {
-		for (let startIndex = 0; ;) {
+		for (let startIndex = 1; ;) {
 			const page = await userStore.query(
 				{},
 				{ startIndex, count: USER_PAGE_SIZE }
@@ -247,7 +273,7 @@ export async function extractFoxAuthProject(
 					email: user.email,
 					verified: user.verified,
 					active: user.active,
-					...(user.passwordSet !== false
+					...(user.passwordSet !== false && user.password !== ''
 						? { passwordHash: user.password }
 						: {}),
 					...(user.userName !== undefined ? { userName: user.userName } : {}),
@@ -298,7 +324,12 @@ export async function extractFoxAuthProject(
 				userCount += 1;
 			}
 			startIndex += page.users.length;
-			if (startIndex >= page.totalResults) break;
+			if (
+				userCount >= page.totalResults ||
+				page.users.length < USER_PAGE_SIZE
+			) {
+				break;
+			}
 		}
 	} finally {
 		await fileHandle.close();

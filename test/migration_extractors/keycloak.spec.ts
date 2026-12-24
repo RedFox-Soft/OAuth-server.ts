@@ -357,4 +357,119 @@ describe('Keycloak realm extractor', () => {
 			plan.steps.some((s) => s.id === 'rotate-client-secret:masked-kc-app')
 		).toBe(true);
 	});
+
+	it('extracts signing keys carrying x5c/x5t/x5t#S256 metadata and skips use=enc keys cleanly', async () => {
+		const { publicKey } = await jose.generateKeyPair('RS256', {
+			modulusLength: 2048,
+			extractable: true
+		});
+		const pubJwk = await jose.exportJWK(publicKey);
+		const jwksPath = path.join(tempRoot, 'kc-realworld-jwks.json');
+		const realmPath = path.join(tempRoot, 'kc-realworld-realm.json');
+		const pkgDir = path.join(tempRoot, 'kc-realworld-pkg');
+
+		await fs.writeFile(
+			jwksPath,
+			JSON.stringify({
+				keys: [
+					{
+						...pubJwk,
+						kid: 'enc-key-1',
+						alg: 'RSA-OAEP',
+						use: 'enc',
+						x5c: ['AAAA'],
+						x5t: 'enc-thumb',
+						'x5t#S256': 'enc-thumb-256'
+					},
+					{
+						...pubJwk,
+						kid: 'sig-key-1',
+						alg: 'RS256',
+						use: 'sig',
+						x5c: ['BBBB'],
+						x5t: 'sig-thumb',
+						'x5t#S256': 'sig-thumb-256'
+					}
+				]
+			}),
+			'utf8'
+		);
+		await fs.writeFile(
+			realmPath,
+			JSON.stringify({ realm: 'realworld', clients: [], groups: [] }),
+			'utf8'
+		);
+
+		const summary = await extractKeycloakRealm({
+			inputPath: realmPath,
+			jwksPath,
+			outputDir: pkgDir,
+			sourceIssuer: 'https://sso.example.com/realms/realworld'
+		});
+		const bundle = JSON.parse(
+			await fs.readFile(summary.bundlePath, 'utf8')
+		) as MigrationBundle;
+		expect(bundle.capabilities.verificationKeys.status).toBe('complete');
+		expect(bundle.verificationKeys).toHaveLength(1);
+		const extracted = bundle.verificationKeys[0].jwk as Record<string, unknown>;
+		expect(extracted.kid).toBe('sig-key-1');
+		expect(extracted.alg).toBe('RS256');
+		expect(extracted.use).toBe('sig');
+		expect(extracted.x5c).toBeUndefined();
+		expect(extracted.x5t).toBeUndefined();
+		expect(extracted['x5t#S256']).toBeUndefined();
+	});
+
+	it('does not treat public PKCE clients as needing a rotated secret in plan or apply', async () => {
+		const realmPath = path.join(tempRoot, 'kc-public-spa.json');
+		const pkgDir = path.join(tempRoot, 'kc-public-spa-pkg');
+		await fs.writeFile(
+			realmPath,
+			JSON.stringify({
+				realm: 'spa-realm',
+				clients: [
+					{
+						clientId: 'public-spa-app',
+						publicClient: true,
+						standardFlowEnabled: true,
+						redirectUris: ['https://spa.example.com/cb']
+					}
+				],
+				groups: []
+			}),
+			'utf8'
+		);
+		await extractKeycloakRealm({
+			inputPath: realmPath,
+			outputDir: pkgDir,
+			sourceIssuer: 'https://sso.example.com/realms/spa-realm'
+		});
+		const target = await getBucketStore().create({
+			name: 'KC Public SPA Target',
+			slug: `kcspa-${crypto.randomUUID().slice(0, 8)}`,
+			ownerGroupId: 'grp-kc'
+		});
+		const { plan } = await planMigration({
+			packageDir: pkgDir,
+			targetBucketId: target._id,
+			decisions: { missingClientSecretPolicy: 'skip' }
+		});
+		expect(plan.summary.clients.secretsUnavailable).toBe(0);
+		expect(plan.summary.clients.toImport).toBe(1);
+		expect(plan.summary.clients.toSkip).toBe(0);
+		expect(
+			plan.steps.some((s) => s.id === 'rotate-client-secret:public-spa-app')
+		).toBe(false);
+
+		const applied = await applyMigration({
+			packageDir: pkgDir,
+			targetBucketId: target._id,
+			confirmPlanHash: plan.planHash,
+			jobId: 'job-kc-spa',
+			decisions: { missingClientSecretPolicy: 'skip' },
+			checkpointStore: new MemoryCheckpointStore()
+		});
+		expect(applied.counters.clients.created).toBe(1);
+		expect(applied.counters.clients.skipped).toBe(0);
+	});
 });

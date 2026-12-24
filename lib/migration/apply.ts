@@ -8,6 +8,7 @@ import {
 } from '../adapters/index.js';
 import { DuplicateEndUserError, type UserBucket } from '../adapters/types.js';
 import { recordSystemAudit } from '../admin/audit/record.js';
+import { toMetadata } from '../admin/clients/service.js';
 import { importClient } from '../admin/clients/import.js';
 import { ADMIN_BUCKET_ID } from '../admin/consts.js';
 import { importFederationProvider } from '../admin/federation/service.js';
@@ -613,7 +614,9 @@ export async function applyMigration(
 		if (!stageDone('clients')) {
 			if (inc('clients')) {
 				for (const client of bundle.clients) {
-					const requiresSecret = needsSecret(client);
+					const requiresSecret = needsSecret(
+						toMetadata(client, client.clientId)
+					);
 					const masked =
 						typeof client.clientSecret === 'string' &&
 						isMaskedSecret(client.clientSecret);

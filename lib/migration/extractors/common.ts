@@ -101,6 +101,18 @@ export function stripPrivateJwkMembers(jwk: Record<string, unknown>): {
 	return { clean, stripped };
 }
 
+const CANONICAL_PUBLIC_JWK_MEMBERS = new Set([
+	'kty',
+	'kid',
+	'use',
+	'alg',
+	'n',
+	'e',
+	'crv',
+	'x',
+	'y'
+]);
+
 export function extractPublicVerificationKey(
 	rawJwk: unknown,
 	sourceIssuer: string,
@@ -112,11 +124,26 @@ export function extractPublicVerificationKey(
 	const { clean, stripped } = stripPrivateJwkMembers(
 		rawJwk as Record<string, unknown>
 	);
-	const checked = verifyPublicJWK(clean);
+	/* Standard OIDC JWKS endpoints publish encryption keys alongside signing keys. */
+	if (clean.use === 'enc') {
+		return { stripped };
+	}
+	/*
+	 * Keep only canonical public JWK members so RFC 7517 certificate metadata (`x5c`, `x5t`,
+	 * `x5t#S256`, `x5u`, `key_ops`, `ext`) emitted by Keycloak/Auth0/Okta/Entra ID passes FoxAuth's
+	 * strict `{ additionalProperties: false }` public-JWK schema.
+	 */
+	const canonical: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(clean)) {
+		if (CANONICAL_PUBLIC_JWK_MEMBERS.has(key)) {
+			canonical[key] = value;
+		}
+	}
+	const checked = verifyPublicJWK(canonical);
 	if (!checked.ok) {
 		return {
 			stripped,
-			warning: `skipped invalid verification key (${checked.reason})`
+			warning: `skipped invalid verification key (${checked.reason}: ${checked.message})`
 		};
 	}
 	return {
