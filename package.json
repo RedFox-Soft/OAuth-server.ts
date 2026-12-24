@@ -40,6 +40,10 @@
 		"admin:password-sign-in": "bun database/admin_password_sign_in.ts",
 		"admin:replace-root-keys": "bun database/replace_root_keys.ts",
 		"keyring": "bun database/keyring.ts",
+		"migration:extract-foxauth": "bun scripts/migration/extract_foxauth.ts",
+		"migration:plan": "bun scripts/migration/plan.ts",
+		"migration:apply": "bun scripts/migration/apply.ts",
+		"migration:verify": "bun scripts/migration/verify.ts",
 		"docs:export": "bun scripts/docs_export.ts",
 		"start": "bun lib/index.ts"
 	},

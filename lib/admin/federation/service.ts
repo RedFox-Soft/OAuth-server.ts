@@ -25,6 +25,7 @@ import {
 	forgetDiscovery
 } from '../../federation/discovery.js';
 import { DEFAULT_SCOPES, SECRET_MASK } from '../../federation/consts.js';
+import { isMaskedSecret } from '../../helpers/masked_secret.js';
 import {
 	issuerForKnownProvider,
 	knownProvider,
@@ -850,4 +851,125 @@ async function assertNobodyLinked(
 			`people are linked to provider ${providerId}, so its issuer cannot change: add a new provider for the new issuer instead`
 		);
 	}
+}
+
+export interface ImportFederationProviderInput {
+	id: string;
+	displayName: string;
+	enabled?: boolean;
+	issuer: string;
+	clientId: string;
+	clientSecret?: string;
+	secretUnavailable?: boolean;
+	tenant?: string;
+	teamId?: string;
+	keyId?: string;
+	signingKey?: string;
+	signingKeyUnavailable?: boolean;
+	scopes?: string[];
+	emailTrusted?: boolean;
+	provisioning?: 'jit' | 'existing_only';
+	allowedEmailDomains?: string[];
+	emailClaim?: string;
+	acceptsGlobalTokenRevocation?: boolean;
+	acceptsBackChannelLogout?: boolean;
+	acceptsIdentityAssertions?: boolean;
+	plainAssertions?: PlainAssertionsInput;
+}
+
+/*
+ * Offline import seam for migrations (specs/149). Reuses every structural validator from `createProvider`,
+ * refuses masked placeholders, and forces `enabled: false` when required credentials are unavailable, while
+ * skipping outbound OIDC discovery and Apple assertion signing checks so air-gapped or staged imports work.
+ */
+export async function importFederationProvider(
+	bucket: UserBucket,
+	input: ImportFederationProviderInput,
+	record: () => Promise<unknown>
+): Promise<FederationProvider> {
+	if (bucket._id === ADMIN_BUCKET_ID) {
+		throw new AdminError(
+			403,
+			"the administrators' project cannot be imported into"
+		);
+	}
+	if (bucket.deletion !== undefined) {
+		throw new AdminError(409, 'this project is scheduled for deletion');
+	}
+
+	const existing = providersOf(bucket);
+	const entry = knownProviderByIssuer(input.issuer);
+	assertProviderId(input.id, existing);
+	assertIssuer(input.issuer);
+
+	if (input.clientSecret !== undefined) {
+		if (
+			input.clientSecret.trim() === '' ||
+			isMaskedSecret(input.clientSecret)
+		) {
+			throw new AdminError(
+				422,
+				'clientSecret is empty or looks like a masked placeholder',
+				{ field: 'clientSecret' }
+			);
+		}
+	}
+	if (input.signingKey !== undefined) {
+		if (input.signingKey.trim() === '' || isMaskedSecret(input.signingKey)) {
+			throw new AdminError(
+				422,
+				'signingKey is empty or looks like a masked placeholder',
+				{ field: 'signingKey' }
+			);
+		}
+	}
+
+	const needsSigningKey = entry?.credential.kind === 'signed_assertion';
+	const missingRequiredCredential = needsSigningKey
+		? input.signingKeyUnavailable === true || input.signingKey === undefined
+		: input.secretUnavailable === true || input.clientSecret === undefined;
+
+	const provider: FederationProvider = {
+		id: input.id,
+		displayName: input.displayName,
+		enabled: missingRequiredCredential ? false : (input.enabled ?? true),
+		issuer: input.issuer,
+		clientId: input.clientId,
+		...(input.clientSecret !== undefined
+			? { clientSecret: input.clientSecret }
+			: {}),
+		...(input.tenant !== undefined ? { tenant: input.tenant } : {}),
+		...(input.teamId !== undefined ? { teamId: input.teamId } : {}),
+		...(input.keyId !== undefined ? { keyId: input.keyId } : {}),
+		...(input.signingKey !== undefined ? { signingKey: input.signingKey } : {}),
+		scopes: input.scopes ?? (entry ? [...entry.scopes] : DEFAULT_SCOPES),
+		emailTrusted: input.emailTrusted ?? entry?.emailTrusted ?? false,
+		provisioning: input.provisioning ?? 'jit',
+		allowedEmailDomains: input.allowedEmailDomains ?? [],
+		emailClaim: input.emailClaim ?? entry?.emailClaim ?? 'email',
+		acceptsGlobalTokenRevocation: input.acceptsGlobalTokenRevocation ?? false,
+		acceptsBackChannelLogout: input.acceptsBackChannelLogout ?? false,
+		...(input.acceptsIdentityAssertions === true
+			? { acceptsIdentityAssertions: true }
+			: {}),
+		...(input.plainAssertions
+			? { plainAssertions: storedPlainAssertions(input.plainAssertions) }
+			: {})
+	};
+
+	assertScopes(provider.scopes, entry?.protocol.kind ?? 'oidc');
+	assertCanAcceptUpstreamSignals(provider, entry?.protocol.kind ?? 'oidc');
+	assertAssertionTrust(provider, existing, entry?.protocol.kind ?? 'oidc');
+	await assertPlainAssertions(bucket, provider.plainAssertions);
+	assertEmailDomains(provider.allowedEmailDomains);
+	if (provider.tenant) assertTenant(provider.tenant);
+	if (provider.teamId || provider.keyId) {
+		assertAppleIdentifiers(provider.teamId ?? '', provider.keyId ?? '');
+	}
+
+	await record();
+	await getBucketStore().update(bucket._id, {
+		federation: [...existing, provider]
+	});
+	return provider;
 }
