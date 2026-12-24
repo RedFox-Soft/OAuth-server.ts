@@ -11,6 +11,9 @@ const BOOLEAN_FLAGS = new Set([
 	'resume',
 	'overwrite-secrets',
 	'redact-secrets',
+	'include-system-clients',
+	'omit-passwords',
+	'generate-missing-ids',
 	'help'
 ]);
 

@@ -40,6 +40,24 @@ verification) without adding new dependencies, storage collections, or HTTP/MCP 
   structural validator from `createProvider`, refuses masked placeholders, forces `enabled: false` when
   required credentials are unavailable, and skips outbound OIDC discovery.
 
+## File-based extractors (spec 150)
+
+Offline file-to-file extractors under `lib/migration/extractors/` emit canonical v1 packages with `0o600`
+mode on POSIX and zero datastore connection required:
+
+- **`common.ts`**: `StreamingUsersWriter`, `writeBundleManifest`, `stripPrivateJwkMembers`, and
+  `loadPublicJwksFile` (private JWK fields stripped unconditionally before `verifyPublicJWK`).
+- **`keycloak.ts`**: single-file and split-directory (`*-users-*.json`) realm exports, partial UI export
+  detection (`********` / zero users), built-in system/`bearerOnly`/SAML filtering, wildcard `redirectUris`
+  filtering, canonical Argon2/PBKDF2-SHA256/512/bcrypt normalization, and standard TOTP (`HmacSHA1`, `6`,
+  `30s`) Base32 seeds.
+- **`firebase.ts`**: zero-dependency streaming JSON (`{ "users": [...] }`) / NDJSON parser, modified scrypt
+  conversion to `$firebase-scrypt$...` (requiring `hashConfig` unless `--omit-passwords`), skipping
+  anonymous/phone-only accounts honestly, and marking `federationProviders: unavailable`.
+- **`csv.ts`**: zero-dependency streaming RFC 4180 parser (BOM, CRLF/LF/CR, quoted fields, configurable
+  delimiter/group separator), default aliases + custom mapping, strict `verified: false` default, and
+  5-family hash validation.
+
 ## Related
 
 - [[signing-keys]] — `verify_only` keys and independent `MAX_VERIFICATION_KEYS = 12` limit.
