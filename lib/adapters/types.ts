@@ -1,4 +1,4 @@
-import { StoredJWK } from 'lib/configs/verifyJWKs.ts';
+import { StoredJWK, StoredPublicJWK } from 'lib/configs/verifyJWKs.ts';
 import { Type as t, type Static } from '@sinclair/typebox';
 import { FederatedIdentity, FederationProvider } from '../federation/types.js';
 import {
@@ -219,9 +219,9 @@ export type User = Static<typeof User>;
  * still does.
  */
 export class DuplicateEndUserError extends Error {
-	readonly field: 'email' | 'userName' | 'externalId';
+	readonly field: 'id' | 'email' | 'userName' | 'externalId';
 
-	constructor(field: 'email' | 'userName' | 'externalId') {
+	constructor(field: 'id' | 'email' | 'userName' | 'externalId') {
 		super(
 			field === 'email'
 				? 'User with this email already exists'
@@ -310,6 +310,9 @@ export type EndUserCreateFields = Partial<
 		| 'passwordSet'
 		/* Written atomically at passkey-only registration so the handle matches the stored passkey (specs/145). */
 		| 'webauthnUserId'
+		/* Written atomically during migration import so credentials never pass through a half-created state (specs/148). */
+		| 'federated'
+		| 'totp'
 	>
 >;
 
@@ -621,6 +624,15 @@ export interface UserStoreInstance {
 	 * external identifier.
 	 */
 	update(id: string, patch: EndUserPatch): Promise<User | null>;
+	/*
+	 * Atomically replaces `password` with `nextHash` only while the stored hash still equals `expectedHash`
+	 * (specs/148), so a transparent hash upgrade on sign-in never overwrites a concurrent password reset.
+	 */
+	compareAndSwapPassword(
+		id: string,
+		expectedHash: string,
+		nextHash: string
+	): Promise<boolean>;
 	destroy(id: string): Promise<void>;
 	/*
 	 * Destroys the area itself, called when its bucket is deleted — the half of bucket deletion that was
@@ -651,13 +663,18 @@ export const BucketKey = t.Object({
 	_id: t.String(),
 	bucketId: t.String(),
 	kid: t.String(),
-	jwk: StoredJWK,
+	jwk: t.Union([StoredJWK, StoredPublicJWK]),
 	alg: t.String(),
 	use: t.Union([t.Literal('sig'), t.Literal('enc')]),
 	state: t.Union([
 		t.Literal('published'),
 		t.Literal('signing'),
 		t.Literal('retired'),
+		/*
+		 * Imported public key used solely to verify signatures from a former issuer during a migration window
+		 * (specs/148). Never holds private material, never signs, and expires automatically at `expiresAt`.
+		 */
+		t.Literal('verify_only'),
 		/*
 		 * Revoked (specs/087): taken out of service at once because it may be compromised. Never published
 		 * again — unlike a retired key, no window keeps what it signed verifying — and kept rather than
@@ -666,7 +683,11 @@ export const BucketKey = t.Object({
 		t.Literal('revoked')
 	]),
 	createdAt: t.Date(),
-	stateChangedAt: t.Date()
+	stateChangedAt: t.Date(),
+	/* Required on `verify_only` keys (bounded 1–168 h from import, default 24 h); absent on native keys. */
+	expiresAt: t.Optional(t.Date()),
+	/* Optional informational label naming the former issuer for an imported `verify_only` key. */
+	sourceIssuer: t.Optional(t.String())
 });
 export type BucketKey = Static<typeof BucketKey>;
 export type BucketKeyState = BucketKey['state'];
@@ -2834,7 +2855,8 @@ export const Passkey = t.Object({
 		t.Literal('registration'),
 		t.Literal('recovery'),
 		t.Literal('admin_link'),
-		t.Literal('federated_mail')
+		t.Literal('federated_mail'),
+		t.Literal('migration')
 	]),
 	/* The browser and system it was made on, from closed sets: the default name, and what a mail says. */
 	createdOn: t.Object({ browser: ActivityBrowser, system: ActivitySystem }),

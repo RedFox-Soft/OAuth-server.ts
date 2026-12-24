@@ -229,7 +229,7 @@ export type UpdateClientInput = Partial<CreateClientInput>;
  * client's own validation accepts an http policy or terms link (dynamic registration may register one);
  * an administrator is held to https, the only kind the consent page ever shows.
  */
-function checkedPresentation(
+export function checkedPresentation(
 	input: UpdateClientInput
 ): string | null | undefined {
 	for (const field of ['policyUri', 'tosUri'] as const) {
@@ -256,12 +256,17 @@ function checkedPresentation(
 }
 
 // Written only once the client record is stored, so a client refused by validation gains no logo.
-async function storeLogo(clientId: string, logo: string | null | undefined) {
+export async function storeLogo(
+	clientId: string,
+	logo: string | null | undefined
+) {
 	if (logo === null) await clearLogo(clientId);
 	else if (logo !== undefined) await writeLogo(clientId, logo);
 }
 
-async function withLogo(view: AdminClientView): Promise<AdminClientView> {
+export async function withLogo(
+	view: AdminClientView
+): Promise<AdminClientView> {
 	const logo = await readLogo(view.clientId);
 	return withPaintedColour(logo ? { ...view, logo } : view);
 }
@@ -281,7 +286,7 @@ function withPaintedColour(view: AdminClientView): AdminClientView {
 		: view;
 }
 
-function generateSecret(): string {
+export function generateSecret(): string {
 	return crypto.randomBytes(48).toString('base64url');
 }
 
@@ -293,7 +298,7 @@ function responseTypesFor(grantTypes: readonly string[]): string[] {
 // attributes use canonical camelCase (redirectUris/grantTypes/…), recognized
 // metadata uses snake_case (token_endpoint_auth_method/scope/…), plus the dotted
 // `consent.require` key. Mirrors the boundary translation in actions/registration.ts.
-function toMetadata(input: CreateClientInput, clientId: string) {
+export function toMetadata(input: CreateClientInput, clientId: string) {
 	const metadata: Record<string, unknown> = {
 		clientId,
 		applicationType: input.applicationType ?? 'web',
@@ -336,7 +341,7 @@ function toMetadata(input: CreateClientInput, clientId: string) {
 }
 
 // The view is handed out, so its lists are copies rather than the frozen client's own.
-function toView(client: Client): AdminClientView {
+export function toView(client: Client): AdminClientView {
 	const primaryColor = readPrimaryColor(client.primaryColor);
 	return {
 		clientId: client.clientId,
@@ -386,7 +391,7 @@ function keyAndRequestView(client: Client): Partial<AdminClientView> {
  * as 400 in the protocol's shape: the console got no `message` to show. Re-raised here as the admin
  * plane's own refusal, which that handler stands aside for (wiki/concepts/admin-plane-error-shape.md).
  */
-async function validateAndStore(metadata: Record<string, unknown>) {
+export async function validateAndStore(metadata: Record<string, unknown>) {
 	const refused = grantRefusedToPublicClient(
 		metadata.token_endpoint_auth_method,
 		(metadata.grantTypes as string[] | undefined) ?? []

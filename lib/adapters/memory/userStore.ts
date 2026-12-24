@@ -284,6 +284,7 @@ export class UserStore implements UserStoreInstance {
 		);
 		const duplicate = this.duplicateOf(user);
 		if (duplicate) throw duplicate;
+		if (this.users.has(user._id)) throw new DuplicateEndUserError('id');
 		this.users.set(user._id, user);
 		return user;
 	}
@@ -310,6 +311,18 @@ export class UserStore implements UserStoreInstance {
 			}
 		}
 		return user;
+	}
+
+	async compareAndSwapPassword(
+		id: string,
+		expectedHash: string,
+		nextHash: string
+	): Promise<boolean> {
+		const user = this.users.get(id);
+		if (!user || user.password !== expectedHash) return false;
+		user.password = nextHash;
+		user.updatedAt = new Date();
+		return true;
 	}
 
 	async destroy(_id: string): Promise<void> {

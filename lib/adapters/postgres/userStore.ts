@@ -351,10 +351,11 @@ export class UserStore implements UserStoreInstance {
 		} catch (error) {
 			/*
 			 * A unique index refused the insert — a concurrent registration of the same address the lookup
-			 * above could not see, or a username or external identifier already held. Read back to name the
-			 * field, so no driver text naming the value travels on into the error store.
+			 * above could not see, or an id, username or external identifier already held. Read back to name
+			 * the field, so no driver text naming the value travels on into the error store.
 			 */
 			if (isUniqueViolation(error)) {
+				if (await this.find(user._id)) throw new DuplicateEndUserError('id');
 				throw (
 					(await this.duplicateFor(user._id, user)) ??
 					new DuplicateEndUserError('email')
@@ -485,6 +486,21 @@ export class UserStore implements UserStoreInstance {
 
 			throw duplicate ?? error;
 		}
+	}
+
+	async compareAndSwapPassword(
+		id: string,
+		expectedHash: string,
+		nextHash: string
+	): Promise<boolean> {
+		const handle = sql();
+		const rows = await handle`
+			UPDATE ${handle(this.area)}
+			SET doc = doc || ${{ password: nextHash, updatedAt: new Date() }}
+			WHERE id = ${id} AND doc->>'password' = ${expectedHash}
+			RETURNING id
+		`;
+		return rows.length === 1;
 	}
 
 	async destroy(_id: string): Promise<void> {

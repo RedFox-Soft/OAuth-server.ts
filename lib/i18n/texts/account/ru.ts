@@ -251,6 +251,7 @@ export const ru: AccountTexts = {
 	passkeyViaAdminLink: 'Добавлен по ссылке от администратора',
 	passkeyViaFederatedMail:
 		'Добавлен после входа через провайдера и ссылки из письма',
+	passkeyViaMigration: 'Импортирован при миграции проекта',
 	passkeyRecoveryCapped:
 		'Ограничен обычным уровнем входа до {date} UTC; войдите с другим ключом доступа, чтобы снять ограничение раньше',
 	passkeyUnconfirmed: 'Не подтверждён: работает как ваш пароль',

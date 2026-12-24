@@ -5,6 +5,7 @@ import {
 	END_USER_PASSWORD_MIN_LENGTH,
 	PASSWORD_MAX_LENGTH
 } from 'lib/consts/password_policy.js';
+import { hashPassword, verifyPassword } from 'lib/helpers/password.js';
 import {
 	bucketAtHost,
 	bucketIsScheduled,
@@ -2276,7 +2277,7 @@ export const ui = new Elysia()
 				noteGuessingFailure(request, guessingBucket);
 				return refuse();
 			}
-			const validPassword = await Bun.password.verify(
+			const { valid: validPassword, needsRehash } = await verifyPassword(
 				body.password,
 				user.password
 			);
@@ -2300,6 +2301,18 @@ export const ui = new Elysia()
 			 * by position rather than by remembering to repeat it.
 			 */
 			await clearFailures(bucketId, body.username);
+			if (needsRehash) {
+				try {
+					const upgraded = await hashPassword(body.password);
+					await userStore.compareAndSwapPassword(
+						user._id,
+						user.password,
+						upgraded
+					);
+				} catch {
+					// A transient upgrade write failure never blocks a valid sign-in; the next login retries it.
+				}
+			}
 			if (guessing.decision === 'count') noteListed(bucketId, 'rightPassword');
 			const gated = await accountGates({
 				uid,

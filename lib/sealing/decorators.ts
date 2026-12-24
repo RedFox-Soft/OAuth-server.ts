@@ -409,6 +409,31 @@ export function sealedUserStore(
 		],
 		{
 			args: {
+				create: async ([email, password, verified, id, fields, ...rest]) => {
+					if (
+						!isRecord(fields) ||
+						!isRecord(fields.totp) ||
+						!('secret' in fields.totp)
+					) {
+						return [email, password, verified, id, fields, ...rest];
+					}
+					// Allocate the id before sealing so the AAD binding matches the persisted `_id`.
+					const userId = typeof id === 'string' ? id : nanoid();
+					const target: SealTarget = {
+						kind: 'totpSecret',
+						bucketId,
+						userId
+					};
+					noteReadable(bindingOf(target));
+					return [
+						email,
+						password,
+						verified,
+						userId,
+						await withTotp(fields, target, sealedText),
+						...rest
+					];
+				},
 				update: async ([id, patch, ...rest]) => {
 					if (
 						typeof id !== 'string' ||

@@ -214,6 +214,7 @@ export const zhHans: AccountTexts = {
 	passkeyViaRecovery: '通过邮件恢复添加',
 	passkeyViaAdminLink: '通过管理员设置链接添加',
 	passkeyViaFederatedMail: '通过身份提供方登录并打开邮件链接后添加',
+	passkeyViaMigration: '在项目迁移期间导入',
 	passkeyRecoveryCapped:
 		'在 {date} UTC 之前仅限标准多因素登录；使用另一个通行密钥登录可提前解除限制',
 	passkeyUnconfirmed: '未确认：作用与您的密码相同',

@@ -257,6 +257,7 @@ export const en = {
 	passkeyViaRecovery: 'Added via email passkey recovery',
 	passkeyViaAdminLink: 'Added using an administrator setup link',
 	passkeyViaFederatedMail: 'Added after provider sign-in and an emailed link',
+	passkeyViaMigration: 'Imported during project migration',
 	passkeyRecoveryCapped:
 		'Limited to standard sign-in until {date} UTC; sign in with another passkey to lift early',
 	passkeyUnconfirmed: 'Not confirmed: works like your password',

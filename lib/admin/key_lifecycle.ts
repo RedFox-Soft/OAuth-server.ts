@@ -65,6 +65,9 @@ export interface KeyView {
 	removableAt?: Date;
 	/* When a published key stopped signing (specs/086); absent if it never signed. */
 	signedUntil?: Date;
+	/* For imported `verify_only` keys (specs/148): when the key stops verifying and its former issuer label. */
+	expiresAt?: Date;
+	sourceIssuer?: string;
 }
 
 function promotableAt(key: BucketKey): Date {
@@ -95,17 +98,30 @@ function viewOf(key: BucketKey): KeyView {
 			: {}),
 		...(key.state === 'retired'
 			? { removableAt: retiredKeyRemovableAt(key) }
+			: {}),
+		...(key.state === 'verify_only' && key.expiresAt !== undefined
+			? { expiresAt: key.expiresAt }
+			: {}),
+		...(key.state === 'verify_only' && key.sourceIssuer !== undefined
+			? { sourceIssuer: key.sourceIssuer }
 			: {})
 	};
 }
 
 /*
- * Hidden is final: a retired key past its window, and a revoked key from the moment it was revoked, is
- * served by nobody and may not come back.
+ * Hidden is final: a retired key past its window, a verify-only key past `expiresAt`, and a revoked key
+ * from the moment it was revoked, is served by nobody and may not come back.
  */
 function visible(key: BucketKey, now: number): boolean {
 	if (key.state === 'revoked') return false;
+	if (key.state === 'verify_only') {
+		return key.expiresAt !== undefined && now < key.expiresAt.getTime();
+	}
 	return key.state !== 'retired' || now < retiredKeyRemovableAt(key).getTime();
+}
+
+export function isImportedVerificationKey(key: BucketKey): boolean {
+	return key.state === 'verify_only' || key.expiresAt !== undefined;
 }
 
 /*
@@ -119,6 +135,10 @@ function visible(key: BucketKey, now: number): boolean {
  */
 export const MAX_HELD_KEYS = 12;
 export const MAX_KEYS_PER_DAY = 20;
+export const MAX_VERIFICATION_KEYS = 12;
+export const DEFAULT_VERIFICATION_KEY_RETENTION_HOURS = 24;
+export const MIN_VERIFICATION_KEY_RETENTION_HOURS = 1;
+export const MAX_VERIFICATION_KEY_RETENTION_HOURS = 168;
 const DAY_MS = 86_400_000;
 
 function assertKeyRoom(
@@ -126,7 +146,12 @@ function assertKeyRoom(
 	{ adds }: { adds: boolean }
 ): void {
 	const now = Date.now();
-	if (adds && all.filter((key) => visible(key, now)).length >= MAX_HELD_KEYS) {
+	// Imported verification keys have their own independent cap so they never block native key rotation.
+	const native = all.filter((key) => !isImportedVerificationKey(key));
+	if (
+		adds &&
+		native.filter((key) => visible(key, now)).length >= MAX_HELD_KEYS
+	) {
 		throw new KeyActionRefused(
 			409,
 			`${String(MAX_HELD_KEYS)} keys are already held: retire one before adding another`,
@@ -134,7 +159,7 @@ function assertKeyRoom(
 		);
 	}
 	if (
-		all.filter((key) => now - key.createdAt.getTime() < DAY_MS).length >=
+		native.filter((key) => now - key.createdAt.getTime() < DAY_MS).length >=
 		MAX_KEYS_PER_DAY
 	) {
 		throw new KeyActionRefused(
@@ -392,6 +417,13 @@ export async function retireKey(
 		);
 	}
 	const key = await keyOf(owner, kid);
+	if (key.state === 'verify_only') {
+		throw new KeyActionRefused(
+			409,
+			'verification-only keys expire automatically; revoke to remove immediately',
+			{ reason: 'use_revoke' }
+		);
+	}
 	if (key.state === 'signing') {
 		throw new KeyActionRefused(
 			409,

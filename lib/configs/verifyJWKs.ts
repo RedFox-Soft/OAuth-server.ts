@@ -88,6 +88,136 @@ export type UnnormalizedJWK = StaticRSAKey | StaticECKey | StaticOKPKey;
  * key set. Each key schema refuses a member it does not declare, so a store strips its own bookkeeping
  * first.
  */
+const PublicBaseKey = t.Object({
+	kid: t.Optional(t.String()),
+	kty: t.Union([t.Literal('RSA'), t.Literal('EC'), t.Literal('OKP')], {
+		error: 'only RSA, EC, or OKP keys should be part of jwks'
+	}),
+	use: t.Optional(t.Literal('sig')),
+	x5c: t.Optional(t.Array(t.String(), { minContains: 1 })),
+	key_ops: t.Optional(t.Array(t.String()))
+});
+
+export const PublicRSAKey = t.Object(
+	{
+		...PublicBaseKey.properties,
+		kty: t.Literal('RSA'),
+		alg: t.Union(RSASignAlg.map((alg) => t.Literal(alg))),
+		e: t.String(),
+		n: t.String()
+	},
+	{ additionalProperties: false }
+);
+
+export const PublicECKey = t.Object(
+	{
+		...PublicBaseKey.properties,
+		kty: t.Literal('EC'),
+		alg: t.Union(ECSignAlg.map((alg) => t.Literal(alg))),
+		crv: t.Union(ECCurves.map((c) => t.Literal(c))),
+		x: t.String(),
+		y: t.String()
+	},
+	{ additionalProperties: false }
+);
+
+export const PublicOKPKey = t.Object(
+	{
+		...PublicBaseKey.properties,
+		kty: t.Literal('OKP'),
+		alg: t.Union(OKPSignAlg.map((alg) => t.Literal(alg))),
+		crv: t.Union(OKPCurves.map((c) => t.Literal(c))),
+		x: t.String()
+	},
+	{ additionalProperties: false }
+);
+
+export const StoredPublicJWK = t.Union([
+	PublicRSAKey,
+	PublicECKey,
+	PublicOKPKey
+]);
+export type PublicUnnormalizedJWK = Static<typeof StoredPublicJWK>;
+export type NormalizedPublicJWK = PublicUnnormalizedJWK & {
+	kid: string;
+	use: 'sig';
+};
+
+const publicKtyMap = {
+	RSA: PublicRSAKey,
+	EC: PublicECKey,
+	OKP: PublicOKPKey
+};
+
+export const PRIVATE_JWK_FIELDS = [
+	'd',
+	'p',
+	'q',
+	'dp',
+	'dq',
+	'qi',
+	'oth'
+] as const;
+
+export type PublicJWKValidationResult =
+	| { ok: true; key: NormalizedPublicJWK }
+	| {
+			ok: false;
+			reason: 'private_key_forbidden' | 'invalid_public_jwk';
+			message: string;
+	  };
+
+/*
+ * Validates an imported verification-only public JWK: refuses any private component outright before
+ * checking the strict per-kty public schema, RSA strength (>= 2048 bits), and signing algorithm.
+ */
+export function verifyPublicJWK(jwk: unknown): PublicJWKValidationResult {
+	if (typeof jwk !== 'object' || jwk === null || Array.isArray(jwk)) {
+		return {
+			ok: false,
+			reason: 'invalid_public_jwk',
+			message: 'verification key must be a JWK object'
+		};
+	}
+	for (const member of PRIVATE_JWK_FIELDS) {
+		if (Object.hasOwn(jwk, member)) {
+			return {
+				ok: false,
+				reason: 'private_key_forbidden',
+				message: 'verification-only keys must not contain private key material'
+			};
+		}
+	}
+	if (!Value.Check(PublicBaseKey, jwk)) {
+		return {
+			ok: false,
+			reason: 'invalid_public_jwk',
+			message: typeboxErrorMessage(Value.Errors(PublicBaseKey, jwk).First())
+		};
+	}
+	const schema = publicKtyMap[jwk.kty];
+	if (!Value.Check(schema, jwk)) {
+		return {
+			ok: false,
+			reason: 'invalid_public_jwk',
+			message: typeboxErrorMessage(Value.Errors(schema, jwk).First())
+		};
+	}
+	if (jwk.kty === 'RSA' && Buffer.from(jwk.n, 'base64url').length < 256) {
+		return {
+			ok: false,
+			reason: 'invalid_public_jwk',
+			message: 'RSA verification key must be at least 2048 bits'
+		};
+	}
+	const normalized: NormalizedPublicJWK = {
+		...structuredClone(jwk),
+		use: 'sig',
+		kid: jwk.kid ?? calculateKid(jwk)
+	};
+	return { ok: true, key: normalized };
+}
+
 export const StoredJWK = t.Union([RSAKey, ECKey, OKPKey]);
 export type JWKS =
 	(reqProp & StaticRSAKey) | (reqProp & StaticECKey) | (reqProp & StaticOKPKey);
@@ -164,7 +294,7 @@ export function verifyJWKs(jwks: unknown): asserts jwks is { keys: JWKS[] } {
  * exported so the published-JWKS projection derives the *same* kid this normalization would, which
  * is what lets the admin API compare a raw store key against the live set by kid.
  */
-export const calculateKid = (jwk: UnnormalizedJWK) => {
+export const calculateKid = (jwk: UnnormalizedJWK | PublicUnnormalizedJWK) => {
 	let components;
 
 	switch (jwk.kty) {

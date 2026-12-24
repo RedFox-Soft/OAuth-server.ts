@@ -779,7 +779,8 @@ export interface PasskeyRowView {
 		| 'registration'
 		| 'recovery'
 		| 'admin_link'
-		| 'federated_mail';
+		| 'federated_mail'
+		| 'migration';
 	/* Made for an address the project no longer has, or refused because it may have been copied: it no longer works. */
 	mark?: 'oldAddress' | 'copied';
 	/* Made after a password alone and not yet confirmed (specs/141): it signs in as the password does. */
@@ -905,7 +906,8 @@ function passkeyRow(
 		registration: T.passkeyViaRegistration,
 		recovery: T.passkeyViaRecovery,
 		admin_link: T.passkeyViaAdminLink,
-		federated_mail: T.passkeyViaFederatedMail
+		federated_mail: T.passkeyViaFederatedMail,
+		migration: T.passkeyViaMigration
 	}[row.via];
 	const facts = [
 		text(T.passkeyCreated, { date: day(row.createdAt) }),

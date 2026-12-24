@@ -118,6 +118,9 @@ const {
 } = await import('../lib/adapters/postgres/index.js');
 const { columnFor } = await import('../lib/adapters/postgres/jsonPath.js');
 const { adapter } = await import('../lib/adapters/index.js');
+const { toPublicJwk } = await import('../lib/configs/keystore.js');
+const { verifyPublicJWK } = await import('../lib/configs/verifyJWKs.js');
+const { DuplicateEndUserError } = await import('../lib/adapters/types.js');
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -1413,6 +1416,113 @@ check(
 	"'unprovisioned-area-on-first-write' still describes what this backend does",
 	declared('unprovisioned-area-on-first-write') && refusedWrite
 );
+
+/* Spec 148: verification-only public keys, atomic user create with federated + totp, duplicate _id, password CAS. */
+{
+	const migStamp = Date.now();
+	const migBucket = `fidelity-mig-${migStamp}`;
+	const migExpires = new Date(Date.now() + 86_400_000);
+	const {
+		keys: [migMaterial]
+	} = await generateJWKS('RS256');
+	const migPubChecked = verifyPublicJWK(
+		toPublicJwk({
+			...migMaterial,
+			kid: `${migBucket}-verify-only`
+		})
+	);
+	if (!migPubChecked.ok) {
+		throw new Error(`unexpected invalid test key: ${migPubChecked.message}`);
+	}
+	const insertedKey = await bucketKeys.createIfAbsent({
+		_id: `${migBucket} #verify-only`,
+		bucketId: migBucket,
+		kid: `${migBucket}-verify-only`,
+		jwk: migPubChecked.key,
+		alg: 'RS256',
+		use: 'sig',
+		state: 'verify_only',
+		createdAt: new Date(),
+		stateChangedAt: new Date(),
+		expiresAt: migExpires,
+		sourceIssuer: 'https://legacy.example.com'
+	});
+	const readBackKey = await bucketKeys.find(
+		migBucket,
+		`${migBucket}-verify-only`
+	);
+	check(
+		'verify_only bucket key stores public JWK, expiresAt Date, and sourceIssuer',
+		insertedKey &&
+			readBackKey?.state === 'verify_only' &&
+			!('d' in readBackKey.jwk) &&
+			readBackKey.expiresAt instanceof Date &&
+			readBackKey.sourceIssuer === 'https://legacy.example.com'
+	);
+
+	const migUserId = `mig-user-${migStamp}`;
+	const migEmail = `mig-${migStamp}@fidelity.invalid`;
+	const createdUser = await runtimeUsers.create(
+		migEmail,
+		'old-hash',
+		false,
+		migUserId,
+		{
+			federated: [
+				{
+					providerId: 'legacy-idp',
+					sub: 'ext-sub-1',
+					linkedAt: new Date()
+				}
+			],
+			totp: {
+				secret: 'JBSWY3DPEHPK3PXP',
+				enrolledAt: new Date(),
+				lastStep: 0
+			}
+		}
+	);
+	check(
+		'UserStore.create persists explicit id, federated link, and totp atomically',
+		createdUser._id === migUserId &&
+			createdUser.federated?.[0]?.sub === 'ext-sub-1' &&
+			createdUser.totp?.secret === 'JBSWY3DPEHPK3PXP'
+	);
+
+	let dupIdField: string | undefined;
+	try {
+		await runtimeUsers.create(
+			`mig-dup-${migStamp}@fidelity.invalid`,
+			'h',
+			false,
+			migUserId
+		);
+	} catch (error) {
+		if (error instanceof DuplicateEndUserError) dupIdField = error.field;
+	}
+	check(
+		'UserStore.create rejects duplicate explicit id with DuplicateEndUserError(id)',
+		dupIdField === 'id',
+		`field=${String(dupIdField)}`
+	);
+
+	const swappedOk = await runtimeUsers.compareAndSwapPassword(
+		migUserId,
+		'old-hash',
+		'new-hash'
+	);
+	const swappedStale = await runtimeUsers.compareAndSwapPassword(
+		migUserId,
+		'old-hash',
+		'stale-overwrite'
+	);
+	check(
+		'UserStore.compareAndSwapPassword swaps only when expectedHash matches',
+		swappedOk &&
+			!swappedStale &&
+			(await runtimeUsers.find(migUserId))?.password === 'new-hash'
+	);
+}
 
 /* ---- 9. a server whose datastore is unreachable does not start ------------------------------ */
 

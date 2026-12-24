@@ -64,6 +64,9 @@ So:
 - `passkeysPossible` (`relying_party.ts:41`) refuses an IP-address `ISSUER` (an IP cannot be an RP ID);
   `passkeysNeedHttps` (`:50`) only warns about plain `http` outside `localhost`, so this suite's `http://e.ly` can turn
   them on.
+- **Migrated passkeys (spec 148).** `importEndUser` (`lib/end_users/import.ts`) accepts passkey records only when
+  their stored `rpId` matches `relyingPartyOf(bucket).rpId`, marks them `createdVia: 'migration'` (labelled in EN,
+  RU, and ZH-Hans account texts), and rolls back created passkeys if a later insert in the same import collides.
 
 `Permissions-Policy` grants `publickey-credentials-create=(self)` and `publickey-credentials-get=(self)` on every
 response (`lib/plugins/securityHeaders.ts:109`); `frame-ancestors 'none'` keeps the pages out of any frame, and the

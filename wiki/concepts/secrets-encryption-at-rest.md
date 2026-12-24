@@ -69,7 +69,9 @@ suite runs over sealed storage, because `test/test_helper.ts` sets a fixed keyri
 **A delegate, not a Proxy** (`lib/sealing/decorators.ts:41`). Bun's `spyOn` on a Proxy installs a spy that the
 get trap never returns, so `spyOn(store, 'update')` silently stopped counting. The decorated object has its own
 methods instead, and each looks the store's method up at call time, so a spy on either object is the one that
-runs.
+runs. Since spec 148, `sealedUserStore` also seals `totp.secret` in `args.create` (allocating `userId` when
+omitted and passing it to `store.create` as the fourth argument), so atomic end-user imports with TOTP never
+write a plaintext secret.
 
 ## An unreadable value is absent, never a placeholder (`lib/sealing/decorators.ts:131`)
 

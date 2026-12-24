@@ -13,6 +13,7 @@ import { ROOT_KEY_OWNER } from '../consts/key_owner.js';
 import { sl1 } from '../sl1/rules.js';
 import { SL1_DEFAULT_SIGNING_ALGORITHM } from '../consts/sl1.js';
 import { unreadableFieldsOf } from '../sealing/decorators.js';
+import type { UnnormalizedJWK } from '../configs/verifyJWKs.js';
 
 /*
  * The keys each issuer signs, verifies and decrypts with.
@@ -82,7 +83,14 @@ export function retiredKeyRemovableAt(key: BucketKey): Date {
 /* A revoked key has no window: it may be compromised, so nothing it signed may verify again. */
 function stillPublished(key: BucketKey, now: number): boolean {
 	if (key.state === 'revoked') return false;
+	if (key.state === 'verify_only') {
+		return key.expiresAt !== undefined && now < key.expiresAt.getTime();
+	}
 	return key.state !== 'retired' || now < retiredKeyRemovableAt(key).getTime();
+}
+
+function hasPrivateMaterial(jwk: BucketKey['jwk']): jwk is UnnormalizedJWK {
+	return 'd' in jwk;
 }
 
 function storeOf(keys: readonly BucketKey[]): KeyStore {
@@ -219,7 +227,8 @@ async function load(ownerId: string, ensure: () => Promise<void>) {
 
 	const store = getBucketKeysStore();
 	let records = await store.listByBucket(ownerId);
-	if (records.length === 0) {
+	// Importing a verification-only key before the bucket's first sign-in must not suppress creating its own signer.
+	if (!records.some((key) => key.state !== 'verify_only')) {
 		await ensure();
 		records = await store.listByBucket(ownerId);
 	}
@@ -251,9 +260,11 @@ export async function rootKeys(): Promise<IssuerKeys> {
 				.filter(
 					(key) =>
 						stillPublished(key, now) &&
+						key.state !== 'verify_only' &&
 						(key.use === 'enc' || key.state === 'signing')
 				)
 				.map((key) => structuredClone(key.jwk))
+				.filter(hasPrivateMaterial)
 		);
 	}
 	return keys;

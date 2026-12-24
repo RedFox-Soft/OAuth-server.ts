@@ -46,6 +46,7 @@ function duplicateFrom(error: unknown): DuplicateEndUserError | null {
 		'keyPattern' in error && typeof error.keyPattern === 'object'
 			? Object.keys(error.keyPattern ?? {})
 			: [];
+	if (pattern.includes('_id')) return new DuplicateEndUserError('id');
 	for (const key of ['email', 'userNameKey', 'externalIdKey'] as const) {
 		if (pattern.includes(key))
 			return new DuplicateEndUserError(FIELD_OF_KEY[key]);
@@ -397,6 +398,20 @@ export class UserStore implements UserStoreInstance {
 			if (duplicate) throw duplicate;
 			throw error;
 		}
+	}
+
+	async compareAndSwapPassword(
+		id: string,
+		expectedHash: string,
+		nextHash: string
+	): Promise<boolean> {
+		const result = await db
+			.collection<User>(this.collectionName)
+			.updateOne(
+				{ _id: id, password: expectedHash },
+				{ $set: { password: nextHash, updatedAt: new Date() } }
+			);
+		return result.modifiedCount === 1;
 	}
 
 	async destroy(_id: string): Promise<void> {

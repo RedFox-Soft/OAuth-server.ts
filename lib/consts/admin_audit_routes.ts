@@ -991,6 +991,8 @@ export const auditedAdminRoutes: readonly AuditedAdminRoute[] = routes;
 const nonRouteActions = [
 	{ action: 'admin.register', targetType: 'AdminUser' },
 	{ action: 'admin.passwordsignin.restore', targetType: 'UserBucket' },
+	/* Importing a verification-only public key for a migration window (specs/148); no HTTP route yet. */
+	{ action: 'bucket.key.import', targetType: 'UserBucket' },
 	/* A person connecting their own account from the account page (specs/117); no admin route does this. */
 	{ action: 'connected.account.connect', targetType: 'EndUser' },
 	/* A person letting an application use one of their accounts, or withdrawing it (specs/118); the account page only. */

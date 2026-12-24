@@ -119,6 +119,19 @@ audience depends on.)
 the store keeps a derived key (`lib/adapters/end_user_keys.ts`) that the unique indexes hold
 (`lib/consts/storage_inventory.ts:287-288`):
 
+## Migration import and password hash upgrades (spec 148)
+
+`importEndUser` (`lib/end_users/import.ts`) creates an account atomically with its preserved `sub` (`_id`),
+`federated` links, and sealed `totp` secret in a single `UserStore.create` insert (widened `EndUserCreateFields`),
+rejecting duplicate explicit ids as `DuplicateEndUserError('id')` and refusing `ADMIN_BUCKET_ID` or
+scheduled-deletion projects. `verified` defaults to `false` unless explicitly `true`, and accounts imported
+without a `passwordHash` are marked `passwordSet: false`. `verifyPassword` (`lib/helpers/password.ts`) verifies
+five modern hash families (`argon2`, `bcrypt`, `pbkdf2-sha256/512`, `scrypt`, `firebase-scrypt`) with canonical
+lowercase PHC strings and DoS cost bounds, rejecting weak legacy hashes (`md5`, `sha1`, raw `sha256`/`sha512`).
+On first valid password sign-in, non-native hashes transparently upgrade to native Argon2id via
+`UserStoreInstance.compareAndSwapPassword` so a concurrent reset is never overwritten and a transient write
+failure never fails the sign-in.
+
 - `userNameKey` — NFC-normalised lowercase. A collation would behave differently on MongoDB and PostgreSQL
   and need a divergence entry; a stored key is plain equality on both.
 - `externalIdKey` — `` `${provisionedBy}:${externalId}` ``. The obvious compound `{ provisionedBy,

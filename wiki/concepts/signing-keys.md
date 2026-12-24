@@ -98,6 +98,17 @@ cross-instance messaging and the TTL is how far another instance can lag:
 - A retired key stays published for a day (`RETIRED_KEY_LIFETIME_SECONDS`, `:43`, the longest a signed
   artefact lives) and is then **hidden, not deleted**: absent from `/jwks`, the view and every
   verification, its record kept, 404 to every operation.
+- **Imported public verification-only keys (`verify_only`, spec 148).** `importVerificationKey`
+  (`lib/keys/verification_import.ts`) accepts public-only RSA (≥ 2048-bit), EC, or OKP JWKs
+  (`StoredPublicJWK` / `verifyPublicJWK`, rejecting every private member) for addressable non-admin
+  projects only. They never sign, decrypt, or enter `rootKeys()`'s mirror; they are capped independently
+  at `MAX_VERIFICATION_KEYS = 12` so native signing capacity (`MAX_HELD_KEYS`, `MAX_KEYS_PER_DAY`) is
+  untouched, cannot be promoted or retired (`use_revoke`), expire automatically at `expiresAt`
+  (1–168 h, default 24 h), and revoke immediately without generating a replacement signer.
+  `load()` in `lib/keys/issuer_keys.ts` checks `!records.some((key) => key.state !== 'verify_only')`
+  so importing a verification key into a fresh addressable project never suppresses creation of its
+  initial signing key. `KeyVerb` excludes `'import'` because root key owners widen it to `jwks.${verb}`;
+  imported keys audit directly as `bucket.key.import`.
 
 None of it needs a restart. All three are audit-first — see [[admin-audit-trail]].
 

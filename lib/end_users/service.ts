@@ -69,11 +69,11 @@ export interface UpdateRecordDetail {
 }
 
 export class EndUserError extends Error {
-	readonly status: 404 | 409 | 422;
+	readonly status: 403 | 404 | 409 | 422;
 	/* The input field the refusal is about, when one field is the whole reason — so a form can mark it. */
 	readonly field?: string;
 
-	constructor(status: 404 | 409 | 422, message: string, field?: string) {
+	constructor(status: 403 | 404 | 409 | 422, message: string, field?: string) {
 		super(message);
 		this.name = 'EndUserError';
 		this.status = status;

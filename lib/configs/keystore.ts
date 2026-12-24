@@ -1,6 +1,10 @@
 import KeyStore from '../helpers/keystore.js';
 import { signingAlgs } from './jwaConsts.js';
-import { calculateKid, type UnnormalizedJWK } from './verifyJWKs.js';
+import {
+	calculateKid,
+	type PublicUnnormalizedJWK,
+	type UnnormalizedJWK
+} from './verifyJWKs.js';
 
 /*
  * A mirror of the root issuer's signing and decryption keys, for the readers that need them
@@ -52,7 +56,9 @@ const SIG_ALGS = new Set<string>(signingAlgs);
  * normalization uses, so both derive the same value), and `use` from `alg` (which every key schema
  * requires, so it is always available to infer from).
  */
-export function toPublicJwk(key: UnnormalizedJWK): PublicJWK {
+export function toPublicJwk(
+	key: UnnormalizedJWK | PublicUnnormalizedJWK
+): PublicJWK {
 	const common = {
 		kid: key.kid ?? calculateKid(key),
 		alg: key.alg,
