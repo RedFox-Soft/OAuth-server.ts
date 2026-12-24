@@ -717,11 +717,16 @@ function countOf(n: number, noun: string): string {
 function presentBucket<
 	T extends Pick<
 		UserBucket,
-		'_id' | 'federation' | 'deletion' | 'ownerGroupId' | 'proxyKeys'
+		| '_id'
+		| 'federation'
+		| 'deletion'
+		| 'ownerGroupId'
+		| 'proxyKeys'
+		| 'lazyPasswordMigration'
 	>
 >(
 	bucket: T
-): Omit<T, 'ownerGroupId' | 'proxyKeys'> & {
+): Omit<T, 'ownerGroupId' | 'proxyKeys' | 'lazyPasswordMigration'> & {
 	ownerTeamId: string;
 	reserved?: 'administrators';
 } {
@@ -735,9 +740,11 @@ function presentBucket<
 			: bucket;
 	/* The edge calls the owning group a team (specs/100); storage keeps `ownerGroupId`. */
 	/* The proxy keys' digests are only ever compared by the check; no view of the project carries them (specs/124). */
+	/* The lazy password migration profile is exposed only through its dedicated redacted route (specs/153). */
 	const {
 		ownerGroupId,
 		proxyKeys: _proxyKeys,
+		lazyPasswordMigration: _lazyPasswordMigration,
 		...shown
 	} = withoutPurgeClaim(marked);
 	const project = { ...shown, ownerTeamId: ownerGroupId };

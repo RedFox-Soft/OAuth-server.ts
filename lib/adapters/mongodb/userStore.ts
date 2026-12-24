@@ -414,6 +414,61 @@ export class UserStore implements UserStoreInstance {
 		return result.modifiedCount === 1;
 	}
 
+	async completeLazyPasswordUpgrade(
+		id: string,
+		expectedHash: string,
+		nextHash: string,
+		migratedAt: Date = new Date()
+	): Promise<boolean> {
+		const result = await db.collection<User>(this.collectionName).updateOne(
+			{ _id: id, password: expectedHash, lazyPasswordPending: true },
+			{
+				$set: {
+					password: nextHash,
+					passwordSet: true,
+					lazyPasswordMigratedAt: migratedAt,
+					updatedAt: new Date()
+				},
+				$unset: { lazyPasswordPending: '' }
+			}
+		);
+		return result.modifiedCount === 1;
+	}
+
+	async countLazyPasswordMigration(): Promise<{
+		pending: number;
+		migrated: number;
+	}> {
+		const collection = db.collection<User>(this.collectionName);
+		const [pending, migrated] = await Promise.all([
+			collection.countDocuments({ lazyPasswordPending: true }),
+			collection.countDocuments({ lazyPasswordMigratedAt: { $exists: true } })
+		]);
+		return { pending, migrated };
+	}
+
+	async listLazyPasswordPending(limit: number): Promise<User[]> {
+		if (limit <= 0) return [];
+		const found = await db
+			.collection<User>(this.collectionName)
+			.find({ lazyPasswordPending: true })
+			.sort({ _id: 1 })
+			.limit(limit)
+			.toArray();
+		return found.map((user) => documentOf(this.collectionName, User, user));
+	}
+
+	async clearLazyPasswordPending(): Promise<number> {
+		const result = await db.collection<User>(this.collectionName).updateMany(
+			{ lazyPasswordPending: true },
+			{
+				$unset: { lazyPasswordPending: '' },
+				$set: { updatedAt: new Date() }
+			}
+		);
+		return result.modifiedCount;
+	}
+
 	async destroy(_id: string): Promise<void> {
 		await db.collection<User>(this.collectionName).deleteOne({ _id });
 	}

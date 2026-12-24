@@ -24,7 +24,8 @@ export type SealKind =
 	| 'signInTokenInTransit'
 	| 'instanceSigningKey'
 	| 'foxtrustKey'
-	| 'migrationStagedPackage';
+	| 'migrationStagedPackage'
+	| 'lazyMigrationSecret';
 
 /*
  * The server-wide secrets held one to a `serviceConfig` document by a SecretStore. The first two are regenerated when
@@ -151,6 +152,16 @@ export const SEALED_FIELDS: readonly SealedField[] = [
 		area: 'migrationJobs',
 		path: 'stagedPackage',
 		owner: 'a staged migration package awaiting completion'
+	},
+	/*
+	 * Unified credential leaf for a project's pre-seeded lazy password migration connector (specs/153):
+	 * holds Cognito clientSecret, Auth0/OIDC clientSecret, or signed webhook signingSecret.
+	 */
+	{
+		kind: 'lazyMigrationSecret',
+		area: 'userBuckets',
+		path: 'lazyPasswordMigration.connectorSecret',
+		owner: 'a lazy password migration connector of a project'
 	}
 ];
 
@@ -275,6 +286,21 @@ export const DECLARED_PLAINTEXT: readonly { field: string; reason: string }[] =
 			field: 'totpSecrets',
 			reason:
 				'non-secret migration capability passport entry (status and reason), never a TOTP seed'
+		},
+		{
+			field: 'lazyPasswordMigration',
+			reason:
+				'non-secret lazy password connector configuration on a project; its credential leaf connectorSecret is sealed separately under lazyMigrationSecret'
+		},
+		{
+			field: 'lazyPasswordPending',
+			reason:
+				'boolean marker flag indicating a pre-seeded account awaits first legacy password verification, never a password'
+		},
+		{
+			field: 'lazyPasswordMigratedAt',
+			reason:
+				'timestamp recording when a pre-seeded account transitioned to a native password, never a password'
 		}
 	];
 
@@ -311,7 +337,8 @@ export type SealTarget =
 			accountId: string;
 	  }
 	| { kind: 'signInTokenInTransit'; id: string; accountId: string }
-	| { kind: 'migrationStagedPackage'; id: string };
+	| { kind: 'migrationStagedPackage'; id: string }
+	| { kind: 'lazyMigrationSecret'; bucketId: string };
 
 export const CONNECTED_ACCOUNT_TOKEN_FIELDS = [
 	'refreshToken',
@@ -357,5 +384,7 @@ export function bindingOf(target: SealTarget): string {
 			return `FederationState/${target.id}/${target.accountId}/kept.tokens`;
 		case 'migrationStagedPackage':
 			return `migrationJobs/${target.id}/stagedPackage`;
+		case 'lazyMigrationSecret':
+			return `userBuckets/${target.bucketId}/lazyPasswordMigration.connectorSecret`;
 	}
 }

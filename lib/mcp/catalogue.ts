@@ -92,8 +92,11 @@ import {
 import {
 	AcknowledgeStepsBody,
 	ApplyMigrationJobBody,
+	ConfigureLazyPasswordBody,
 	CreateMigrationJobBody,
-	MigrationJobListQuery
+	FinalizeLazyPasswordBody,
+	MigrationJobListQuery,
+	ToggleLazyPasswordBody
 } from '../admin/migrations/schema.js';
 
 /*
@@ -2686,6 +2689,71 @@ const catalogue = [
 		pathParams: ['id', 'jobId'],
 		summary:
 			'Delete a non-running migration job and purge any temporary staged package payload while preserving imported project records and immutable audit entries.'
+	},
+	{
+		tool: 'migration_lazy_status',
+		method: 'GET',
+		path: '/admin/api/projects/:id/migrations/lazy-password',
+		action: null,
+		consequence: 'read',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: null,
+		pathParams: ['id'],
+		summary:
+			'Read the project’s redacted lazy password migration connector profile (hasSecret flag only), live pending/migrated account counts, and mail/password-login readiness.'
+	},
+	{
+		tool: 'migration_lazy_configure',
+		method: 'PUT',
+		path: '/admin/api/projects/:id/migrations/lazy-password',
+		action: 'migration.lazy.configure',
+		consequence: 'ordinary',
+		superAdminOnly: false,
+		bodySchema: ConfigureLazyPasswordBody,
+		querySchema: null,
+		pathParams: ['id'],
+		summary:
+			'Create or update a project’s lazy password verification connector (AWS Cognito, Auth0/OIDC credential endpoint, or signed HTTPS webhook). Secrets are sealed at rest and never echoed.'
+	},
+	{
+		tool: 'migration_lazy_toggle',
+		method: 'PATCH',
+		path: '/admin/api/projects/:id/migrations/lazy-password/state',
+		action: 'migration.lazy.toggle',
+		consequence: 'ordinary',
+		superAdminOnly: false,
+		bodySchema: ToggleLazyPasswordBody,
+		querySchema: null,
+		pathParams: ['id'],
+		summary:
+			'Pause or resume a project’s configured lazy password verification connector without deleting its configuration, secrets, or pending user markers.'
+	},
+	{
+		tool: 'migration_lazy_delete',
+		method: 'DELETE',
+		path: '/admin/api/projects/:id/migrations/lazy-password',
+		action: 'migration.lazy.delete',
+		consequence: 'high',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: null,
+		pathParams: ['id'],
+		summary:
+			'Delete a project’s lazy password verification connector and its sealed secret while keeping pending user markers intact.'
+	},
+	{
+		tool: 'migration_lazy_finalize',
+		method: 'POST',
+		path: '/admin/api/projects/:id/migrations/lazy-password/finalize',
+		action: 'migration.lazy.finalize',
+		consequence: 'high',
+		superAdminOnly: false,
+		bodySchema: FinalizeLazyPasswordBody,
+		querySchema: null,
+		pathParams: ['id'],
+		summary:
+			'Decommission lazy password migration for a project: remove the connector and sealed secret, optionally send bounded password-setup emails to eligible pending users, and clear all remaining pending markers.'
 	}
 ] as const satisfies readonly McpTool[];
 

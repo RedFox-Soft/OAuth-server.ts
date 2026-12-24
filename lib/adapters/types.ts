@@ -209,7 +209,11 @@ export const User = t.Object({
 	 * links for seven days after a change so an email swap and passkey enrollment cannot happen in the same window.
 	 * Stripped from administrative reads by `presentUser`.
 	 */
-	emailChangedAt: t.Optional(t.Date())
+	emailChangedAt: t.Optional(t.Date()),
+	/* Present (literal true) only on pre-seeded accounts awaiting first legacy password verification (specs/153). */
+	lazyPasswordPending: t.Optional(t.Literal(true)),
+	/* Set when a pending account completes lazy sign-in or password reset; preserved on finalization (specs/153). */
+	lazyPasswordMigratedAt: t.Optional(t.Date())
 });
 export type User = Static<typeof User>;
 
@@ -313,6 +317,9 @@ export type EndUserCreateFields = Partial<
 		/* Written atomically during migration import so credentials never pass through a half-created state (specs/148). */
 		| 'federated'
 		| 'totp'
+		/* Pre-seeded lazy password migration marker (specs/153). */
+		| 'lazyPasswordPending'
+		| 'lazyPasswordMigratedAt'
 	>
 >;
 
@@ -346,6 +353,9 @@ export type EndUserPatch = Partial<
 		| 'passkeyPrompt'
 		/* Recorded whenever the account's email address changes (specs/145). */
 		| 'emailChangedAt'
+		/* Pre-seeded lazy password migration state (specs/153). */
+		| 'lazyPasswordPending'
+		| 'lazyPasswordMigratedAt'
 	>
 >;
 
@@ -633,6 +643,23 @@ export interface UserStoreInstance {
 		expectedHash: string,
 		nextHash: string
 	): Promise<boolean>;
+	/*
+	 * Atomically promotes a pending user to a native password hash only while the stored hash still equals
+	 * `expectedHash` AND `lazyPasswordPending === true` (specs/153), so a concurrent password reset is never
+	 * overwritten by a stale legacy verification.
+	 */
+	completeLazyPasswordUpgrade(
+		id: string,
+		expectedHash: string,
+		nextHash: string,
+		migratedAt?: Date
+	): Promise<boolean>;
+	/* Live pending and migrated counts for this bucket (specs/153). */
+	countLazyPasswordMigration(): Promise<{ pending: number; migrated: number }>;
+	/* Up to `limit` accounts currently marked `lazyPasswordPending === true`, ordered by `_id` (specs/153). */
+	listLazyPasswordPending(limit: number): Promise<User[]>;
+	/* Clears `lazyPasswordPending` from all accounts in this bucket; returns the number modified (specs/153). */
+	clearLazyPasswordPending(): Promise<number>;
 	destroy(id: string): Promise<void>;
 	/*
 	 * Destroys the area itself, called when its bucket is deleted — the half of bucket deletion that was
@@ -3245,6 +3272,73 @@ export const PasswordGuessingSetting = t.Object(
 );
 export type PasswordGuessingSetting = Static<typeof PasswordGuessingSetting>;
 
+export const LazyMigrationConnectorType = t.Union([
+	t.Literal('cognito'),
+	t.Literal('oidc_password'),
+	t.Literal('webhook')
+]);
+export type LazyMigrationConnectorType = Static<
+	typeof LazyMigrationConnectorType
+>;
+
+export const LazyMigrationHealthCategory = t.Union([
+	t.Literal('ok'),
+	t.Literal('auth_failed'),
+	t.Literal('rate_limited'),
+	t.Literal('timeout'),
+	t.Literal('upstream_error'),
+	t.Literal('blocked_address'),
+	t.Literal('invalid_response')
+]);
+export type LazyMigrationHealthCategory = Static<
+	typeof LazyMigrationHealthCategory
+>;
+
+export const LazyMigrationHealth = t.Object(
+	{
+		category: LazyMigrationHealthCategory,
+		at: t.Date()
+	},
+	{ additionalProperties: false }
+);
+export type LazyMigrationHealth = Static<typeof LazyMigrationHealth>;
+
+/*
+ * Embedded lazy password verification profile for pre-seeded migrations (specs/153).
+ * `connectorSecret` is a single unified leaf sealed under `lazyMigrationSecret`.
+ */
+export const LazyPasswordMigrationProfile = t.Object(
+	{
+		type: LazyMigrationConnectorType,
+		enabled: t.Boolean(),
+		timeoutMs: t.Number({ minimum: 1000, maximum: 15000, multipleOf: 1 }),
+		targetCutoverAt: t.Optional(t.Date()),
+		connectorSecret: t.Optional(t.String()),
+		cognitoRegion: t.Optional(t.String()),
+		cognitoUserPoolId: t.Optional(t.String()),
+		cognitoClientId: t.Optional(t.String()),
+		oidcTokenEndpoint: t.Optional(t.String()),
+		oidcClientId: t.Optional(t.String()),
+		oidcGrantType: t.Optional(
+			t.Union([
+				t.Literal('password'),
+				t.Literal('http://auth0.com/oauth/grant-type/password-realm')
+			])
+		),
+		oidcRealm: t.Optional(t.String()),
+		oidcAudience: t.Optional(t.String()),
+		oidcScope: t.Optional(t.String()),
+		webhookUrl: t.Optional(t.String()),
+		lastHealth: t.Optional(LazyMigrationHealth),
+		createdAt: t.Date(),
+		updatedAt: t.Date()
+	},
+	{ additionalProperties: false }
+);
+export type LazyPasswordMigrationProfile = Static<
+	typeof LazyPasswordMigrationProfile
+>;
+
 export const UserBucket = t.Object({
 	_id: t.String(),
 	name: t.String(),
@@ -3451,6 +3545,11 @@ export const UserBucket = t.Object({
 	 * Absent means off; refused on the administrators' project and on any project with SCIM provisioning.
 	 */
 	passkeyForFederated: t.Optional(t.Boolean()),
+	/*
+	 * Single optional lazy password verification connector for pre-seeded migrations (specs/153).
+	 * Stripped from `presentBucket` so only dedicated lazy-migration routes return a redacted view.
+	 */
+	lazyPasswordMigration: t.Optional(LazyPasswordMigrationProfile),
 	createdAt: t.Date(),
 	updatedAt: t.Date()
 });
@@ -3548,9 +3647,18 @@ export interface UserBucketStoreInstance {
 				| 'passkeyRecovery'
 				| 'passkeyRequired'
 				| 'passkeyForFederated'
+				| 'lazyPasswordMigration'
 			>
 		>
 	): Promise<UserBucket | null>;
+	/*
+	 * Updates only `lazyPasswordMigration.lastHealth` when the profile still exists (specs/153).
+	 * Never creates or resurrects a finalized or deleted profile.
+	 */
+	updateLazyMigrationHealth(
+		bucketId: string,
+		health: LazyMigrationHealth
+	): Promise<boolean>;
 	/*
 	 * Puts a bucket on a plan, and is not part of `update` for the reason `setAddress` is not: the plan decides what
 	 * the bucket's administrators may create, so it is changed by a super administrator through its own route and

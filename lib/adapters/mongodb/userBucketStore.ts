@@ -7,6 +7,7 @@ import {
 	UserBucket,
 	type BucketAddressWrite,
 	type BucketDeletion,
+	type LazyMigrationHealth,
 	type UserBucketStoreInstance
 } from '../types.js';
 import type { FederationProvider } from '../../federation/types.js';
@@ -225,6 +226,7 @@ export class UserBucketStore implements UserBucketStoreInstance {
 				| 'passkeyLogin'
 				| 'passkeyOffer'
 				| 'consolePasskeyRequired'
+				| 'lazyPasswordMigration'
 			>
 		>
 	): Promise<UserBucket | null> {
@@ -336,6 +338,17 @@ export class UserBucketStore implements UserBucketStoreInstance {
 			{ _id: id, 'deletion.purge.claimedUntil': until },
 			{ $set: { 'deletion.purge.claimedUntil': new Date(0) } }
 		);
+	}
+
+	async updateLazyMigrationHealth(
+		bucketId: string,
+		health: LazyMigrationHealth
+	): Promise<boolean> {
+		const result = await this.collection.updateOne(
+			{ _id: bucketId, lazyPasswordMigration: { $exists: true } },
+			{ $set: { 'lazyPasswordMigration.lastHealth': health } }
+		);
+		return result.matchedCount === 1;
 	}
 
 	async destroy(id: string): Promise<void> {

@@ -123,6 +123,8 @@ export interface MigrationUserRecord {
 	verified?: boolean;
 	active?: boolean;
 	passwordHash?: string;
+	/* Explicit opt-in/opt-out for pre-seeded lazy password migration (specs/153). */
+	lazyPasswordEligible?: boolean;
 	userName?: string;
 	profile?: EndUserProfile;
 	claims?: Record<string, unknown>;
@@ -148,6 +150,8 @@ export interface MigrationDecisions {
 	unsupportedPasswordPolicy: 'fail' | 'import-without-password';
 	passkeyMismatchPolicy: 'block' | 'skip-mismatched';
 	verificationKeyRetentionHours: number;
+	/* Marks imported password-less users for lazy password verification (specs/153). */
+	markPasswordlessForLazyMigration: boolean;
 	/* Excluded from planHash so acknowledging before_cutover steps after planning keeps the fingerprint valid. */
 	acknowledgedSteps: string[];
 }
@@ -159,6 +163,7 @@ export const DEFAULT_MIGRATION_DECISIONS: MigrationDecisions = {
 	unsupportedPasswordPolicy: 'fail',
 	passkeyMismatchPolicy: 'block',
 	verificationKeyRetentionHours: 24,
+	markPasswordlessForLazyMigration: false,
 	acknowledgedSteps: []
 };
 
@@ -184,6 +189,8 @@ export function normalizeDecisions(
 		unsupportedPasswordPolicy: partial?.unsupportedPasswordPolicy ?? 'fail',
 		passkeyMismatchPolicy: partial?.passkeyMismatchPolicy ?? 'block',
 		verificationKeyRetentionHours: partial?.verificationKeyRetentionHours ?? 24,
+		markPasswordlessForLazyMigration:
+			partial?.markPasswordlessForLazyMigration ?? false,
 		acknowledgedSteps
 	};
 }
@@ -195,7 +202,8 @@ export function applyDecisionsOf(decisions: MigrationDecisions) {
 		invalidUserPolicy: decisions.invalidUserPolicy,
 		unsupportedPasswordPolicy: decisions.unsupportedPasswordPolicy,
 		passkeyMismatchPolicy: decisions.passkeyMismatchPolicy,
-		verificationKeyRetentionHours: decisions.verificationKeyRetentionHours
+		verificationKeyRetentionHours: decisions.verificationKeyRetentionHours,
+		markPasswordlessForLazyMigration: decisions.markPasswordlessForLazyMigration
 	};
 }
 

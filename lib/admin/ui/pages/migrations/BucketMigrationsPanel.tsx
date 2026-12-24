@@ -28,6 +28,7 @@ import {
 
 import { useFeedback } from '../../frame/feedback.js';
 import { request } from '../../frame/request.js';
+import { LazyPasswordPanel } from './LazyPasswordPanel.js';
 
 interface CapabilityEntryView {
 	status: 'complete' | 'partial' | 'unavailable' | 'unsupported';
@@ -195,6 +196,10 @@ export function BucketMigrationsPanel({
 		'block' | 'skip-mismatched'
 	>('block');
 	const [retentionHours, setRetentionHours] = useState<number>(24);
+	const [
+		markPasswordlessForLazyMigration,
+		setMarkPasswordlessForLazyMigration
+	] = useState(false);
 	const [creating, setCreating] = useState(false);
 
 	// Step 3 apply & one-time rotated secrets state
@@ -297,7 +302,8 @@ export function BucketMigrationsPanel({
 					invalidUserPolicy,
 					unsupportedPasswordPolicy,
 					passkeyMismatchPolicy,
-					verificationKeyRetentionHours: retentionHours
+					verificationKeyRetentionHours: retentionHours,
+					markPasswordlessForLazyMigration
 				}
 			}
 		);
@@ -588,6 +594,14 @@ export function BucketMigrationsPanel({
 								/>
 							</Space>
 						</Flex>
+						<Checkbox
+							checked={markPasswordlessForLazyMigration}
+							onChange={(e) =>
+								setMarkPasswordlessForLazyMigration(e.target.checked)
+							}
+						>
+							Mark imported password-less users for lazy password migration
+						</Checkbox>
 						<div>
 							<Button
 								type="primary"
@@ -980,6 +994,7 @@ export function BucketMigrationsPanel({
 					]}
 				/>
 			</Card>
+			<LazyPasswordPanel bucketId={bucketId} />
 		</Flex>
 	);
 }

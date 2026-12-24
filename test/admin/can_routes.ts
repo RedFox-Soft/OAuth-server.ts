@@ -726,6 +726,44 @@ export const statedRightRoutes: readonly StatedRightRoute[] = [
 	{
 		on: 'bucket',
 		flag: 'edit',
+		method: 'GET',
+		path: `${BUCKET}/migrations/lazy-password`
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'PUT',
+		path: `${BUCKET}/migrations/lazy-password`,
+		body: {
+			type: 'webhook',
+			enabled: false,
+			webhook: { url: 'https://example.com/verify' },
+			connectorSecret: 'whsec_can_routes_check'
+		}
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'PATCH',
+		path: `${BUCKET}/migrations/lazy-password/state`,
+		body: { enabled: false }
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'DELETE',
+		path: `${BUCKET}/migrations/lazy-password`
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
+		method: 'POST',
+		path: `${BUCKET}/migrations/lazy-password/finalize`,
+		body: { sendResetEmails: false }
+	},
+	{
+		on: 'bucket',
+		flag: 'edit',
 		method: 'POST',
 		path: `${BUCKET}/keys/rotate`,
 		body: { alg: 'ES256' }

@@ -305,13 +305,20 @@ export async function resetEndUserPassword(
 	record: (conditionalPasskeys: number) => Promise<unknown>,
 	options: { signOut?: boolean } = {}
 ): Promise<{ revoked?: CascadeResult }> {
-	assertActorMayChange(actor, await existing(bucket._id, id));
+	const user = await existing(bucket._id, id);
+	assertActorMayChange(actor, user);
 	const hash = await Bun.password.hash(password);
 	const conditional = await conditionalPasskeysOf(bucket._id, id);
 	await record(conditional);
 	await getUserStore(bucket._id).update(id, {
 		password: hash,
-		passwordSet: true
+		passwordSet: true,
+		...(user.lazyPasswordPending === true
+			? {
+					lazyPasswordPending: undefined,
+					lazyPasswordMigratedAt: new Date()
+				}
+			: {})
 	});
 	/*
 	 * A passkey made after the old password alone rested on nothing but that password (specs/141 FR-013): a new one set

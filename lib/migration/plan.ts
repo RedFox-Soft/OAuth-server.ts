@@ -450,6 +450,20 @@ export async function planMigration(input: {
 			0,
 			validation.userCount - userSummary.toSkip
 		);
+		if (decisions.markPasswordlessForLazyMigration) {
+			steps.push(
+				makeStep(acknowledgedSet, {
+					id: 'configure-lazy-password-migration',
+					phase: 'before_cutover',
+					severity: 'advisory',
+					title: 'Configure lazy password migration connector',
+					description:
+						'Eligible imported password-less users will be marked as pending lazy password verification. Configure and enable the project’s legacy connector (AWS Cognito, Auth0/OIDC, or signed HTTPS webhook) before cutover.',
+					reason:
+						'Pre-seeded users without password hashes need an active connector to verify their legacy password on first sign-in.'
+				})
+			);
+		}
 	}
 
 	// Passkey RP ID compatibility

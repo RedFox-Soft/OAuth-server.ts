@@ -214,6 +214,17 @@ export class SealingStore implements SealingStoreInstance {
 					});
 				}
 				return leaves;
+			case 'lazyMigrationSecret':
+				for (const bucket of await this.sources.buckets().list()) {
+					const secret = bucket.lazyPasswordMigration?.connectorSecret;
+					if (typeof secret === 'string' && secret !== '') {
+						leaves.push({
+							target: { kind, bucketId: bucket._id },
+							value: secret
+						});
+					}
+				}
+				return leaves;
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':
 			case 'instanceSigningKey':
@@ -339,6 +350,20 @@ export class SealingStore implements SealingStoreInstance {
 					return false;
 				}
 				return this.sources.migrationJobs().sealRaw(target.id, observed, next);
+			}
+			case 'lazyMigrationSecret': {
+				const bucket = await this.sources.buckets().find(target.bucketId);
+				const profile = bucket?.lazyPasswordMigration;
+				if (!bucket || !profile || !same(profile.connectorSecret, observed)) {
+					return false;
+				}
+				await this.sources.buckets().update(bucket._id, {
+					lazyPasswordMigration: {
+						...profile,
+						connectorSecret: next as string
+					}
+				});
+				return true;
 			}
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':

@@ -300,6 +300,21 @@ export class SealingStore implements SealingStoreInstance {
 				}
 				return leaves;
 			}
+			case 'lazyMigrationSecret': {
+				const rows = await handle`
+					SELECT id, doc->'lazyPasswordMigration'->>'connectorSecret' AS value
+					FROM ${handle(STORE_AREAS.userBuckets)}
+					WHERE jsonb_typeof(doc->'lazyPasswordMigration'->'connectorSecret') = 'string'
+				`;
+				for (const row of rows) {
+					const bucketId = column(row, 'id');
+					const value = column(row, 'value');
+					if (bucketId !== undefined && value) {
+						leaves.push({ target: { kind, bucketId }, value });
+					}
+				}
+				return leaves;
+			}
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':
 			case 'instanceSigningKey':
@@ -467,6 +482,20 @@ export class SealingStore implements SealingStoreInstance {
 					SET doc = jsonb_set(doc, '{stagedPackage}', to_jsonb(${text(next)}::text))
 					WHERE id = ${target.id}
 						AND doc->>'stagedPackage' = ${text(observed)}
+					RETURNING id
+				`;
+				return rows.length === 1;
+			}
+			case 'lazyMigrationSecret': {
+				const rows = await handle`
+					UPDATE ${handle(STORE_AREAS.userBuckets)}
+					SET doc = jsonb_set(
+						doc,
+						'{lazyPasswordMigration,connectorSecret}',
+						to_jsonb(${text(next)}::text)
+					)
+					WHERE id = ${target.bucketId}
+						AND doc->'lazyPasswordMigration'->>'connectorSecret' = ${text(observed)}
 					RETURNING id
 				`;
 				return rows.length === 1;

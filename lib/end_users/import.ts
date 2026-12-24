@@ -39,6 +39,8 @@ export interface ImportEndUserInput {
 	verified?: boolean;
 	active?: boolean;
 	passwordHash?: string;
+	/* Pre-seeded account awaiting first legacy password verification (specs/153). */
+	lazyPasswordPending?: boolean;
 	userName?: string;
 	profile?: EndUserProfile;
 	claims?: Record<string, unknown>;
@@ -288,6 +290,13 @@ export async function importEndUser(
 
 	let storedPassword: string;
 	let passwordSet: boolean;
+	if (input.lazyPasswordPending === true && input.passwordHash !== undefined) {
+		throw new EndUserError(
+			422,
+			'cannot set lazyPasswordPending when passwordHash is provided',
+			'lazyPasswordPending'
+		);
+	}
 	if (input.passwordHash !== undefined) {
 		const checked = validatePasswordHash(input.passwordHash);
 		if (!checked.ok) {
@@ -362,6 +371,9 @@ export async function importEndUser(
 		.create(email, storedPassword, input.verified === true, id, {
 			active: input.active ?? true,
 			passwordSet,
+			...(input.lazyPasswordPending === true
+				? { lazyPasswordPending: true as const }
+				: {}),
 			userName: input.userName,
 			profile: input.profile,
 			claims: input.claims,

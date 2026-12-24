@@ -6,6 +6,8 @@ import {
 	PASSWORD_MAX_LENGTH
 } from 'lib/consts/password_policy.js';
 import { hashPassword, verifyPassword } from 'lib/helpers/password.js';
+import { isScheduledForDeletion } from 'lib/consts/bucket_deletion.js';
+import { verifyWithConnector } from 'lib/migration/lazy/connectors.js';
 import {
 	bucketAtHost,
 	bucketIsScheduled,
@@ -2281,18 +2283,86 @@ export const ui = new Elysia()
 				body.password,
 				user.password
 			);
+			let activeUser = user;
+			let lazyBucket = null;
+			let verifiedViaLazy = false;
 			if (!validPassword) {
-				noteAttack(request, 'signin_failures');
-				noteGuessingFailure(request, guessingBucket);
-				/* The account was found, so the person's activity keeps it; synchronous, so the answer times alike. */
-				noteSignInRefused({
-					bucketId,
-					accountId: user._id,
-					reason: 'wrong_password',
-					clientId: clientIdOf(interaction),
-					request
-				});
-				return refuse();
+				/*
+				 * Pre-seeded lazy password verification (specs/153): runs only after throttling,
+				 * account usability (`canSignIn`), and local hash verification failure.
+				 */
+				if (
+					bucketId !== ADMIN_BUCKET_ID &&
+					user.lazyPasswordPending === true &&
+					user.passwordSet === false &&
+					canSignIn(user)
+				) {
+					lazyBucket = await getBucketStore().find(bucketId);
+					if (
+						lazyBucket &&
+						!isScheduledForDeletion(lazyBucket) &&
+						lazyBucket.passwordLogin &&
+						lazyBucket.lazyPasswordMigration?.enabled === true
+					) {
+						const outcome = await verifyWithConnector(
+							lazyBucket.lazyPasswordMigration,
+							user,
+							body.password
+						);
+						void getBucketStore()
+							.updateLazyMigrationHealth(bucketId, {
+								category: outcome.ok ? 'ok' : outcome.category,
+								at: new Date()
+							})
+							.catch(() => {});
+						if (outcome.ok) {
+							await clearFailures(bucketId, body.username);
+							const upgraded = await hashPassword(body.password);
+							const swapped = await userStore.completeLazyPasswordUpgrade(
+								user._id,
+								user.password,
+								upgraded
+							);
+							if (swapped) {
+								activeUser = {
+									...user,
+									password: upgraded,
+									passwordSet: true,
+									lazyPasswordPending: undefined
+								};
+								verifiedViaLazy = true;
+							} else {
+								/*
+								 * Another sign-in or password reset won the race while the legacy check was
+								 * in flight: re-verify against the latest stored hash so a concurrent reset
+								 * is never bypassed by the retired legacy password.
+								 */
+								const latest = await userStore.find(user._id);
+								if (
+									latest &&
+									latest.passwordSet !== false &&
+									(await verifyPassword(body.password, latest.password)).valid
+								) {
+									activeUser = latest;
+									verifiedViaLazy = true;
+								}
+							}
+						}
+					}
+				}
+				if (!verifiedViaLazy) {
+					noteAttack(request, 'signin_failures');
+					noteGuessingFailure(request, guessingBucket);
+					/* The account was found, so the person's activity keeps it; synchronous, so the answer times alike. */
+					noteSignInRefused({
+						bucketId,
+						accountId: user._id,
+						reason: 'wrong_password',
+						clientId: clientIdOf(interaction),
+						request
+					});
+					return refuse();
+				}
 			}
 			/*
 			 * The credential was proved, so it is not being guessed — cleared here, above the remaining
@@ -2300,8 +2370,10 @@ export const ui = new Elysia()
 			 * inactive or unverified clears it too. One call site instead of four, and the property holds
 			 * by position rather than by remembering to repeat it.
 			 */
-			await clearFailures(bucketId, body.username);
-			if (needsRehash) {
+			if (!verifiedViaLazy) {
+				await clearFailures(bucketId, body.username);
+			}
+			if (!verifiedViaLazy && needsRehash) {
 				try {
 					const upgraded = await hashPassword(body.password);
 					await userStore.compareAndSwapPassword(
@@ -2317,16 +2389,16 @@ export const ui = new Elysia()
 			const gated = await accountGates({
 				uid,
 				interaction,
-				user,
+				user: activeUser,
 				bucketId,
 				loginOptions,
 				request,
 				refuse
 			});
 			if (gated) return gated;
-			const loginBucket = await getBucketStore().find(bucketId);
+			const loginBucket = lazyBucket ?? (await getBucketStore().find(bucketId));
 			return afterKnowledge(interaction, {
-				user,
+				user: activeUser,
 				bucketId,
 				totpRequired: loginOptions.totpRequired,
 				remember: body.remember === 'on',

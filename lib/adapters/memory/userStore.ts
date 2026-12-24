@@ -325,6 +325,62 @@ export class UserStore implements UserStoreInstance {
 		return true;
 	}
 
+	async completeLazyPasswordUpgrade(
+		id: string,
+		expectedHash: string,
+		nextHash: string,
+		migratedAt: Date = new Date()
+	): Promise<boolean> {
+		const user = this.users.get(id);
+		if (
+			!user ||
+			user.password !== expectedHash ||
+			user.lazyPasswordPending !== true
+		) {
+			return false;
+		}
+		user.password = nextHash;
+		user.passwordSet = true;
+		user.lazyPasswordMigratedAt = migratedAt;
+		Reflect.deleteProperty(user, 'lazyPasswordPending');
+		user.updatedAt = new Date();
+		return true;
+	}
+
+	async countLazyPasswordMigration(): Promise<{
+		pending: number;
+		migrated: number;
+	}> {
+		let pending = 0;
+		let migrated = 0;
+		for (const user of this.users.values()) {
+			if (user.lazyPasswordPending === true) pending += 1;
+			if (user.lazyPasswordMigratedAt !== undefined) migrated += 1;
+		}
+		return { pending, migrated };
+	}
+
+	async listLazyPasswordPending(limit: number): Promise<User[]> {
+		if (limit <= 0) return [];
+		return [...this.users.values()]
+			.filter((user) => user.lazyPasswordPending === true)
+			.sort((a, b) => (a._id < b._id ? -1 : a._id > b._id ? 1 : 0))
+			.slice(0, limit);
+	}
+
+	async clearLazyPasswordPending(): Promise<number> {
+		let cleared = 0;
+		const now = new Date();
+		for (const user of this.users.values()) {
+			if (user.lazyPasswordPending === true) {
+				Reflect.deleteProperty(user, 'lazyPasswordPending');
+				user.updatedAt = now;
+				cleared += 1;
+			}
+		}
+		return cleared;
+	}
+
 	async destroy(_id: string): Promise<void> {
 		this.users.delete(_id);
 	}

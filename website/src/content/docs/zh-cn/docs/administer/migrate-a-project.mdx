@@ -1,7 +1,7 @@
 ---
 title: 将项目迁移到 FoxAuth
 description: 通过试运行计划、断点续传和 GO/NO-GO 切换检查，将用户、应用、API、用户组、登录提供方和公钥验签密钥迁入 FoxAuth 项目。
-source: f859419db2ee
+source: bb6d90e79932
 sidebar:
   order: 12
 ---
@@ -59,3 +59,26 @@ FoxAuth 通过统一的标准迁移包 v1（`bundle.json` 和流式 `users.ndjso
 管理用 MCP 接口以相同的权限和审计规则公开了全部 7 个操作：`migration_job_list`、`migration_job_plan`、
 `migration_job_get`、`migration_job_acknowledge`、`migration_job_verify`，以及受高风险二次确认门控保护的
 `migration_job_apply` 和 `migration_job_delete`。
+
+## 延迟密码迁移（预导入模式） {#lazy-password-migration}
+
+当来源系统无法导出密码哈希（例如 AWS Cognito 或未获取哈希导出的 Auth0）时，在规划步骤中开启
+**Mark imported password-less users for lazy password migration**。FoxAuth 会提前导入用户及其 `sub`、
+邮箱、验证状态、用户组、联邦关联和 TOTP，并将符合条件的无密码账号标记为待迁移（除非显式设置
+`lazyPasswordEligible: true`，否则仅限社交登录的账号会被跳过）。
+
+在 **Migrations** 标签页中为项目配置一个连接器：
+
+- **AWS Cognito**：区域、User Pool ID、App Client ID 及可选密钥（`USER_PASSWORD_AUTH` 与 `SECRET_HASH`）。
+- **Auth0 / OIDC 凭证端点**：HTTPS token endpoint、Client ID 及可选密钥、realm、audience 和 scope。
+- **签名 HTTPS Webhook**：由您托管的 HTTPS 接口，附带 `X-FoxAuth-Timestamp` 与 `X-FoxAuth-Signature`
+  （`t=<unix>,v1=<hmac-sha256>`），仅接受 `{ "verified": true }`。
+
+外部校验仅在账号状态（`active` 且未锁定）、登录限流及本地哈希校验失败后触发，强制 HTTPS、SSRF 防护、
+禁止重定向、1–15 秒超时与 32 KiB 响应上限。首次登录成功或完成密码重置后，FoxAuth 会通过原子 CAS
+写入原生 Argon2id 哈希，绝不覆盖并发重置。连接器密钥静态加密存储，绝不在读取或审计中回显。
+
+您可以实时查看 **Pending** / **Migrated** 计数、随时暂停或恢复连接器，并点击 **Finalize & remove connector**
+停用旧源并清除所有剩余待迁移标记（在已配置邮件时可发送有上限的 7 天密码设置链接）。MCP 提供
+`migration_lazy_status`、`migration_lazy_configure`、`migration_lazy_toggle` 以及受高风险二次确认保护的
+`migration_lazy_delete` 与 `migration_lazy_finalize`。

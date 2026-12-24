@@ -98,6 +98,29 @@ exclusively from environment variables (`AUTH0_MGMT_TOKEN`, `AWS_ACCESS_KEY_ID`/
   with secret-free `renderCutoverPrompt` (`lib/migration/cutover_prompt.ts`), `'migrate'` situation in
   `lib/consts/situation_guide.ts`, RU/ZH-CN texts, and EN/RU/ZH-Hans `migrate-a-project.mdx` docs.
 
+## Pre-seeded lazy password migration (spec 153)
+
+- **Storage & sealing**: single embedded `UserBucket.lazyPasswordMigration` profile (stripped in
+  `presentBucket`, zero new collections/migrations) with one unified sealed leaf `connectorSecret`
+  (`SealKind = 'lazyMigrationSecret'`). Per-user `lazyPasswordPending?: true` and
+  `lazyPasswordMigratedAt?: Date` power live `{ pending, migrated }` queries across Memory, MongoDB,
+  and PostgreSQL with zero ghost counts or hot-row contention on `UserBucket`.
+- **Connectors & egress safety** (`lib/migration/lazy/`): AWS Cognito (`USER_PASSWORD_AUTH` + optional
+  `SECRET_HASH`), Auth0/OIDC form grant, and signed HTTPS webhook (`X-FoxAuth-Timestamp` +
+  `X-FoxAuth-Signature: t=<ts>,v1=<hex>`) all run through `lib/shared/egress.ts` (`https:` only,
+  `maxRedirects: 0`, 1–15 s timeout, 32 KiB cap) with zero new npm dependencies.
+- **Sign-in CAS & resets**: triggered in `lib/interactions/index.ts` strictly after `passwordDoorClosed`,
+  `isThrottled`, `recordAttempt`, `canSignIn`, and local `verifyPassword` failure. Upgrades atomically
+  via `completeLazyPasswordUpgrade` (matching `password === expectedHash && lazyPasswordPending === true`);
+  a CAS miss re-verifies against the latest hash so a concurrent password reset is never overwritten or
+  bypassed. Both self-service (`lib/password_reset/challenge.ts`) and admin (`resetEndUserPassword`)
+  resets clear `lazyPasswordPending` and set `lazyPasswordMigratedAt`.
+- **Finalization, Admin API, MCP & UI**: 5 routes under `/admin/api/projects/:id/migrations/lazy-password*`
+  (`migration.lazy.{configure,toggle,delete,finalize}` audit-first) mirrored in `mcpCatalogue` as
+  `migration_lazy_*` (`delete` and `finalize` `high`-gated). Finalization removes the connector profile
+  and secret before running bounded `invite()` outreach (`maxEmails` 1–500, default 200) and clearing all
+  remaining pending markers. Managed in `LazyPasswordPanel.tsx` alongside `BucketMigrationsPanel.tsx`.
+
 ## Related
 
 - [[signing-keys]] — `verify_only` keys and independent `MAX_VERIFICATION_KEYS = 12` limit.

@@ -109,8 +109,8 @@ describe('admin audit route classification', () => {
 		 * each of which touches only the caller's own standing or personal label and no managed entity. It filters to MUTATING methods, so no read appears in either
 		 * total.
 		 */
-		expect(auditedAdminRoutes).toHaveLength(127);
-		expect(mounted).toHaveLength(135);
+		expect(auditedAdminRoutes).toHaveLength(131);
+		expect(mounted).toHaveLength(139);
 	});
 
 	it('declares each route pattern only once', () => {

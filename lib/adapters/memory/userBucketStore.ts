@@ -1,6 +1,7 @@
 import type {
 	BucketAddressWrite,
 	BucketDeletion,
+	LazyMigrationHealth,
 	UserBucket,
 	UserBucketStoreInstance
 } from '../types.js';
@@ -191,6 +192,7 @@ export class UserBucketStore implements UserBucketStoreInstance {
 				| 'passkeyLogin'
 				| 'passkeyOffer'
 				| 'consolePasskeyRequired'
+				| 'lazyPasswordMigration'
 			>
 		>
 	): Promise<UserBucket | null> {
@@ -273,6 +275,19 @@ export class UserBucketStore implements UserBucketStoreInstance {
 		const deletion = this.buckets.get(id)?.deletion;
 		if (deletion?.purge?.claimedUntil.getTime() !== until.getTime()) return;
 		deletion.purge = { ...deletion.purge, claimedUntil: LAPSED };
+	}
+
+	async updateLazyMigrationHealth(
+		bucketId: string,
+		health: LazyMigrationHealth
+	): Promise<boolean> {
+		const b = this.buckets.get(bucketId);
+		if (!b?.lazyPasswordMigration) return false;
+		b.lazyPasswordMigration = {
+			...b.lazyPasswordMigration,
+			lastHealth: health
+		};
+		return true;
 	}
 
 	async destroy(id: string): Promise<void> {

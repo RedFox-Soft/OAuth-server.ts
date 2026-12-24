@@ -1,7 +1,7 @@
 ---
 title: Перенос проекта в FoxAuth
 description: Перенесите пользователей, приложения, API, группы, провайдеры входа и публичные ключи проверки в проект FoxAuth с планом, чекпоинтами и проверкой GO/NO-GO.
-source: f859419db2ee
+source: bb6d90e79932
 sidebar:
   order: 12
 ---
@@ -67,3 +67,32 @@ FoxAuth переносит проекты через единый канонич
 `migration_job_list`, `migration_job_plan`, `migration_job_get`, `migration_job_acknowledge`,
 `migration_job_verify`, а также `migration_job_apply` и `migration_job_delete` под двухшаговым
 подтверждением `high`.
+
+## Отложенная миграция паролей (pre-seeded) {#lazy-password-migration}
+
+Если источник не отдаёт хеши паролей (например, AWS Cognito или Auth0 без дампа хешей), включите
+опцию **Mark imported password-less users for lazy password migration** на шаге планирования. FoxAuth
+заранее импортирует пользователей со всеми `sub`, email, статусом подтверждения, группами, внешними
+привязками и TOTP, помечая подходящих пользователей без пароля как ожидающих (чисто социальные
+аккаунты пропускаются, если не задано `lazyPasswordEligible: true`).
+
+Настройте один коннектор на проект во вкладке **Migrations**:
+
+- **AWS Cognito** — регион, user pool ID, app client ID и опциональный секрет (`USER_PASSWORD_AUTH`
+  с `SECRET_HASH`).
+- **Auth0 / OIDC credential endpoint** — HTTPS token endpoint, client ID, опциональные секрет, realm,
+  audience и scope.
+- **Подписанный HTTPS webhook** — ваш HTTPS-эндпоинт с заголовками `X-FoxAuth-Timestamp` и
+  `X-FoxAuth-Signature` (`t=<unix>,v1=<hmac-sha256>`), принимается только `{ "verified": true }`.
+
+Внешняя проверка запускается строго после проверки статуса аккаунта (`active`, без локальной
+блокировки), троттлинга входа и неудачной локальной проверки пароля — только по HTTPS с защитой от
+SSRF, без редиректов, с таймаутом 1–15 с и лимитом ответа 32 КиБ. При первом успешном входе (или при
+сбросе пароля) FoxAuth сохраняет нативный Argon2id-хеш через compare-and-swap, чтобы не перезаписать
+параллельный сброс пароля. Секреты коннектора шифруются при хранении и никогда не возвращаются.
+
+Отслеживайте живые счётчики **Pending** / **Migrated**, ставьте коннектор на паузу или возобновляйте
+его, а в конце нажмите **Finalize & remove connector**, чтобы удалить старый источник и снять метки
+ожидания (при настроенной почте можно отправить ограниченную пачку 7-дневных ссылок на установку
+пароля). В MCP доступны `migration_lazy_status`, `migration_lazy_configure`, `migration_lazy_toggle`
+и `high`-защищённые `migration_lazy_delete` и `migration_lazy_finalize`.

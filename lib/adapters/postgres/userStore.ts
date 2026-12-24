@@ -503,6 +503,74 @@ export class UserStore implements UserStoreInstance {
 		return rows.length === 1;
 	}
 
+	async completeLazyPasswordUpgrade(
+		id: string,
+		expectedHash: string,
+		nextHash: string,
+		migratedAt: Date = new Date()
+	): Promise<boolean> {
+		const handle = sql();
+		const merged = {
+			password: nextHash,
+			passwordSet: true,
+			lazyPasswordMigratedAt: migratedAt.toISOString(),
+			updatedAt: new Date().toISOString()
+		};
+		const rows = await handle`
+			UPDATE ${handle(this.area)}
+			SET doc = (doc - 'lazyPasswordPending') || ${merged}
+			WHERE id = ${id}
+				AND doc->>'password' = ${expectedHash}
+				AND doc->'lazyPasswordPending' = 'true'::jsonb
+			RETURNING id
+		`;
+		return rows.length === 1;
+	}
+
+	async countLazyPasswordMigration(): Promise<{
+		pending: number;
+		migrated: number;
+	}> {
+		const handle = sql();
+		const rows = await handle<{ pending: number; migrated: number }[]>`
+			SELECT
+				count(*) FILTER (WHERE doc->'lazyPasswordPending' = 'true'::jsonb)::int AS pending,
+				count(*) FILTER (WHERE doc ? 'lazyPasswordMigratedAt')::int AS migrated
+			FROM ${handle(this.area)}
+		`;
+		const row = rows.at(0);
+		return {
+			pending: row?.pending ?? 0,
+			migrated: row?.migrated ?? 0
+		};
+	}
+
+	async listLazyPasswordPending(limit: number): Promise<User[]> {
+		if (limit <= 0) return [];
+		const handle = sql();
+		const rows = await handle`
+			SELECT doc FROM ${handle(this.area)}
+			WHERE doc->'lazyPasswordPending' = 'true'::jsonb
+			ORDER BY id ASC
+			LIMIT ${limit}
+		`;
+		return rows
+			.map((row: unknown) => this.userOf(row))
+			.filter((user: User | null): user is User => user !== null);
+	}
+
+	async clearLazyPasswordPending(): Promise<number> {
+		const handle = sql();
+		const merged = { updatedAt: new Date().toISOString() };
+		const rows = await handle`
+			UPDATE ${handle(this.area)}
+			SET doc = (doc - 'lazyPasswordPending') || ${merged}
+			WHERE doc->'lazyPasswordPending' = 'true'::jsonb
+			RETURNING id
+		`;
+		return rows.length;
+	}
+
 	async destroy(_id: string): Promise<void> {
 		const handle = sql();
 		await handle`DELETE FROM ${handle(this.area)} WHERE id = ${_id}`;

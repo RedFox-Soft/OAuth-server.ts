@@ -12,6 +12,7 @@ import { AccessToken } from 'lib/models/access_token.js';
 import { Client } from 'lib/models/client.js';
 import { ensureAdminSeed } from 'lib/admin/seed.ts';
 import {
+	getBucketStore,
 	getPasskeyStore,
 	getUserStore,
 	adminAuditStore
@@ -55,7 +56,8 @@ const SECRETS = {
 	adminTotpSecret: 'SECRETADMINTOTPMARKERJBSWY3DP',
 	/* A person's passkey identity (43 characters, as stored) and a passkey's public key (specs/139). */
 	webauthnUserId: 'SECRET-webauthn-user-id-marker-0123456789ab',
-	passkeyPublicKey: 'SECRET-passkey-public-key-marker-5e1f'
+	passkeyPublicKey: 'SECRET-passkey-public-key-marker-5e1f',
+	lazyConnectorSecret: 'SECRET-lazy-webhook-8c1e'
 };
 
 const NEWLINE = String.fromCharCode(10);
@@ -139,6 +141,17 @@ async function seedSecretHolders(token: string) {
 		Type.Object({ _id: Type.String() }),
 		bucket.result?.structuredContent?.result
 	);
+	await getBucketStore().update(bucketId, {
+		lazyPasswordMigration: {
+			type: 'webhook',
+			enabled: true,
+			timeoutMs: 3000,
+			webhookUrl: 'https://legacy.example.com/verify',
+			connectorSecret: SECRETS.lazyConnectorSecret,
+			createdAt: new Date(),
+			updatedAt: new Date()
+		}
+	});
 
 	const enrolled = await createAdministrator(
 		'plain',

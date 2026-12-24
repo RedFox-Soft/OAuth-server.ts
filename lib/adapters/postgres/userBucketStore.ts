@@ -7,6 +7,7 @@ import {
 	UserBucket,
 	type BucketAddressWrite,
 	type BucketDeletion,
+	type LazyMigrationHealth,
 	type UserBucketStoreInstance
 } from '../types.js';
 import type { FederationProvider } from '../../federation/types.js';
@@ -230,6 +231,7 @@ export class UserBucketStore implements UserBucketStoreInstance {
 				| 'passkeyLogin'
 				| 'passkeyOffer'
 				| 'consolePasskeyRequired'
+				| 'lazyPasswordMigration'
 			>
 		>
 	): Promise<UserBucket | null> {
@@ -383,6 +385,24 @@ export class UserBucketStore implements UserBucketStoreInstance {
 			)
 			WHERE id = ${id} AND doc #> '{deletion,purge}' IS NOT NULL
 		`;
+	}
+
+	async updateLazyMigrationHealth(
+		bucketId: string,
+		health: LazyMigrationHealth
+	): Promise<boolean> {
+		const handle = sql();
+		const payload = {
+			category: health.category,
+			at: health.at.toISOString()
+		};
+		const rows = await handle`
+			UPDATE ${handle(this.area)}
+			SET doc = jsonb_set(doc, '{lazyPasswordMigration,lastHealth}', ${payload})
+			WHERE id = ${bucketId} AND doc ? 'lazyPasswordMigration'
+			RETURNING id
+		`;
+		return rows.length === 1;
 	}
 
 	async destroy(id: string): Promise<void> {

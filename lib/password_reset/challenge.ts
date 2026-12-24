@@ -383,6 +383,12 @@ export async function consume(
 		password: await Bun.password.hash(password),
 		passwordSet: true,
 		verified: true,
+		...(before?.lazyPasswordPending === true
+			? {
+					lazyPasswordPending: undefined,
+					lazyPasswordMigratedAt: new Date()
+				}
+			: {}),
 		...(unprovenFactor ? { totp: undefined } : {})
 	});
 	/*

@@ -111,6 +111,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
 	},
 	migration_job_apply: {
 		confirmPlanHash: '0'.repeat(64)
+	},
+	migration_lazy_finalize: {
+		sendResetEmails: false
 	}
 };
 
@@ -137,7 +140,7 @@ describe('every high-consequence tool is gated', () => {
 		 * membership is named in catalogue_drift rather than counted here.
 		 */
 		expect(HIGH.length).toBeGreaterThan(0);
-		expect(HIGH.length).toBe(58);
+		expect(HIGH.length).toBe(60);
 	});
 
 	it.each(HIGH.map((t) => [t.tool, t] as const))(

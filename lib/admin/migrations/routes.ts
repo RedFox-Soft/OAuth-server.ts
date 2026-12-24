@@ -14,9 +14,20 @@ import { ADMIN_BUCKET_ID } from '../consts.js';
 import {
 	AcknowledgeStepsBody,
 	ApplyMigrationJobBody,
+	ConfigureLazyPasswordBody,
 	CreateMigrationJobBody,
-	MigrationJobListQuery
+	FinalizeLazyPasswordBody,
+	MigrationJobListQuery,
+	ToggleLazyPasswordBody
 } from './schema.js';
+import {
+	assertCanFinalizeLazyMigration,
+	configureLazyMigration,
+	deleteLazyMigration,
+	finalizeLazyMigration,
+	getLazyMigrationStatus,
+	toggleLazyMigration
+} from '../../migration/lazy/service.js';
 import {
 	acknowledgeMigrationSteps,
 	applyMigrationJob,
@@ -149,4 +160,80 @@ export const migrationAdminRoutes = new Elysia({ name: 'admin-migrations' })
 			set.status = 204;
 			return;
 		}
+	)
+	.get(
+		'/admin/api/projects/:id/migrations/lazy-password',
+		async ({ admin, params }) => {
+			const actor = assertAuth(admin);
+			const bucket = await loadMigratableBucket(actor, params.id);
+			return getLazyMigrationStatus(bucket);
+		}
+	)
+	.put(
+		'/admin/api/projects/:id/migrations/lazy-password',
+		async ({ admin, params, body }) => {
+			const actor = assertAuth(admin);
+			const bucket = await loadMigratableBucket(actor, params.id);
+			const nonSecretFields = Object.keys(body).filter(
+				(k) => k !== 'connectorSecret'
+			);
+			await recordAdminAudit(actor, 'migration.lazy.configure', bucket._id, {
+				targetScope: bucket._id,
+				bucketId: bucket._id,
+				ownerGroupId: bucket.ownerGroupId,
+				attributes: nonSecretFields
+			});
+			return configureLazyMigration(bucket, body);
+		},
+		{ body: ConfigureLazyPasswordBody }
+	)
+	.patch(
+		'/admin/api/projects/:id/migrations/lazy-password/state',
+		async ({ admin, params, body }) => {
+			const actor = assertAuth(admin);
+			const bucket = await loadMigratableBucket(actor, params.id);
+			await recordAdminAudit(actor, 'migration.lazy.toggle', bucket._id, {
+				targetScope: bucket._id,
+				bucketId: bucket._id,
+				ownerGroupId: bucket.ownerGroupId,
+				attributes: ['enabled']
+			});
+			return toggleLazyMigration(bucket, body.enabled);
+		},
+		{ body: ToggleLazyPasswordBody }
+	)
+	.delete(
+		'/admin/api/projects/:id/migrations/lazy-password',
+		async ({ admin, params, set }) => {
+			const actor = assertAuth(admin);
+			const bucket = await loadMigratableBucket(actor, params.id);
+			await recordAdminAudit(actor, 'migration.lazy.delete', bucket._id, {
+				targetScope: bucket._id,
+				bucketId: bucket._id,
+				ownerGroupId: bucket.ownerGroupId
+			});
+			await deleteLazyMigration(bucket);
+			set.status = 204;
+			return;
+		}
+	)
+	.post(
+		'/admin/api/projects/:id/migrations/lazy-password/finalize',
+		async ({ admin, params, body }) => {
+			const actor = assertAuth(admin);
+			const bucket = await loadMigratableBucket(actor, params.id);
+			await assertCanFinalizeLazyMigration(bucket, body);
+			await recordAdminAudit(actor, 'migration.lazy.finalize', bucket._id, {
+				targetScope: bucket._id,
+				bucketId: bucket._id,
+				ownerGroupId: bucket.ownerGroupId,
+				attributes:
+					body.sendResetEmails === true
+						? ['sendResetEmails', 'maxEmails']
+						: ['sendResetEmails']
+			});
+			const report = await finalizeLazyMigration(bucket, body);
+			return { report };
+		},
+		{ body: FinalizeLazyPasswordBody }
 	);

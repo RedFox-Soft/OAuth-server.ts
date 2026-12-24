@@ -69,3 +69,33 @@ The administrative MCP surface exposes the same seven operations with identical 
 audit rules: `migration_job_list`, `migration_job_plan`, `migration_job_get`,
 `migration_job_acknowledge`, `migration_job_verify`, plus `migration_job_apply` and
 `migration_job_delete` gated behind the two-step `high`-consequence confirmation challenge.
+
+## Lazy password migration (pre-seeded) {#lazy-password-migration}
+
+When a source cannot export password hashes (such as AWS Cognito or Auth0 without a hash dump),
+enable **Mark imported password-less users for lazy password migration** during planning. FoxAuth
+imports users up front with their preserved `sub`, email, verification state, groups, federated
+links, and TOTP factors — marking eligible password-less accounts as pending (social-only accounts
+are skipped unless explicitly marked `lazyPasswordEligible: true`).
+
+Configure one connector per project inside the **Migrations** tab:
+
+- **AWS Cognito** — region, user pool ID, app client ID, and optional app client secret
+  (`USER_PASSWORD_AUTH` with `SECRET_HASH`).
+- **Auth0 / OIDC credential endpoint** — HTTPS token endpoint, client ID, optional secret, realm,
+  audience, and scope.
+- **Signed HTTPS webhook** — customer HTTPS endpoint signed with `X-FoxAuth-Timestamp` and
+  `X-FoxAuth-Signature` (`t=<unix>,v1=<hmac-sha256>`), accepting only `{ "verified": true }`.
+
+Outbound checks run strictly after account status (`active`, not locked), login throttling, and
+local hash verification fail, over HTTPS with SSRF blocking, disabled redirects, bounded timeouts
+(1–15 s), and 32 KiB response caps. On first valid sign-in (or self-service / admin password reset),
+FoxAuth stores a native Argon2id hash using compare-and-swap so concurrent password resets are never
+overwritten. Connector secrets are sealed at rest and never returned on reads or audit entries.
+
+Monitor live **Pending** / **Migrated** counts, pause or resume the connector at any time, and click
+**Finalize & remove connector** to decommission the legacy source and clear remaining pending
+markers (optionally emailing bounded 7-day password-setup links via `invite()` when mail delivery is
+configured). On MCP, the same surface is available via `migration_lazy_status`,
+`migration_lazy_configure`, `migration_lazy_toggle`, and `high`-gated `migration_lazy_delete` and
+`migration_lazy_finalize`.

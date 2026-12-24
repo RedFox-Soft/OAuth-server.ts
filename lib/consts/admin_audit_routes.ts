@@ -996,6 +996,30 @@ const routes = [
 		method: 'DELETE',
 		path: '/admin/api/projects/:id/migrations/:jobId',
 		targetType: 'MigrationJob'
+	},
+	{
+		action: 'migration.lazy.configure',
+		method: 'PUT',
+		path: '/admin/api/projects/:id/migrations/lazy-password',
+		targetType: 'UserBucket'
+	},
+	{
+		action: 'migration.lazy.toggle',
+		method: 'PATCH',
+		path: '/admin/api/projects/:id/migrations/lazy-password/state',
+		targetType: 'UserBucket'
+	},
+	{
+		action: 'migration.lazy.delete',
+		method: 'DELETE',
+		path: '/admin/api/projects/:id/migrations/lazy-password',
+		targetType: 'UserBucket'
+	},
+	{
+		action: 'migration.lazy.finalize',
+		method: 'POST',
+		path: '/admin/api/projects/:id/migrations/lazy-password/finalize',
+		targetType: 'UserBucket'
 	}
 ] as const satisfies readonly AuditedAdminRoute[];
 

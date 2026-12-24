@@ -257,6 +257,24 @@ async function services(
 	);
 }
 
+async function lazyProfile(
+	bucketId: string,
+	profile: unknown,
+	convert: (value: unknown, target: SealTarget) => Promise<unknown>
+): Promise<unknown> {
+	if (!isRecord(profile) || !('connectorSecret' in profile)) return profile;
+	const copy = { ...profile };
+	place(
+		copy,
+		'connectorSecret',
+		await convert(copy.connectorSecret, {
+			kind: 'lazyMigrationSecret',
+			bucketId
+		})
+	);
+	return copy;
+}
+
 function holdsSecrets(data: Record<string, unknown>): boolean {
 	const federation = Array.isArray(data.federation) ? data.federation : [];
 	const connected = Array.isArray(data.connectedServices)
@@ -272,7 +290,9 @@ function holdsSecrets(data: Record<string, unknown>): boolean {
 		connected.some(
 			(service: unknown) =>
 				isRecord(service) && typeof service.clientSecret === 'string'
-		)
+		) ||
+		(isRecord(data.lazyPasswordMigration) &&
+			typeof data.lazyPasswordMigration.connectorSecret === 'string')
 	);
 }
 
@@ -324,6 +344,15 @@ export function sealedBucketStore(
 											sealedText
 										)
 									}
+								: {}),
+							...('lazyPasswordMigration' in data
+								? {
+										lazyPasswordMigration: await lazyProfile(
+											_id,
+											data.lazyPasswordMigration,
+											sealedText
+										)
+									}
 								: {})
 						},
 						...rest
@@ -333,7 +362,11 @@ export function sealedBucketStore(
 					if (
 						typeof id !== 'string' ||
 						!isRecord(patch) ||
-						!('federation' in patch || 'connectedServices' in patch)
+						!(
+							'federation' in patch ||
+							'connectedServices' in patch ||
+							'lazyPasswordMigration' in patch
+						)
 					) {
 						return [id, patch, ...rest];
 					}
@@ -347,6 +380,17 @@ export function sealedBucketStore(
 						next.connectedServices = await services(
 							id,
 							patch.connectedServices,
+							sealedText
+						);
+					}
+					if (
+						'lazyPasswordMigration' in patch &&
+						isRecord(patch.lazyPasswordMigration)
+					) {
+						noteReadableUnder(`userBuckets/${id}/lazyPasswordMigration`);
+						next.lazyPasswordMigration = await lazyProfile(
+							id,
+							patch.lazyPasswordMigration,
 							sealedText
 						);
 					}
@@ -370,6 +414,15 @@ export function sealedBucketStore(
 									connectedServices: await services(
 										bucket._id as string,
 										bucket.connectedServices,
+										openedText
+									)
+								}
+							: {}),
+						...(isRecord(bucket.lazyPasswordMigration)
+							? {
+									lazyPasswordMigration: await lazyProfile(
+										bucket._id as string,
+										bucket.lazyPasswordMigration,
 										openedText
 									)
 								}

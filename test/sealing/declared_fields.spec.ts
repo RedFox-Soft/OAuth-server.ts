@@ -257,6 +257,26 @@ const writers: Record<
 		return (target) =>
 			target.kind === 'migrationStagedPackage' &&
 			target.id === 'mig_sealed_test';
+	},
+	async lazyMigrationSecret() {
+		const bucket = await getBucketStore().create({
+			ownerGroupId: UNASSIGNED_GROUP_ID,
+			name: `sealed-lazy-${Math.random()}`
+		});
+		const now = new Date();
+		await getBucketStore().update(bucket._id, {
+			lazyPasswordMigration: {
+				type: 'webhook',
+				enabled: true,
+				timeoutMs: 5000,
+				webhookUrl: 'https://legacy.example.com/verify',
+				connectorSecret: 'whsec_declared_test_value',
+				createdAt: now,
+				updatedAt: now
+			}
+		});
+		return (target) =>
+			target.kind === 'lazyMigrationSecret' && target.bucketId === bucket._id;
 	}
 };
 

@@ -57,6 +57,7 @@ function toImportEndUserInput(
 		includeTotp: boolean;
 		unsupportedPasswordPolicy: MigrationDecisions['unsupportedPasswordPolicy'];
 		passkeyMismatchPolicy: MigrationDecisions['passkeyMismatchPolicy'];
+		markPasswordlessForLazyMigration: boolean;
 		targetRpId: string;
 	}
 ): ImportEndUserInput {
@@ -68,6 +69,12 @@ function toImportEndUserInput(
 	) {
 		passwordHash = undefined;
 	}
+	const lazyPasswordPending =
+		passwordHash === undefined &&
+		options.markPasswordlessForLazyMigration &&
+		(rec.lazyPasswordEligible === true ||
+			(rec.lazyPasswordEligible !== false &&
+				!(rec.federated && rec.federated.length > 0)));
 
 	const passkeys =
 		options.includePasskeys && rec.passkeys
@@ -99,6 +106,7 @@ function toImportEndUserInput(
 		...(rec.verified !== undefined ? { verified: rec.verified } : {}),
 		...(rec.active !== undefined ? { active: rec.active } : {}),
 		...(passwordHash !== undefined ? { passwordHash } : {}),
+		...(lazyPasswordPending ? { lazyPasswordPending: true } : {}),
 		...(rec.userName !== undefined ? { userName: rec.userName } : {}),
 		...(rec.profile !== undefined ? { profile: rec.profile } : {}),
 		...(rec.claims !== undefined ? { claims: rec.claims } : {}),
@@ -748,6 +756,8 @@ export async function applyMigration(
 							includeTotp: inc('totpSecrets'),
 							unsupportedPasswordPolicy: decisions.unsupportedPasswordPolicy,
 							passkeyMismatchPolicy: decisions.passkeyMismatchPolicy,
+							markPasswordlessForLazyMigration:
+								decisions.markPasswordlessForLazyMigration,
 							targetRpId
 						});
 						await importEndUser(bucket, endUserInput, async () => {

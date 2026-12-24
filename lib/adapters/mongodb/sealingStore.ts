@@ -318,6 +318,25 @@ export class SealingStore implements SealingStoreInstance {
 				}
 				return leaves;
 			}
+			case 'lazyMigrationSecret': {
+				const buckets = await this.collection(STORE_AREAS.userBuckets)
+					.find(
+						{ 'lazyPasswordMigration.connectorSecret': { $type: 'string' } },
+						{ projection: { 'lazyPasswordMigration.connectorSecret': 1 } }
+					)
+					.toArray();
+				for (const bucket of buckets) {
+					const profile = bucket.lazyPasswordMigration as
+						{ connectorSecret?: unknown } | undefined;
+					if (filled(profile?.connectorSecret)) {
+						leaves.push({
+							target: { kind, bucketId: bucket._id },
+							value: profile.connectorSecret
+						});
+					}
+				}
+				return leaves;
+			}
 			case 'dpopNonceSecret':
 			case 'errorOriginSalt':
 			case 'instanceSigningKey':
@@ -442,6 +461,16 @@ export class SealingStore implements SealingStoreInstance {
 				).updateOne(
 					{ _id: target.id, stagedPackage: text(observed) },
 					{ $set: { stagedPackage: text(next) } }
+				);
+				return result.matchedCount === 1;
+			}
+			case 'lazyMigrationSecret': {
+				const result = await this.collection(STORE_AREAS.userBuckets).updateOne(
+					{
+						_id: target.bucketId,
+						'lazyPasswordMigration.connectorSecret': text(observed)
+					},
+					{ $set: { 'lazyPasswordMigration.connectorSecret': text(next) } }
 				);
 				return result.matchedCount === 1;
 			}
