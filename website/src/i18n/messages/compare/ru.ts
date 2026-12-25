@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = 'a017f470436c';
+export const source = '446898095e88';
 
 const plural = new Intl.PluralRules('ru');
 
@@ -59,6 +59,26 @@ export default {
 	lastChecked: {
 		before: 'Последняя проверка: ',
 		after: (sources: number) => ` · ${sourceCount(sources)}`
+	},
+	migration: {
+		eyebrow: 'Миграция',
+		indexHeading: 'Уже используете другой auth-сервер?',
+		indexBody:
+			'Готовые read-only экстракторы переносят Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV и проекты FoxAuth с сухим планом, временными ключами verify_only JWKS, мультиформатной или ленивой миграцией паролей и проверкой GO/NO-GO. Переезжаете с другой системы? Делаем кастомные экстракторы и помогаем с миграцией по запросу.',
+		keycloak: {
+			heading: 'Переезд с Keycloak',
+			body: 'В FoxAuth встроен read-only экстрактор для экспорта kc.sh из Keycloak. Он переносит клиентов, группы, пользователей, хеши паролей Argon2id/bcrypt/PBKDF2 (прозрачно перехешируются в нативный Argon2id при первом входе) и публичные ключи проверки verify_only JWKS для переключения без простоя, с сухим планом и проверкой GO/NO-GO. Нужна помощь с нестандартным realm или SPI? Напишите нам.'
+		},
+		auth0: {
+			heading: 'Переезд с Auth0',
+			body: 'В FoxAuth встроен read-only экстрактор для Auth0 Management API: он переносит приложения, API, роли, пользователей и публичные ключи JWKS. Хеши паролей можно подгрузить из отдельного экспорта Auth0 или перенести без сброса через ленивую миграцию (password-realm) при первом входе. Нужна помощь со сложным тенантом? Напишите нам.'
+		},
+		generic: (competitor: string) => ({
+			heading: `Переезд с ${competitor}`,
+			body: `FoxAuth принимает открытый пакет миграции v1 (bundle.json и потоковый users.ndjson) и уже включает гибкий импорт пользователей из CSV. Нужен готовый read-only экстрактор под ${competitor} или другую систему? Мы делаем кастомные экстракторы и помогаем с миграцией по запросу.`
+		}),
+		guideButton: 'Руководство по миграции',
+		requestButton: 'Запросить миграцию'
 	},
 	page: {
 		eyebrow: 'Сравнение',

@@ -25,6 +25,16 @@ Private signing key members are stripped unconditionally before emission, and ma
 (such as Keycloak `********` or Auth0 dummy strings) become `secretUnavailable: true` rather than
 being imported as live secrets.
 
+<Aside
+	type="tip"
+	title="Moving from another system?"
+>
+	The canonical v1 package format (`bundle.json` and `users.ndjson`) is open, so
+	you can write a custom extractor for any source. Prefer not to build one
+	yourself? [Contact us](/contact/) to request an extractor or assisted
+	migration from Okta, Entra ID, Authentik, Zitadel, or an in-house database.
+</Aside>
+
 ## Four-step workflow in the console {#console-workflow}
 
 Open any non-reserved project's **Migrations** tab:

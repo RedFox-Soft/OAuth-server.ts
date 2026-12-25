@@ -43,6 +43,26 @@ export default {
 		before: 'Last checked ',
 		after: (sources: number) => ` · ${sources} sources`
 	},
+	migration: {
+		eyebrow: 'Migration',
+		indexHeading: 'Already running another auth server?',
+		indexBody:
+			'Built-in read-only extractors cover Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV, and FoxAuth projects with dry-run planning, temporary verify_only JWKS keys, multi-format or lazy password migration, and GO/NO-GO checks. Moving from another system? We build custom extractors and assist with migrations on request.',
+		keycloak: {
+			heading: 'Migrating from Keycloak',
+			body: 'FoxAuth ships a read-only Keycloak realm extractor for kc.sh exports. It imports clients, groups, users, Argon2id/bcrypt/PBKDF2 password hashes (transparently rehashed to native Argon2id on first sign-in), and public verify_only JWKS keys for zero-downtime cutover, with dry-run review and GO/NO-GO checks. Need help adapting a custom realm or SPI setup? Ask us for an assisted migration.'
+		},
+		auth0: {
+			heading: 'Migrating from Auth0',
+			body: 'FoxAuth ships a read-only Auth0 Management API extractor covering applications, APIs, roles, users, and public JWKS keys. Password hashes can come from a separate Auth0 export file or move seamlessly with pre-seeded lazy password migration via Auth0 password-realm on first sign-in. Need help with a complex tenant or custom rules? Reach out.'
+		},
+		generic: (competitor: string) => ({
+			heading: `Migrating from ${competitor}`,
+			body: `FoxAuth uses an open v1 migration package (bundle.json and streaming users.ndjson) and ships a flexible CSV user importer today. Need a dedicated read-only extractor for ${competitor} or another identity system? We build custom extractors and assist with migrations on request.`
+		}),
+		guideButton: 'Migration guide',
+		requestButton: 'Request a migration'
+	},
 	page: {
 		eyebrow: 'Compare',
 		dueForReview: 'Due for review.',

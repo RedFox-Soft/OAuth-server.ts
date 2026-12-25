@@ -43,7 +43,8 @@ export default {
 			'A dedicated instance, run by us or on your infrastructure, its database and keys apart from everyone else’s',
 			'Response-time SLA on defects',
 			'Security advisories ahead of public disclosure',
-			'Architecture review and priority fixes'
+			'Architecture review and priority fixes',
+			'Assisted migrations and custom extractors for other identity providers on request'
 		]
 	},
 	faqEyebrow: 'Questions',
@@ -68,7 +69,7 @@ export default {
 		{
 			question: 'Do you offer consulting?',
 			answer:
-				'We offer consulting on FoxAuth: integration work, threat modelling and profile conformance for regulated deployments. Tell us the shape of yours and we will say whether we are the right people.'
+				'We offer consulting on FoxAuth: integration work, migrations from other identity providers or custom databases (including building a custom extractor on request), threat modelling and profile conformance for regulated deployments. Tell us the shape of yours and we will say whether we are the right people.'
 		}
 	],
 	readLicense: 'Read the license',

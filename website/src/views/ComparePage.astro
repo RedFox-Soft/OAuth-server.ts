@@ -55,6 +55,15 @@ const staleDays = ageInDays(lastChecked);
 const stale = isStale(lastChecked);
 const getStarted = await localizedHref('/docs/get-started/docker-compose/', locale);
 const featuresHref = await localizedHref('/features/', locale);
+const migrateHref = await localizedHref('/docs/administer/migrate-a-project/', locale);
+const contactHref = await localizedHref('/contact/', locale);
+const m = messagesFor('compare', english, locale).migration;
+const migrationCopy =
+	comparison.slug === 'keycloak'
+		? m.keycloak
+		: comparison.slug === 'auth0'
+			? m.auth0
+			: m.generic(competitor);
 ---
 
 <Site
@@ -194,6 +203,22 @@ const featuresHref = await localizedHref('/features/', locale);
 				))
 			}
 		</ul>
+		<div class="mt-8">
+			<Card tone="accent">
+				<Eyebrow>{m.eyebrow}</Eyebrow>
+				<h2 class="text-xl font-[650] tracking-tight">{migrationCopy.heading}</h2>
+				<p class="mt-2 text-sm text-gray-700 dark:text-gray-300">{migrationCopy.body}</p>
+				<div class="mt-5 flex flex-wrap gap-3">
+					<Button href={migrateHref}>{m.guideButton}</Button>
+					<Button
+						href={contactHref}
+						variant="secondary"
+					>
+						{m.requestButton}
+					</Button>
+				</div>
+			</Card>
+		</div>
 		<div class="mt-8 flex flex-wrap gap-3">
 			<Button href={getStarted}>{t.tryIt}</Button>
 			<Button href={featuresHref} variant="secondary">{t.allFeatures}</Button>

@@ -2,7 +2,7 @@ import { rich } from '../../types.ts';
 import type english from './en.ts';
 import type { HomeFacts } from './en.ts';
 
-export const source = '7e508bcea2d4';
+export const source = '8e81770a6c13';
 
 const plural = new Intl.PluralRules('ru');
 
@@ -144,6 +144,16 @@ export default {
 			'Деструктивные операции и операции над всем экземпляром требуют двух вызовов: первый возвращает токен подтверждения, второй его предъявляет. Администрирование через MCP по умолчанию выключено.',
 		protectButton: 'Защитить свой MCP-сервер',
 		allTools: (count: number) => `Все инструменты MCP (${count})`
+	},
+	migration: {
+		eyebrow: 'Миграции',
+		heading:
+			'Переезжайте с текущего auth-сервера без принудительного сброса паролей.',
+		body: 'Готовые read-only экстракторы переносят проекты из Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV и FoxAuth через единый сухой план, отпечаток подтверждения, возобновляемые чекпоинты, временные ключи проверки JWT (verify_only JWKS) и проверку готовности GO/NO-GO. Пароли пользователей продолжают работать благодаря мультиформатным хешам или ленивой миграции при первом входе.',
+		custom:
+			'Переезжаете с Okta, Entra ID, Authentik, Zitadel или собственной базы данных? Формат пакета открыт — а мы делаем кастомные экстракторы и помогаем с переездом по запросу.',
+		guideButton: 'Руководство по миграции',
+		requestButton: 'Запросить миграцию'
 	},
 	fromBlog: {
 		eyebrow: 'Из блога',

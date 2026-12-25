@@ -1,7 +1,7 @@
 import { rich } from '../../types.ts';
 import type english from './en.ts';
 
-export const source = 'a017f470436c';
+export const source = '446898095e88';
 
 export default {
 	title: 'Auth0 与 Keycloak 替代',
@@ -39,6 +39,26 @@ export default {
 	lastChecked: {
 		before: '最后核实于 ',
 		after: (sources: number) => ` · ${sources} 个来源`
+	},
+	migration: {
+		eyebrow: '项目迁移',
+		indexHeading: '已经在运行其他认证服务器？',
+		indexBody:
+			'内置只读导出器支持 Keycloak、Auth0、AWS Cognito、Clerk、Firebase Auth、CSV 以及 FoxAuth 项目迁移，提供试运行计划、临时 verify_only JWKS 验签密钥、多格式或惰性密码迁移以及 GO/NO-GO 检查。正在从其他系统迁入？我们也可以按需定制导出器并协助完成迁移。',
+		keycloak: {
+			heading: '从 Keycloak 迁移',
+			body: 'FoxAuth 内置针对 kc.sh 导出文件的只读 Keycloak 导出器，支持迁移客户端、用户组、用户、Argon2id/bcrypt/PBKDF2 密码哈希（首次登录时自动升级为原生 Argon2id）以及用于零停机切换的 verify_only JWKS 公钥，配套试运行审查与 GO/NO-GO 检查。如果有自定义 realm 或 SPI 需要协助，欢迎联系我们。'
+		},
+		auth0: {
+			heading: '从 Auth0 迁移',
+			body: 'FoxAuth 内置只读 Auth0 Management API 导出器，覆盖应用、API、角色、用户和公开 JWKS 密钥。密码哈希既可来自 Auth0 单独导出文件，也可通过 password-realm 在首次登录时进行无感惰性迁移。如果租户结构复杂，欢迎联系我们协助。'
+		},
+		generic: (competitor: string) => ({
+			heading: `从 ${competitor} 迁移`,
+			body: `FoxAuth 采用开放的 v1 迁移包格式（bundle.json 和流式 users.ndjson），并内置灵活的 CSV 用户导入器。如果你需要针对 ${competitor} 或其他身份系统的专用只读导出器，我们可以按需定制并协助完成迁移。`
+		}),
+		guideButton: '查看迁移指南',
+		requestButton: '咨询定制迁移'
 	},
 	page: {
 		eyebrow: '对比',

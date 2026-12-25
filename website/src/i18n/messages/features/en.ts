@@ -294,6 +294,14 @@ export default {
 				signingKeys: {
 					title: 'Signing key management',
 					body: 'Each project with an address of its own signs with keys of its own, published at its own jwks_uri, so one tenant’s token never verifies at another’s resource server. The team that owns the project rotates them in one step. A new key is published before it may sign, and a retired one stays published until its tokens expire. The team can also revoke a compromised key at once, so nothing it signed verifies any more. The instance key set stays a super administrator’s.'
+				},
+				projectMigration: {
+					title: 'Project migration from other systems',
+					body: 'Move a project into FoxAuth through one canonical v1 package (bundle.json and streaming users.ndjson) with dry-run plan review, an approval fingerprint, resumable checkpoints, temporary verify_only JWKS keys, multi-format password hash verification (Argon2id, bcrypt, PBKDF2, scrypt, Firebase scrypt), and GO/NO-GO cutover checks. Built-in read-only extractors cover Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV, and FoxAuth-to-FoxAuth. Migrating from another provider (Okta, Entra ID, Authentik, Zitadel, or an internal database)? We build custom extractors and assist with migrations on request.'
+				},
+				lazyPasswordMigration: {
+					title: 'Pre-seeded lazy password migration',
+					body: 'For sources that do not export password hashes (AWS Cognito, Auth0 without a hash export, Clerk), accounts can be imported marked as pending and verified once against Cognito, Auth0/OIDC, or a signed HTTPS webhook on first sign-in. A valid password is transparently upgraded to native Argon2id; once cutover is done, finalization clears the connector and remaining markers cleanly.'
 				}
 			}
 		},

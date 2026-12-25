@@ -1,6 +1,6 @@
 import type english from './en.ts';
 
-export const source = '33abc709d083';
+export const source = '4685080633c2';
 
 export default {
 	title: 'OAuth 2.1 与 OIDC 功能',
@@ -289,6 +289,14 @@ export default {
 				signingKeys: {
 					title: '签名密钥管理',
 					body: '每个拥有独立地址的项目都用自己的密钥签名，并发布在自己的 jwks_uri 上，因此一个租户的令牌永远无法在另一个租户的资源服务器上通过验证。拥有该项目的团队可以一步完成密钥轮换：新密钥先发布、后签名，退役的密钥会一直保持发布，直到它签发的令牌过期。该团队也可以立即吊销已泄露的密钥，此后由它签名的任何内容都无法再通过验证。实例级密钥集仍由超级管理员掌管。'
+				},
+				projectMigration: {
+					title: '从其他系统迁移项目',
+					body: '通过统一的标准迁移包 v1（bundle.json 和流式 users.ndjson）将项目迁入 FoxAuth，涵盖试运行计划与确认指纹、断点续传检查点、临时 verify_only JWKS 验签密钥、多种密码哈希验证（Argon2id、bcrypt、PBKDF2、scrypt、Firebase scrypt）以及 GO/NO-GO 切换检查。内置只读导出器支持 Keycloak、Auth0、AWS Cognito、Clerk、Firebase Auth、CSV 以及 FoxAuth 到 FoxAuth。如果你正在从 Okta、Entra ID、Authentik、Zitadel 或自建数据库迁移，我们可以按需定制导出器并协助完成迁移。'
+				},
+				lazyPasswordMigration: {
+					title: '无感惰性密码迁移',
+					body: '对于不导出密码哈希的来源（AWS Cognito、无哈希导出的 Auth0、Clerk），可以先导入用户并标记为待迁移：首次登录时通过 Cognito、Auth0/OIDC 或带签名的 HTTPS Webhook 校验一次原密码，并自动升级为原生 Argon2id 哈希。切换完成后，一键收尾即可移除连接器并清理剩余标记。'
 				}
 			}
 		},

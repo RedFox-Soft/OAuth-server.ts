@@ -2,7 +2,7 @@ import { rich } from '../../types.ts';
 import type english from './en.ts';
 import type { HomeFacts } from './en.ts';
 
-export const source = '7e508bcea2d4';
+export const source = '8e81770a6c13';
 
 export default {
 	title: 'FoxAuth：OAuth 2.1 与 MCP 服务器',
@@ -132,6 +132,15 @@ export default {
 			'破坏性操作和影响整个实例的操作需要两次调用：第一次返回确认令牌，第二次携带该令牌。通过 MCP 进行管理的功能默认关闭。',
 		protectButton: '保护你的 MCP 服务器',
 		allTools: (tools: number) => `全部 ${tools} 个 MCP 工具`
+	},
+	migration: {
+		eyebrow: '项目迁移',
+		heading: '从现有认证服务器平滑迁入，无需强制重置密码。',
+		body: '内置只读导出器支持 Keycloak、Auth0、AWS Cognito、Clerk、Firebase Auth、CSV 以及 FoxAuth 项目迁移，统一走试运行计划、确认指纹、断点续传检查点、临时 verify_only JWKS 验签密钥和 GO/NO-GO 切换检查。现有用户密码可通过多种哈希格式验证或首次登录时的惰性密码迁移无缝保留。',
+		custom:
+			'正在从 Okta、Entra ID、Authentik、Zitadel 或自建数据库迁移？迁移包格式完全开放，我们也可以按需定制导出器并协助完成迁移。',
+		guideButton: '查看迁移指南',
+		requestButton: '咨询定制迁移'
 	},
 	fromBlog: {
 		eyebrow: '博客精选',

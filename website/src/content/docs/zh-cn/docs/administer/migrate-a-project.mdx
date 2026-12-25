@@ -1,7 +1,7 @@
 ---
 title: 将项目迁移到 FoxAuth
 description: 通过试运行计划、断点续传和 GO/NO-GO 切换检查，将用户、应用、API、用户组、登录提供方和公钥验签密钥迁入 FoxAuth 项目。
-source: 4fdb0cda33bf
+source: 5d1f67de49a8
 sidebar:
   order: 12
 ---
@@ -23,6 +23,16 @@ FoxAuth 通过统一的标准迁移包 v1（`bundle.json` 和流式 `users.ndjso
 
 导出时会自动剥离所有私钥字段，并将被遮蔽的占位符（如 Keycloak 的 `********` 或 Auth0 的假密钥）标记为
 `secretUnavailable: true`。
+
+<Aside
+	type="tip"
+	title="正在从其他系统迁移？"
+>
+	标准迁移包 v1 格式（`bundle.json` 和
+	`users.ndjson`）完全开放，你可以为任何来源编写自定义导出器。
+	不想自己开发？欢迎[联系我们](/zh-cn/contact/)，申请针对 Okta、Entra
+	ID、Authentik、Zitadel 或自建数据库的 定制导出器或迁移协助。
+</Aside>
 
 ## 控制台四步流程 {#console-workflow}
 

@@ -137,6 +137,16 @@ export default {
 		protectButton: 'Protect your MCP server',
 		allTools: (tools: number) => `All ${tools} MCP tools`
 	},
+	migration: {
+		eyebrow: 'Migrations',
+		heading:
+			'Move off your current auth server without forcing password resets.',
+		body: 'Built-in read-only extractors migrate Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV, and FoxAuth projects through one dry-run plan, approval fingerprint, resumable checkpoints, temporary verify_only JWKS keys, and GO/NO-GO cutover checks. Existing passwords keep working via multi-format hash verification or pre-seeded lazy password migration.',
+		custom:
+			'Moving from Okta, Entra ID, Authentik, Zitadel, or an in-house database? The package format is open, and we build custom extractors and assist with migrations on request.',
+		guideButton: 'Migration guide',
+		requestButton: 'Request a migration'
+	},
 	fromBlog: {
 		eyebrow: 'From the blog',
 		heading: 'Notes from building OAuth 2.1 and MCP in practice.',

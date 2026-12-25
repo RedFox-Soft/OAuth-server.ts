@@ -57,7 +57,9 @@ const href = {
 	protectMcp: await localizedHref('/docs/get-started/protect-your-mcp-server/', locale),
 	mcpTools: await localizedHref('/docs/reference/mcp-tools/', locale),
 	docs: await localizedHref('/docs/', locale),
-	guide: await localizedHref('/guide/', locale)
+	guide: await localizedHref('/guide/', locale),
+	migrate: await localizedHref('/docs/administer/migrate-a-project/', locale),
+	contact: await localizedHref('/contact/', locale)
 };
 
 const stepRoutes = [
@@ -403,9 +405,33 @@ server ← { "appliedKeys": ["deviceFlow.enabled"],
 		</div>
 	</Section>
 
+	<Section tone="muted">
+		<div class="max-w-3xl">
+			<Eyebrow>{t.migration.eyebrow}</Eyebrow>
+			<h2 class="text-3xl font-[650] tracking-tight text-balance">
+				{t.migration.heading}
+			</h2>
+			<p class="mt-4 text-gray-600 dark:text-gray-400">
+				{t.migration.body}
+			</p>
+			<p class="mt-3 text-gray-600 dark:text-gray-400">
+				{t.migration.custom}
+			</p>
+			<p class="mt-6 flex flex-wrap gap-3">
+				<Button href={href.migrate}>{t.migration.guideButton}</Button>
+				<Button
+					href={href.contact}
+					variant="secondary"
+				>
+					{t.migration.requestButton}
+				</Button>
+			</p>
+		</div>
+	</Section>
+
 	{
 		featuredPosts.length > 0 && (
-			<Section tone="muted">
+			<Section>
 				<Eyebrow>{t.fromBlog.eyebrow}</Eyebrow>
 				<h2
 					id="from-the-blog"

@@ -186,7 +186,9 @@ const groups = [
 			}
 		},
 		{ ...administration.scim, flag: 'scim.enabled', spec: rfc('7644') },
-		{ ...administration.signingKeys }
+		{ ...administration.signingKeys },
+		{ ...administration.projectMigration },
+		{ ...administration.lazyPasswordMigration }
 	]),
 	group('extensibility', t.groups.extensibility, [
 		{ ...extensibility.overrideSeams },
