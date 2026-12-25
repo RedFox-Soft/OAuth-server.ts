@@ -137,7 +137,7 @@ export async function verifyAgainstTarget(
 				? {}
 				: {
 						remediation:
-							'Trigger key initialization by requesting the project JWKS endpoint.'
+							"Open the project's Signing keys tab to generate and promote an active signing key (or request the project JWKS endpoint on a newly addressed project)."
 					})
 		});
 	}
