@@ -916,6 +916,19 @@ expiry and recency indexes, and declares no schema migration (`db:migrate` repor
 `db:migrate` are no-ops against a 2.5.0 or 2.5.1 database). It fixes the Fly.io deploy workflow's `ISSUER`
 smoke-check extraction after `bun fmt` reformatted `fly.toml` and `fly.conformance.toml` without leading indentation.
 
+### Then 2.6.0
+
+2.6.0 adds the end-to-end project migration system (Specs `148`–`153`): temporary `verify_only` JWKS keys, multi-format
+password hash verification with transparent Argon2id rehash, 7 read-only extractors (`foxauth`, `keycloak`, `firebase`,
+`csv`, `auth0`, `cognito`, `clerk`), the 4-step Console Migration Wizard, 12 new MCP tools (`182` total), and
+pre-seeded lazy password migration.
+
+- **Re-run provisioning (`db:setup` / `db:setup:pg`).** Adds one new storage area, `migrationJobs`, with `bucketId` and
+  `(bucketId, updatedAt)` indexes.
+- **No schema migrations.** `bun run db:migrate` reports `current` against a 2.5.x database.
+- **Keyring-sealed fields.** Adds two sealed fields: `migrationJobPackage` (`migrationJobs.stagedPackage`, purged
+  automatically once a job completes) and `lazyMigrationSecret` (`userBuckets.lazyPasswordMigration.connectorSecret`).
+
 ## Check readiness and the issuer after the restart {#after-the-restart}
 
 ```bash

@@ -9,6 +9,24 @@ the retired `TASKS.md` and in the knowledge base at `wiki/`.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-25
+
+End-to-end project migration system across runtime primitives, canonical review/apply/verify engine, seven read-only extractors (Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV, and FoxAuth-to-FoxAuth), persistent Admin API and 4-step Console Wizard, 12 MCP tools, and pre-seeded lazy password migration — plus console creation/overview shortcuts and website migration guides. Adds one new storage area (`migrationJobs`, provisioned by `bun run db:setup` / `bun run db:setup:pg`) and two keyring-sealed fields (`migrationJobPackage`, `lazyMigrationSecret`); declares no schema migrations (`db:migrate` reports `current`).
+
+### Added
+
+- **Migration runtime primitives (`148-migration-primitives`).** Added per-project temporary `verify_only` public JWKS keys (1–168 h retention, independent 12-key cap, auto-expiry), multi-format password hash verification (`Argon2id`/`i`/`d`, `bcrypt`, `PBKDF2-SHA256/512`, `scrypt`, Firebase modified `scrypt`) with transparent CAS Argon2id rehash on first sign-in, and audited `importClient` / `importEndUser` primitives preserving original `client_id`, `sub`, `verified`, `TOTP`, and `passkeys`.
+- **Canonical migration engine & CLI (`149-migration-engine`).** Added the streaming v1 package format (`bundle.json` + `users.ndjson`), read-only `migration:extract-foxauth`, dry-run `migration:plan` with 64-hex `planHash` approval fingerprint, resumable `migration:apply` with durable checkpoints and one-time rotated-secrets output, and `migration:verify` GO/NO-GO readiness checks.
+- **Offline file extractors (`150-file-extractors`).** Added zero-dependency streaming extractors for Keycloak (`kc.sh export`, split files, `migration:extract-keycloak`), Firebase Auth (`migration:extract-firebase`), and RFC 4180 CSV (`migration:extract-csv`).
+- **Read-only SaaS extractors (`151-saas-extractors`).** Added zero-dependency read-only extractors for Auth0 Management API (`migration:extract-auth0`), AWS Cognito with built-in SigV4 (`migration:extract-cognito`), and Clerk Backend API (`migration:extract-clerk`), strictly reading credentials from environment variables and fetching JWKS without auth headers.
+- **Persistent jobs, console wizard & MCP tools (`152-migration-console-mcp`).** Added the `migrationJobs` storage area with keyring-sealed `stagedPackage` (purged automatically on completion), Admin API routes (`/admin/api/projects/:id/migrations*`), the 4-step Console Migration Wizard, 7 `migration_job_*` MCP tools (170 → 177), secret-free cutover prompts, project-creation/empty-overview shortcuts, and EN/RU/ZH-CN docs and website migration sections (including custom migrations on request).
+- **Pre-seeded lazy password migration (`153-lazy-password-migration`).** Added optional `markPasswordlessForLazyMigration` during import, live pending/migrated counts, keyring-sealed connector configs (`cognito` `USER_PASSWORD_AUTH` + `SECRET_HASH`, `oidc_password` / Auth0 `password-realm`, HMAC-SHA256 signed HTTPS webhook with SSRF protection), CAS upgrade on first sign-in, 5 `migration_lazy_*` MCP tools (177 → 182), silent or outreach finalization, and full PostgreSQL & MongoDB parity.
+
+### Fixed
+
+- **Live E2E migration fixes (`cc5ec32b`, `d4338533`, `f8095242`).** Project canonical public JWK members (stripping `x5c`/`x5t`/`x5t#S256` and skipping `use: "enc"`), pass `toMetadata(...)` into `needsSecret` so public PKCE clients are never flagged for secret rotation, read snake_case `Client` fields and use 1-based SCIM pagination in `extract_foxauth.ts`, strip/skip `authorization_code` on callback-less Auth0 clients (such as built-in `Default App`), and clarify active signing-key remediation in `verify.ts`.
+- **Website SEO (`60cfe24b`).** Registered `/docs/administer/migrate-a-project/` translations in `TRANSLATED_DOCS_EXACT` and tightened its meta description to fit the 70–160 character band.
+
 ## [2.5.2] - 2026-12-21
 
 Fix the Fly.io deploy workflow's `ISSUER` smoke-check extraction after `bun fmt` removed TOML indentation in `fly.toml` and `fly.conformance.toml`, unblocking signed release deployment to conformance and production. No runtime code changes, no new storage areas, and no schema migrations.
@@ -837,7 +855,8 @@ The first tagged release: everything the server accumulated before a version num
 - **Admin id_token** (spec 017). The console verifies its signature, `nonce`, expiry and audience.
 - **DPoP nonce secret** (spec 014). Provisioned at startup, so `requireNonce` can no longer answer 500.
 
-[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.2...HEAD
+[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.2...v2.6.0
 [2.5.2]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.4.0...v2.5.0
