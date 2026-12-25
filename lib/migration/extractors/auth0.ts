@@ -272,6 +272,7 @@ export async function extractAuth0Tenant(
 		systemClients: 0,
 		systemApis: 0,
 		wildcardRedirectUris: 0,
+		clientsWithoutRedirectUris: 0,
 		samlConnections: 0,
 		unsupportedConnections: 0,
 		missingEmail: 0,
@@ -401,6 +402,31 @@ export async function extractAuth0Tenant(
 			grantTypes.length = 0;
 			grantTypes.push(
 				...(filtered.length > 0 ? filtered : ['authorization_code'])
+			);
+		}
+		if (
+			redirectUris.length === 0 &&
+			grantTypes.includes('authorization_code')
+		) {
+			const filtered = grantTypes.filter(
+				(g) =>
+					g !== 'authorization_code' &&
+					(g !== 'refresh_token' ||
+						grantTypes.includes('urn:ietf:params:oauth:grant-type:device_code'))
+			);
+			if (filtered.length === 0) {
+				skipped.clientsWithoutRedirectUris += 1;
+				pushWarning(
+					warnings,
+					`skipped Auth0 client ${clientId}: authorization_code requires at least one valid redirectUri`
+				);
+				continue;
+			}
+			grantTypes.length = 0;
+			grantTypes.push(...filtered);
+			pushWarning(
+				warnings,
+				`stripped authorization_code from Auth0 client ${clientId}: no valid redirectUris`
 			);
 		}
 		const rawSecret = asString(c.client_secret);

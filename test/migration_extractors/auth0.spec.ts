@@ -8,6 +8,7 @@ import bootstrap from '../test_helper.js';
 import { fetchAnswering } from '../fetch_mock.js';
 import { getBucketStore, getUserStore } from 'lib/adapters/index.js';
 import { verifyPassword } from 'lib/helpers/password.ts';
+import { ensureBucketKey } from 'lib/keys/issuer_keys.js';
 import { applyMigration } from 'lib/migration/apply.ts';
 import { MemoryCheckpointStore } from 'lib/migration/checkpoint.ts';
 import { extractAuth0Tenant } from 'lib/migration/extractors/auth0.ts';
@@ -436,5 +437,114 @@ describe('Auth0 SaaS extractor', () => {
 		]);
 		expect(exitCode).toBe(2);
 		expect(stderr).toContain('AUTH0_MGMT_TOKEN');
+	});
+
+	it('strips authorization_code from callback-less clients with client_credentials and skips pure callback-less clients', async () => {
+		const fetchImpl = fetchAnswering(async (input) => {
+			const url = new URL(
+				typeof input === 'string'
+					? input
+					: input instanceof URL
+						? input.href
+						: input.url
+			);
+			if (url.pathname === '/.well-known/jwks.json') {
+				return new Response(JSON.stringify({ keys: [] }), { status: 200 });
+			}
+			if (url.pathname === '/api/v2/clients') {
+				if (url.searchParams.get('page') !== '0') {
+					return new Response(JSON.stringify([]), { status: 200 });
+				}
+				return new Response(
+					JSON.stringify([
+						{
+							client_id: 'default-app-id',
+							name: 'Default App',
+							app_type: 'regular_web',
+							grant_types: [
+								'authorization_code',
+								'refresh_token',
+								'client_credentials'
+							],
+							token_endpoint_auth_method: 'client_secret_basic',
+							client_secret: 'AUTH0_DEFAULT_APP_SECRET_0123456789'
+						},
+						{
+							client_id: 'spa-no-callbacks',
+							name: 'SPA Wildcard Only',
+							app_type: 'spa',
+							callbacks: ['https://*.example.test/cb'],
+							grant_types: ['authorization_code'],
+							token_endpoint_auth_method: 'none'
+						}
+					]),
+					{ status: 200 }
+				);
+			}
+			return new Response(JSON.stringify([]), { status: 200 });
+		});
+
+		const outDir = path.join(tempRoot, 'auth0-no-redirects');
+		const summary = await extractAuth0Tenant({
+			domain: 'callbacks.us.auth0.com',
+			managementToken: 'tok-callbacks',
+			outputDir: outDir,
+			http: { fetchImpl, retryBaseDelayMs: 0 }
+		});
+		expect(summary.skipped.clientsWithoutRedirectUris).toBe(1);
+		expect(
+			summary.warnings.some((w) =>
+				w.includes(
+					'stripped authorization_code from Auth0 client default-app-id'
+				)
+			)
+		).toBe(true);
+		expect(
+			summary.warnings.some((w) =>
+				w.includes('skipped Auth0 client spa-no-callbacks')
+			)
+		).toBe(true);
+
+		const bundle = JSON.parse(
+			await fs.readFile(summary.bundlePath, 'utf8')
+		) as MigrationBundle;
+		expect(bundle.clients.map((c) => c.clientId)).toEqual(['default-app-id']);
+		expect(bundle.clients[0]?.grantTypes).toEqual(['client_credentials']);
+
+		const target = await getBucketStore().create({
+			name: 'Auth0 Callbackless Target',
+			slug: `auth0-cb-${crypto.randomUUID().slice(0, 8)}`,
+			ownerGroupId: 'grp-auth0'
+		});
+		await ensureBucketKey(target._id);
+		const { plan } = await planMigration({
+			packageDir: outDir,
+			targetBucketId: target._id
+		});
+		expect(plan.canApply).toBe(true);
+		const planFile = path.join(outDir, 'plan.json');
+		await fs.writeFile(planFile, JSON.stringify(plan, null, 2), 'utf8');
+		const applied = await applyMigration({
+			packageDir: outDir,
+			targetBucketId: target._id,
+			confirmPlanHash: plan.planHash,
+			jobId: 'job-auth0-cb',
+			checkpointStore: new MemoryCheckpointStore()
+		});
+		expect(applied.status).toBe('completed');
+		expect(applied.counters.clients.created).toBe(1);
+
+		const verified = await verifyMigration({
+			packageDir: outDir,
+			targetBucketId: target._id,
+			planHash: plan.planHash,
+			planFile,
+			acknowledgedSteps: plan.steps
+				.filter(
+					(s) => s.phase === 'before_cutover' && s.severity === 'blocking'
+				)
+				.map((s) => s.id)
+		});
+		expect(verified.verdict).toBe('GO');
 	});
 });
