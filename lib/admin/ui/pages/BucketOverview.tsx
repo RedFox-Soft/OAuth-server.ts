@@ -377,6 +377,29 @@ export function BucketOverview({
 				/>
 			)}
 
+			{!special &&
+				can.edit &&
+				!bucket.deletion &&
+				applications === 0 &&
+				(summary === null || summary.users === 0) && (
+					<Alert
+						type="info"
+						showIcon
+						title="Migrating an existing project?"
+						description="Import users, applications, APIs, groups, and temporary verification keys from Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV, or another FoxAuth project with dry-run review and GO/NO-GO checks."
+						action={
+							<Button
+								size="small"
+								onClick={() =>
+									void navigate(bucketHref(bucket._id, 'migrations'))
+								}
+							>
+								Open Migrations
+							</Button>
+						}
+					/>
+				)}
+
 			<Row gutter={[16, 16]}>
 				<Col
 					xs={24}

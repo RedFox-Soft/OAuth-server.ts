@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
 	Table,
 	Button,
+	Checkbox,
 	Modal,
 	Form,
 	Input,
@@ -50,6 +51,8 @@ interface CreateBucketValues {
 	registrationOpen?: boolean;
 	/* Chosen in the dialog (specs/087); the header's current team by default. */
 	teamId?: string;
+	/* Navigation-only UI preference: open the Migrations tab right after creating the project. */
+	openMigrations?: boolean;
 }
 
 /* A list row as the API presents it: the record, the caller's rights on it, and what blocks them. */
@@ -149,7 +152,8 @@ export function Buckets() {
 			 * preferring one, so sending the field the operator did not fill would turn their choice into a
 			 * 400 they did not cause.
 			 */
-			const { addressForm, slug, host, displayName, ...rest } = values;
+			const { addressForm, slug, host, displayName, openMigrations, ...rest } =
+				values;
 			const shown = displayName?.trim();
 			const named = shown ? { ...rest, displayName: shown } : rest;
 			// The choice is not rendered when only one form is offered, and then that one is the form.
@@ -178,7 +182,11 @@ export function Buckets() {
 			// The plan's count of the operator's projects moved; `me.can.projects` says so.
 			void reload();
 			// Opened at once: it may belong to a team other than the header's, where the list would not show it.
-			void navigate(bucketHref(result.data._id));
+			void navigate(
+				openMigrations
+					? bucketHref(result.data._id, 'migrations')
+					: bucketHref(result.data._id)
+			);
 		} finally {
 			setCreating(false);
 		}
@@ -608,6 +616,14 @@ export function Buckets() {
 								}
 							]}
 						/>
+					</Form.Item>
+					<Form.Item<CreateBucketValues>
+						name="openMigrations"
+						valuePropName="checked"
+						initialValue={false}
+						extra="Import users, applications, APIs, groups, and temporary verification keys from Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV, or another FoxAuth project."
+					>
+						<Checkbox>Open Migrations tab after creation</Checkbox>
 					</Form.Item>
 				</Form>
 			</Modal>
