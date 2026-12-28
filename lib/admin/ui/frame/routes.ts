@@ -14,6 +14,7 @@ export type Section =
 	| 'audit'
 	| 'administrators'
 	| 'usage'
+	| 'security'
 	| 'settings'
 	| 'keys'
 	| 'agent-access'
@@ -67,6 +68,7 @@ export type PageKey =
 	| 'administrators.settings'
 	| 'usage'
 	| 'usage.bucket'
+	| 'security'
 	| 'start'
 	| 'settings'
 	| 'keys'
@@ -393,6 +395,7 @@ export const ROUTES: readonly RouteSpec[] = [
 	},
 	/* Every administrator's since specs/091, over the projects their teams own; the server does the narrowing. */
 	{ key: 'usage', pattern: ['usage'], section: 'usage' },
+	{ key: 'security', pattern: ['security'], section: 'security' },
 	/* A deleted project's history (specs/086): a tombstone belongs to Usage, not to Projects. */
 	{
 		key: 'usage.bucket',
@@ -615,6 +618,7 @@ export const SECTION_LABELS: Readonly<Record<Section, string>> = {
 	audit: 'Audit',
 	administrators: 'Administrators',
 	usage: 'Usage',
+	security: 'Security',
 	settings: 'Settings',
 	keys: 'Keys',
 	'agent-access': 'Agent access',
@@ -704,4 +708,12 @@ export function groupHref(groupId: string): string {
 export function usageBucketHref(bucketId: string, month?: string): string {
 	const base = `/admin/usage/projects/${encodeURIComponent(bucketId)}`;
 	return month ? `${base}?month=${encodeURIComponent(month)}` : base;
+}
+
+export function securityHref(projectId?: string, days?: 7 | 30): string {
+	const params = new URLSearchParams();
+	if (projectId) params.set('project', projectId);
+	if (days !== undefined) params.set('days', String(days));
+	const query = params.toString();
+	return query ? `/admin/security?${query}` : '/admin/security';
 }

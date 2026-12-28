@@ -1142,29 +1142,32 @@ export const ApplicationConfig = {
 	 *   in memory. Each project then chooses what happens to a password sign-in from a listed address:
 	 *   nothing, counting only, or refusal once the address has also failed passwords here.
 	 *
-	 * Off by default. Usable only with attackReports.enabled, because the list is built from what instances
-	 *   report (validateConfiguration refuses the combination). The only switch: there is no environment
-	 *   variable, and the publication and its keys are constants (lib/consts/foxtrust_publication.ts). A list
-	 *   that is missing or out of date refuses nobody.
+	 * On by default on fresh deployments (specs/154). Usable only with attackReports.enabled, because the list is
+	 *   built from what instances report (validateConfiguration refuses the combination). Each project defaults to
+	 *   non-blocking observation ('count'), so enabling the download never refuses users until an operator opts in.
+	 *   The only switch: there is no environment variable, and the publication and its keys are constants
+	 *   (lib/consts/foxtrust_publication.ts). A list that is missing or out of date refuses nobody.
 	 */
-	'attackerList.enabled': false,
+	'attackerList.enabled': true,
 	/*
 	 * networkFacts.enabled
 	 *
 	 * title: Network facts from FoxTrust, for "From where" at the proxy
 	 *
 	 * description: Each server process downloads FoxTrust's signed snapshot (a full file a day, about 13 MB,
-	 *   and an hourly update against it; specs/129), checks it, and keeps it in memory. Conditions at the proxy
-	 *   can then keep Tor, commercial VPNs, hosting or clouds, or countries out of a path. The address of a
-	 *   person is only looked up inside this server and never sent anywhere for a condition; a person's activity
-	 *   keeps the country and categories of the addresses it records (specs/133). Their network owner and location
-	 *   come from FoxTrust's API instead, under addressLookup.enabled below (specs/136).
+	 *   and an hourly update against it; specs/129), checks it, and keeps it in memory (~25-43 MB RSS and ~60 MB/day
+	 *   download per process). Conditions at the proxy can then keep Tor, commercial VPNs, hosting or clouds, or
+	 *   countries out of a path. The address of a person is only looked up inside this server and never sent
+	 *   anywhere for a condition; a person's activity keeps the country and categories of the addresses it records
+	 *   (specs/133). Their network owner and location come from FoxTrust's API instead, under addressLookup.enabled
+	 *   below (specs/136).
 	 *
-	 * Off by default; free on every plan. The only switch: there is no environment variable, and the
+	 * On by default on fresh deployments (specs/154); free on every plan. Turn it off in Settings -> Integrations
+	 *   on memory- or bandwidth-constrained deployments. The only switch: there is no environment variable, and the
 	 *   publication and its keys are constants. The opposite of the attacker list on failure: facts that are off,
 	 *   not loaded yet or more than 26 hours old are unknown, and a condition on them closes its path.
 	 */
-	'networkFacts.enabled': false,
+	'networkFacts.enabled': true,
 	/*
 	 * personActivity.enabled
 	 *
@@ -1250,9 +1253,30 @@ export function assertStoredSettingTypes(
 	}
 }
 
+/*
+ * Keeps upgraded instances that saved `attackReports.enabled: false` (without an explicit `attackerList.enabled`
+ * override from before specs/154 flipped the default to true) booting cleanly without weakening the runtime
+ * `validateConfiguration` invariant.
+ */
+export function resolveStoredAttackerListCompat(
+	stored: Record<string, unknown>
+): boolean | undefined {
+	if (
+		stored['attackReports.enabled'] === false &&
+		!('attackerList.enabled' in stored)
+	) {
+		return false;
+	}
+	return undefined;
+}
+
 const storedSettings = (await configStore.get()) ?? {};
 assertStoredSettingTypes(storedSettings);
 Object.assign(ApplicationConfig, storedSettings);
+const compatAttackerList = resolveStoredAttackerListCompat(storedSettings);
+if (compatAttackerList !== undefined) {
+	ApplicationConfig['attackerList.enabled'] = compatAttackerList;
+}
 
 /*
  * A stored `acrValues` from before the phishing-resistant context (specs/142 research R6) replaces the default whole, so

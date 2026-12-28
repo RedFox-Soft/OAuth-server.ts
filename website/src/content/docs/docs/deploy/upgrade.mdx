@@ -813,7 +813,8 @@ What an operator sees afterwards:
 - **An API's own page** with Connect, Access and Settings tabs. An API can require a code or a recent sign-in, and one
   MCP tool can have conditions of its own. See
   [Protect an MCP server at your proxy](/docs/get-started/protect-an-mcp-server-at-your-proxy/#require-a-code-or-a-recent-sign-in).
-- **Network facts from FoxTrust**, off until a super administrator turns them on under **Settings → Integrations**.
+- **Network facts from FoxTrust** (on by default on fresh installs since 154; ~25–43 MB memory and ~60 MB/day download
+  per process, opt-out in **Settings → Integrations**; earlier releases kept it off until enabled).
   "From where" can then keep Tor, commercial VPNs, hosting or some countries out of a path or an API. See
   [Add conditions at your proxy](/docs/get-started/add-conditions-at-your-proxy/#network-facts).
 

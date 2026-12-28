@@ -63,6 +63,8 @@ const COMPANIONS: Record<string, Record<string, unknown>> = {
 	'registrationManagement.enabled': { 'registration.enabled': true },
 	'jwtIntrospection.enabled': { 'introspection.enabled': true },
 	'jwtUserinfo.enabled': { 'userinfo.enabled': true },
+	/* Disabling attack reporting requires disabling the dependent attacker list in the same save (specs/154). */
+	'attackReports.enabled': { 'attackerList.enabled': false },
 	/* A description must name a scope the instance defines, so the scope travels with it. */
 	'consent.scopeDescriptions': {
 		scopes: ['openid', 'offline_access', 'billing']

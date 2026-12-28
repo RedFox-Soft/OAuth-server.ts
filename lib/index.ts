@@ -85,6 +85,7 @@ import { startAttackReports } from './attack_reports/scheduler.js';
 import { startAttackerList } from './attacker_list/scheduler.js';
 import { startNetworkFacts } from './network_facts/scheduler.js';
 import { startPersonActivity } from './person_activity/flush.js';
+import { startSecurityTallies } from './security_tally/scheduler.js';
 import { attackReportsState } from './attack_reports/status.js';
 import { selectBackend } from './adapters/selectBackend.js';
 
@@ -390,6 +391,11 @@ if (process.env.NODE_ENV !== 'test') {
 	 * a case writes when it asks (`flushPersonActivityNow`) and never on a timer of its own.
 	 */
 	startPersonActivity();
+	/*
+	 * Daily non-PII security and FoxTrust threat tallies (specs/154), on every backend so local attack detections
+	 * populate the Security dashboard even without outbound reporting or a persistent datastore.
+	 */
+	startSecurityTallies();
 	/*
 	 * The daily usage report (specs/113). Not on the in-memory backend: its identifier would be new at every
 	 * start and its counts mean nothing, so this guard, not the report pass, is what keeps such an instance

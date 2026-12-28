@@ -86,6 +86,13 @@ export const statedRightRoutes: readonly StatedRightRoute[] = [
 		method: 'GET',
 		path: `${BUCKET}/password-guessing`
 	},
+	/* Aggregated non-PII security and FoxTrust threat counts for the project (specs/154): read with the project. */
+	{
+		on: 'bucket',
+		flag: 'read',
+		method: 'GET',
+		path: `${BUCKET}/security`
+	},
 	/* A project's plan is an instance-level decision (specs/102): a super administrator's, whoever owns the project. */
 	{
 		on: 'bucket',

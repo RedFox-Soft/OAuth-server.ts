@@ -129,12 +129,15 @@ ranges.
 Network facts come from FoxTrust, an IP reputation service. FoxTrust publishes a signed snapshot of what it knows about
 internet addresses. Your server downloads the snapshot and checks it itself.
 
-1. A super administrator opens **Settings → Integrations** and turns on **Network facts from FoxTrust**. It is off by
-   default. It is free on every plan.
-2. Each server process then downloads a full file of about 13 MB once a day and an update every hour. It looks for a
-   new file every 5 minutes. It uses a file only after checking its size, its checksum and FoxTrust's signature.
+1. **Network facts from FoxTrust** (under **Settings → Integrations**) is on by default on fresh deployments and free on
+   every plan. Explicit opt-outs saved before an upgrade are preserved. Turn it off there on memory- or
+   bandwidth-constrained servers.
+2. Each server process then downloads a full file of about 13 MB once a day and an update every hour (~25–43 MB memory
+   and ~60 MB/day download per process). It looks for a new file every 5 minutes. It uses a file only after checking its
+   size, its checksum and FoxTrust's signature.
 3. The card under the setting shows when the snapshot was built, its age, how many address ranges it holds, and the
-   last failure, if there was one.
+   last failure, if there was one. Aggregate 7- and 30-day counts (never IP addresses or personal data) appear on
+   **Security** (`/admin/security`).
 
 For a condition, people's addresses are never sent to FoxTrust or anywhere else. Your server only looks them up in
 its own copy, and FoxTrust learns only that the file was downloaded. Showing the network owner and location of the

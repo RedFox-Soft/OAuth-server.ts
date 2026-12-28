@@ -66,7 +66,7 @@ export const AuthPlugin = new Elysia().derive(
 		try {
 			await tokenAuth(body, headers, oidc);
 		} catch (error) {
-			noteClientAuthFailure(request, body, headers, error);
+			noteClientAuthFailure(request, body, headers, error, bucket._id);
 			throw error;
 		}
 		return { oidc };

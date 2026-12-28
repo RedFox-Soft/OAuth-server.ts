@@ -46,6 +46,7 @@ import {
 	PasskeyRegistrationChallengePayload
 } from 'lib/passkeys/types.js';
 import { PasswordGuessingTallyPayload } from 'lib/attacker_list/types.js';
+import { SecurityTallyPayload } from 'lib/security_tally/types.js';
 import {
 	PasswordResetChallengePayload,
 	PasswordResetThrottlePayload
@@ -111,6 +112,7 @@ export const PAYLOAD_SCHEMAS: Readonly<
 	RefreshToken: RefreshTokenSchema,
 	RegistrationAccessToken: RegistrationAccessTokenPayload,
 	ReplayDetection: ReplayDetectionPayload,
+	SecurityTally: SecurityTallyPayload,
 	Session: SessionPayload,
 	SignInAlertClaim: SignInAlertClaimPayload,
 	TeamInvitationThrottle: TeamInvitationThrottlePayload,

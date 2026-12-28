@@ -41,6 +41,7 @@ import {
 import { PublishedSettingsBody } from '../admin/settings/schema.js';
 import { UpdateSmtpBody } from '../admin/settings/smtp/schema.js';
 import { NetworkFactsLookupBody } from '../admin/network_facts/schema.js';
+import { SecurityQuerySchema } from '../admin/security/schema.js';
 import {
 	CreatePlanBody,
 	SetProjectPlanBody,
@@ -1014,6 +1015,32 @@ const catalogue = [
 		pathParams: [],
 		summary:
 			"Whether this server has a FoxTrust key for looking up the network owner and location of the addresses people's activity records, and if not why: `state` is on (a key is in use), off (the setting is off; a key received is kept), waiting (no key yet; `registration.nextTryAfter` says when this server asks FoxTrust, a week after its first usage report carrying its instance key, and `registration.lastAnswer` what FoxTrust last said), reporting-off (no key can come while usage reporting is off), stopped (FoxTrust answered muted or key_mismatch: only FoxTrust support can lift it, given `instanceId` and `instanceKey`) or key-unreadable (the keyring that sealed the instance key is not loaded; a new pair is never made). With a key: `key` (when received, the daily allowance and burst, never the key itself) and `today` (the lookups FoxTrust last reported left of the allowance, and whether it is used up). Turned on and off with settings_update (`addressLookup.enabled`)."
+	},
+	{
+		tool: 'security_overview_get',
+		method: 'GET',
+		path: '/admin/api/security/overview',
+		action: null,
+		consequence: 'read',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: SecurityQuerySchema,
+		pathParams: [],
+		summary:
+			'Read aggregated, non-personal security and FoxTrust protection totals over the last 7 or 30 UTC days across your accessible projects (local attack detections, FoxTrust attacker-list attempts and refusals, Tor/VPN/hosting observations, proxy network-facts blocks/re-auth prompts, and new-sign-in alerts). Super administrators also receive instance-wide unattributed threats, the live state of all four FoxTrust layers, and actionable nudges. Never returns IP addresses or personal data.'
+	},
+	{
+		tool: 'project_security_get',
+		method: 'GET',
+		path: '/admin/api/projects/:id/security',
+		action: null,
+		consequence: 'read',
+		superAdminOnly: false,
+		bodySchema: null,
+		querySchema: SecurityQuerySchema,
+		pathParams: ['id'],
+		summary:
+			'Read aggregated, non-personal security and FoxTrust protection totals for a single project over the last 7 or 30 UTC days, including its daily trend, current password-guessing mode, and actionable nudges. Never returns IP addresses or personal data.'
 	},
 	{
 		tool: 'network_facts_lookup',

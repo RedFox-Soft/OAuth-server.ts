@@ -24,6 +24,7 @@ import type { BucketSummary, BucketView } from './bucketView.js';
 import { RecentChanges } from '../frame/RecentChanges.js';
 import { BucketPlanCard } from './BucketPlanCard.js';
 import { OverviewGuide } from './guide/OverviewGuide.js';
+import { ProjectSecurityCard } from './security/ProjectSecurityCard.js';
 import { useMe } from '../frame/me.js';
 
 /*
@@ -564,6 +565,10 @@ export function BucketOverview({
 					canSetPlan={can.setPlan}
 					onChanged={onChanged}
 				/>
+			)}
+
+			{special !== 'administrators' && can.read && (
+				<ProjectSecurityCard bucketId={bucket._id} />
 			)}
 
 			{summaryFailed && (

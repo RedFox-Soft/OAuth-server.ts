@@ -29,16 +29,26 @@ describe('turning attack reporting off', () => {
 
 	afterEach(async () => {
 		undoClock();
-		await save({ 'attackReports.enabled': true, 'telemetry.enabled': true });
+		await save({
+			'attackReports.enabled': true,
+			'attackerList.enabled': true,
+			'telemetry.enabled': true
+		});
 	});
 
 	it('sends nothing and keeps nothing once the setting is turned off', async () => {
 		const hour = nextHour();
 		undoClock = inHour(hour);
 		await send('/.env', attacker());
-		await save({ 'attackReports.enabled': false });
+		await save({
+			'attackReports.enabled': false,
+			'attackerList.enabled': false
+		});
 		const whileOff = await closeHour(hour);
-		await save({ 'attackReports.enabled': true });
+		await save({
+			'attackReports.enabled': true,
+			'attackerList.enabled': true
+		});
 
 		const afterwards = await closeHour(hour);
 
@@ -49,7 +59,10 @@ describe('turning attack reporting off', () => {
 	});
 
 	it('keeps sending usage reports while attack reporting is off', async () => {
-		await save({ 'attackReports.enabled': false });
+		await save({
+			'attackReports.enabled': false,
+			'attackerList.enabled': false
+		});
 
 		const outcome = await reportPass(new Date(nextHour()), async () => true, {
 			ignoreSlot: true

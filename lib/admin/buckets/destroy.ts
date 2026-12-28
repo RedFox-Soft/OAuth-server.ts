@@ -34,6 +34,7 @@ import { forgetBucketAddresses } from '../auth/bucketAddress.js';
 import { groupLabel } from '../groups/label.js';
 import { destroyBucketAccounts } from '../../connected_services/accounts.js';
 import { forgetProjectActivity } from '../../person_activity/forget.js';
+import { forgetProjectSecurityTallies } from '../../security_tally/forget.js';
 import { forgetNotMeLinksIn } from '../../totp/not_me_links.js';
 import { endSessionsOfApps } from '../behind-proxy/service.js';
 
@@ -237,6 +238,8 @@ async function destroyClaimed(
 	await destroyBucketAccounts(claimed);
 	/* People's activity is unowned, so no cascade above reaches it (specs/133). */
 	await forgetProjectActivity(claimed._id);
+	/* Daily security tallies are unowned too (specs/154). */
+	await forgetProjectSecurityTallies(claimed._id);
 	/* Nor their passkeys (specs/139): unowned so a lock and a sign-out everywhere keep them. */
 	await getPasskeyStore().removeAllIn(claimed._id);
 	/* Nor the "This wasn't me" links mailed to them: unowned so a sign-out everywhere keeps them. */

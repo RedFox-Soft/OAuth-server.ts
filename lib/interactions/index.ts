@@ -323,6 +323,12 @@ import { mailDeliveryConfigured } from '../mail/mailer.js';
 import { holderOfSession } from '../totp/self_service.js';
 import { relyingPartyOf } from '../passkeys/relying_party.js';
 import { admitMailRequest, mailLimitedResponse } from '../mail_limit/tally.js';
+import { noteSecurityNetwork } from '../security_tally/counters.js';
+import {
+	factsOf as networkFactsOf,
+	personAddressOf
+} from '../person_activity/address.js';
+import { now as foxtrustNow } from '../telemetry/clock.js';
 import {
 	passkeyRecoveryCreatePage,
 	passkeyRecoveryDonePage,
@@ -407,6 +413,14 @@ function noteResumedSignIn(
 		login,
 		request
 	});
+	/* Recorded independently of `personActivity.enabled` so the Security dashboard sees Tor/VPN/hosting sign-ins. */
+	const callerAddress = personAddressOf(callerAddressOf(request));
+	const categories = callerAddress
+		? (networkFactsOf(callerAddress, foxtrustNow().getTime())?.categories ?? [])
+		: [];
+	if (categories.length > 0) {
+		noteSecurityNetwork(bucketId, categories);
+	}
 }
 
 async function resume(
@@ -2237,7 +2251,7 @@ export const ui = new Elysia()
 				/* The address is deliberately not carried: an operator needs to see which population is
 				 * under attack, not a log they could read names out of. */
 				eventBus.emit('login_throttled', { bucketId });
-				noteAttack(request, 'signin_failures');
+				noteAttack(request, 'signin_failures', undefined, bucketId);
 				noteGuessingFailure(request, guessingBucket);
 				return refuse();
 			}
@@ -2256,13 +2270,13 @@ export const ui = new Elysia()
 				))
 			) {
 				eventBus.emit('login_throttled', { bucketId });
-				noteAttack(request, 'signin_failures');
+				noteAttack(request, 'signin_failures', undefined, bucketId);
 				noteGuessingFailure(request, guessingBucket);
 				return refuse();
 			}
 
 			if (body.password.length > PASSWORD_MAX_LENGTH) {
-				noteAttack(request, 'signin_failures');
+				noteAttack(request, 'signin_failures', undefined, bucketId);
 				noteGuessingFailure(request, guessingBucket);
 				return refuse();
 			}
@@ -2275,7 +2289,7 @@ export const ui = new Elysia()
 				 * wrong password: answering sooner would tell which addresses exist, however alike the pages.
 				 */
 				await Bun.password.verify(body.password, await unusablePassword());
-				noteAttack(request, 'signin_failures');
+				noteAttack(request, 'signin_failures', undefined, bucketId);
 				noteGuessingFailure(request, guessingBucket);
 				return refuse();
 			}
@@ -2350,7 +2364,7 @@ export const ui = new Elysia()
 					}
 				}
 				if (!verifiedViaLazy) {
-					noteAttack(request, 'signin_failures');
+					noteAttack(request, 'signin_failures', undefined, bucketId);
 					noteGuessingFailure(request, guessingBucket);
 					/* The account was found, so the person's activity keeps it; synchronous, so the answer times alike. */
 					noteSignInRefused({
@@ -2621,7 +2635,7 @@ export const ui = new Elysia()
 				});
 
 			if (pending.attempts >= MAX_ATTEMPTS_PER_INTERACTION) {
-				noteAttack(request, 'signin_failures');
+				noteAttack(request, 'signin_failures', undefined, bucketId);
 				noteWrongCode();
 				return refuse();
 			}
@@ -2652,7 +2666,7 @@ export const ui = new Elysia()
 				 * agent's sign-in, not a mistake, so it is not reported as an attack either.
 				 */
 				if (outcome.reason === 'reused') return refuse(true);
-				noteAttack(request, 'signin_failures');
+				noteAttack(request, 'signin_failures', undefined, bucketId);
 				noteWrongCode();
 				return refuse();
 			}

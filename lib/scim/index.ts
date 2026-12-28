@@ -119,7 +119,7 @@ async function enter(
 		if (error instanceof ScimError && error.status === 401) {
 			// A request without a credential has guessed nothing (specs/114, FR-002).
 			if (request.headers.get('authorization')) {
-				noteAttack(request, 'admin_credential_failures');
+				noteAttack(request, 'admin_credential_failures', undefined, bucket._id);
 			}
 			chargeUnauthenticated(callerAddressOf(request, server).address);
 		}

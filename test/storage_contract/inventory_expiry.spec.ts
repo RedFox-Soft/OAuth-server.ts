@@ -99,6 +99,11 @@ const REAPED_ON_EXPIRES_AT = [
 	'RefreshToken',
 	'RegistrationAccessToken',
 	'ReplayDetection',
+	/*
+	 * Daily non-PII security and FoxTrust threat tallies (specs/154). Expiry is the control: dashboards read
+	 * the last 7 or 30 UTC days, so records past 31 days must expire automatically.
+	 */
+	'SecurityTally',
 	'Session',
 	/*
 	 * Team invitation mail counters (specs/103). Expiry is the control: a window that never ended would hold an

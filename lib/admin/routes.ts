@@ -45,6 +45,7 @@ import { errorRoutes } from './errors/routes.js';
 import { activityRoutes } from './activity/routes.js';
 import { keyringRoutes } from './keyring/routes.js';
 import { migrationAdminRoutes } from './migrations/routes.js';
+import { securityRoutes } from './security/routes.js';
 
 /*
  * A request body, query or path the schema refused, said in words and named by field.
@@ -172,3 +173,5 @@ adminApiRoutes.use(passwordGuessingRoutes);
 adminApiRoutes.use(mePasskeyRoutes);
 // Persistent migration jobs & console wizard API (specs/152), for the same reason.
 adminApiRoutes.use(migrationAdminRoutes);
+// FoxTrust defaults & Security Threat Dashboard reads (specs/154), for the same reason.
+adminApiRoutes.use(securityRoutes);

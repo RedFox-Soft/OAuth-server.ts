@@ -29,6 +29,7 @@ import {
 } from './judge.js';
 import { issueNotMeLink } from './link.js';
 import { alertsOn } from './setting.js';
+import { noteSecurityAlert } from '../security_tally/counters.js';
 
 /*
  * Emails about a sign-in from a new network or browser (specs/138 research R1). Decided in the activity flush, after
@@ -230,6 +231,7 @@ export async function sendAlerts(alerts: readonly Alert[]): Promise<void> {
 					language
 				)
 			});
+			noteSecurityAlert(bucket._id, 'new_sign_in_alert');
 		} catch (error) {
 			console.error('new sign-in email not sent', {
 				bucketId: bucket._id,

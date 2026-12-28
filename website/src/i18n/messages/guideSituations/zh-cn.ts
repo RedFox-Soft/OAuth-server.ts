@@ -1,6 +1,6 @@
 import type { GuideTexts } from '../../guide-texts.ts';
 
-export const source = 'dde9385b620f';
+export const source = 'fc5d8b680852';
 
 export default {
 	questions: {
@@ -678,12 +678,12 @@ export default {
 				'来自允许国家的普通地址：应用，和以前一样'
 			],
 			goodToKnow: [
-				'由超级管理员在 Settings → Integrations 中开启“Network facts from FoxTrust”。之后每台服务器每天下载一个约 13 MB 的文件，每小时下载一次更新。',
+				'“Network facts from FoxTrust” 在新部署上默认开启（每个进程约 25–43 MB 内存、每天约 60 MB 下载流量：每天一个约 13 MB 的文件，每小时一次更新）。超级管理员可在 Settings → Integrations 中关闭。',
 				'用户的地址只在您的服务器内部查找。FoxTrust 只知道文件被下载了。',
 				'商业 VPN 只包括 FoxTrust 列出的 VPN 服务，不包括公司自己的 VPN。托管服务或云还包括内容分发网络，以及一些公司在云中的出口。iCloud Private Relay 不会被挡住。',
 				'国家数据来自 DB-IP（IP Geolocation by DB-IP，CC BY 4.0）。国家未知的地址无法通过“Only from”，但可以通过“Not from”。',
 				'符合条件的地址会被拒绝，或者在登录早于您选择的分钟数时被要求重新登录；勾选后还需要两步登录。在代理处检查的 API 只能拒绝。',
-				'如果下载已关闭，或快照已超过 26 小时，该路径会关闭，直到加载新的快照，控制台会标出这一点。Check access 会显示快照中关于某个地址的信息。',
+				'如果下载已关闭，或快照已超过 26 小时，该路径会关闭，直到加载新的快照，控制台会标出这一点。Check access 会显示快照中关于某个地址的信息，Security（/admin/security）会显示 7 天和 30 天的汇总数据。',
 				'和地址列表一样，您的代理必须连同项目的代理密钥一起传递它看到的地址。所有套餐均可使用。'
 			]
 		},
@@ -1279,8 +1279,8 @@ export default {
 				'页面上的其他登录方式保持不变'
 			],
 			goodToKnow: [
-				'由超级管理员在 Settings → Integrations 的 Attack reporting 下开启该列表。需要先开启攻击报告，因为列表是根据各服务器报告的内容生成的。',
-				'每个项目一开始都是 Count only。对任何人都没有变化，Sign-in 标签页显示 7 天的数字。当数字表明安全时，再选择 Refuse password sign-in。',
+				'FoxTrust 列表在新部署上默认开启（Settings → Integrations 的 Attack reporting 下）。需要先开启攻击报告，因为列表是根据各服务器报告的内容生成的；升级时会保留已保存的关闭状态。',
+				'每个项目一开始都是 Count only。对任何人都没有变化，Sign-in 标签页和 Security 面板（/admin/security）会显示 7 天的数字。当数字表明安全时，再选择 Refuse password sign-in。',
 				'被拒绝的人会看到一行要发给你的文字，其中有他的地址。把这个地址添加到 Never check these networks，他就能立即登录。',
 				'FoxTrust 永远不会知道谁在登录。超过 3 小时的列表不会被使用，因此不会有人因它被拒绝。',
 				'只影响密码登录。通过身份提供商登录、重置密码和注册都不受影响。所有套餐都提供此功能。'

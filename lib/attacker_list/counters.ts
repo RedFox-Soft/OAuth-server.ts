@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { checkedAdapter } from '../adapters/index.js';
 import epochTime from '../helpers/epoch_time.js';
 import { now } from '../telemetry/clock.js';
+import { noteSecurityListed } from '../security_tally/counters.js';
 import { PasswordGuessingTallyPayload } from './types.js';
 
 /*
@@ -45,6 +46,7 @@ function tallies() {
 const dayOf = (at: Date) => at.toISOString().slice(0, 10);
 
 export function noteListed(bucketId: string, outcome: ListOutcome): void {
+	noteSecurityListed(bucketId, outcome);
 	try {
 		const key = `${bucketId}:${dayOf(now())}`;
 		let entry = totals.get(key);

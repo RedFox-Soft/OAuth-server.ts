@@ -31,10 +31,11 @@ export type MailAdmission =
  * one allowance.
  */
 export async function admitMailRequest(
-	request: Request
+	request: Request,
+	bucketId?: string
 ): Promise<MailAdmission> {
 	// Every mail request is reported past its threshold, admitted or not (specs/114).
-	noteAttack(request, 'mail_requests');
+	noteAttack(request, 'mail_requests', undefined, bucketId);
 	const caller = callerAddressOf(request);
 	if (caller.from === 'unattributed') return { admitted: true };
 

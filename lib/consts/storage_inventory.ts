@@ -133,6 +133,7 @@ export const MODEL_AREAS = [
 	'RefreshToken',
 	'RegistrationAccessToken',
 	'ReplayDetection',
+	'SecurityTally',
 	'Session',
 	'SignInAlertClaim',
 	'TeamInvitationThrottle',
@@ -725,6 +726,19 @@ export const STORAGE_INVENTORY: readonly StorageArea[] = [
 	 * one per each of an account's five daily slots, each written by an insert-if-absent so two processes send one
 	 * email. Account-owned, so signing out everywhere clears them with the rest; expiring two days after the day.
 	 */
+	/*
+	 * Daily non-PII security and FoxTrust threat tallies (specs/154): one record per scope (project id or '*'),
+	 * UTC day, and process uuid; expires after 31 days. Holds strictly numeric counters with no address, account,
+	 * email, user-agent, or caller text.
+	 */
+	modelArea(
+		'SecurityTally',
+		EXPIRES_AT,
+		unowned(
+			'addressed by `${scope}:${day}:${processId}`, read by scope index, expires after 31 days; holds strictly numeric counts with no address, account or email'
+		),
+		[{ key: { 'payload.scope': 1 } }]
+	),
 	modelArea('SignInAlertClaim', EXPIRES_AT, byAccount),
 	/*
 	 * An upstream session at one provider of one bucket → the account it signed in, keyed by

@@ -10,6 +10,10 @@ import { getProtectedResourceStore } from '../adapters/index.js';
 import { conditionsInPlay, decideApiCall } from './api_decision.js';
 import { personFacts } from './api_person.js';
 import { factsForBelieved } from '../network_facts/lookup.js';
+import { factsAt } from '../network_facts/state.js';
+import { parseAddress } from './net.js';
+import { noteSecurityNetwork } from '../security_tally/counters.js';
+import { now as foxtrustNow } from '../telemetry/clock.js';
 import { readBearer, type BearerRefusal } from './bearer.js';
 import { believedAddress } from './believed_address.js';
 import { noteAddress } from './usage.js';
@@ -271,6 +275,21 @@ async function evaluate({
 		at: Date.now(),
 		explain: false
 	});
+	const believedParsed =
+		believed.address !== null ? parseAddress(believed.address) : null;
+	const believedFacts = believedParsed
+		? factsAt(believedParsed, foxtrustNow().getTime())
+		: null;
+	const observedCategories = believedFacts?.known
+		? believedFacts.categories
+		: [];
+	const proxyFactsOutcome =
+		decided.outcome === 'refuse' && decided.networkPart === 'facts'
+			? ('proxy_refused' as const)
+			: undefined;
+	if (observedCategories.length > 0 || proxyFactsOutcome !== undefined) {
+		noteSecurityNetwork(api.bucketId, observedCategories, proxyFactsOutcome);
+	}
 	switch (decided.outcome) {
 		case 'allow': {
 			emitDecision(addressed, 'allow', 'allowed', {

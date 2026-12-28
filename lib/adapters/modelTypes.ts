@@ -40,6 +40,7 @@ import type { RegistrationAccessTokenPayloadType } from '../models/registration_
 import type { ReplayDetectionPayloadType } from '../models/replay_detection.js';
 import type { SessionPayloadType } from '../models/session.js';
 import type { PasswordGuessingTallyPayload } from '../attacker_list/types.js';
+import type { SecurityTallyPayload } from '../security_tally/types.js';
 import type { TeamInvitationThrottlePayload } from '../admin/groups/invite_bounds.js';
 import type {
 	NotMeLinkPayload,
@@ -106,6 +107,7 @@ export interface ModelPayloadByName {
 	RefreshToken: RefreshTokenPayload;
 	RegistrationAccessToken: RegistrationAccessTokenPayloadType;
 	ReplayDetection: ReplayDetectionPayloadType;
+	SecurityTally: SecurityTallyPayload;
 	Session: SessionPayloadType;
 	SignInAlertClaim: SignInAlertClaimPayload;
 	TeamInvitationThrottle: TeamInvitationThrottlePayload;

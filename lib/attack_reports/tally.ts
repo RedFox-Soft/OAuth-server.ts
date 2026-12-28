@@ -12,6 +12,7 @@ import { callerAddressOf } from '../helpers/caller_address.js';
 import { InvalidClientAuth } from '../helpers/errors.js';
 import { now } from '../telemetry/clock.js';
 import { reportedAddressOf } from './address.js';
+import { noteSecurityAttack } from '../security_tally/counters.js';
 
 /*
  * The attacks this process saw, per reported address and UTC hour (specs/114).
@@ -64,9 +65,15 @@ function hourTallyFor(hour: string): HourTally {
 export function noteAttack(
 	request: Request,
 	type: AttackTypeName,
-	probe?: ProbeLabel
+	probe?: ProbeLabel,
+	bucketId?: string
 ): void {
 	try {
+		/*
+		 * Counted for the Security dashboard before the outbound-reporting switch and address filter (specs/154):
+		 * local attack detections must stay visible even when attack reporting is off or behind an unconfigured proxy.
+		 */
+		noteSecurityAttack(type, bucketId);
 		if (!ApplicationConfig['attackReports.enabled']) return;
 		const address = reportedAddressOf(callerAddressOf(request));
 		if (address === null) return;
@@ -147,7 +154,8 @@ export function noteClientAuthFailure(
 	request: Request,
 	params: Record<string, unknown>,
 	headers: Record<string, string | undefined>,
-	error: unknown
+	error: unknown,
+	bucketId?: string
 ): void {
 	try {
 		if (!(error instanceof InvalidClientAuth)) return;
@@ -161,7 +169,8 @@ export function noteClientAuthFailure(
 			 */
 			headers['client-cert'] !== undefined ||
 			headers['x-client-cert'] !== undefined;
-		if (presented) noteAttack(request, 'client_auth_failures');
+		if (presented)
+			noteAttack(request, 'client_auth_failures', undefined, bucketId);
 	} catch {
 		// Counting is never a reason for a request to fail.
 	}

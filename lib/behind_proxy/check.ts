@@ -15,6 +15,10 @@ import { signAssertion } from './assertion.js';
 import { believedAddress, type Believed } from './believed_address.js';
 import { minuteOfWeek, nextOpeningOfAll } from './clock.js';
 import { factsForBelieved } from '../network_facts/lookup.js';
+import { factsAt } from '../network_facts/state.js';
+import { parseAddress } from './net.js';
+import { noteSecurityNetwork } from '../security_tally/counters.js';
+import { now as foxtrustNow } from '../telemetry/clock.js';
 import {
 	canonicalPath,
 	conditionsOf,
@@ -480,6 +484,29 @@ async function evaluate({
 	});
 	const accountId = person?.standing.accountId ?? null;
 	const navigation = isNavigation(method, request);
+	/*
+	 * Look up categories directly on `believed.address` rather than reusing `factsForBelieved`, which short-circuits
+	 * when no rule configures a `facts` condition, so proxy Tor/VPN/hosting observations still populate the dashboard.
+	 */
+	const believedParsed =
+		believed.address !== null ? parseAddress(believed.address) : null;
+	const believedFacts = believedParsed
+		? factsAt(believedParsed, foxtrustNow().getTime())
+		: null;
+	const observedCategories = believedFacts?.known
+		? believedFacts.categories
+		: [];
+	const proxyFactsOutcome =
+		decision.networkPart === 'facts'
+			? decision.outcome === 'deny'
+				? ('proxy_refused' as const)
+				: decision.outcome === 'sign_in'
+					? ('proxy_reauth' as const)
+					: undefined
+			: undefined;
+	if (observedCategories.length > 0 || proxyFactsOutcome !== undefined) {
+		noteSecurityNetwork(app.bucketId, observedCategories, proxyFactsOutcome);
+	}
 
 	if (decision.outcome === 'allow') {
 		/* FR-020: refused rather than sent as a header the proxy would split, or a page would mislead with. */

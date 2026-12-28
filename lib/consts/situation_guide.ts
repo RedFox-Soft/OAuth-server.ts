@@ -1613,12 +1613,12 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			target: { area: 'applications', query: { situation: 'behindProxy' } }
 		},
 		goodToKnow: [
-			'A super administrator turns on “Network facts from FoxTrust” in Settings → Integrations. Each server then downloads a file of about 13 MB once a day and an update every hour.',
+			'“Network facts from FoxTrust” is on by default on fresh deployments (~25–43 MB memory and ~60 MB/day download per process: about 13 MB once a day and an hourly update). A super administrator can turn it off in Settings → Integrations.',
 			'People’s addresses are looked up only inside your server. FoxTrust learns only that the file was downloaded.',
 			'Commercial VPN covers only the VPN services FoxTrust lists, not a company VPN. Hosting or a cloud also covers content networks and some companies’ own exits. iCloud Private Relay is not kept out.',
 			'Countries come from DB-IP (IP Geolocation by DB-IP, CC BY 4.0). An address with no known country is refused by “Only from” and passes “Not from”.',
 			'A matching address is refused, or asked to sign in again within the minutes you choose, with two-step sign-in if you tick it. An API checked at the proxy can only refuse.',
-			'If the download is off or the snapshot is more than 26 hours old, the path is closed until a fresh one loads, and the console marks it. Check access shows what the snapshot says about an address.',
+			'If the download is off or the snapshot is more than 26 hours old, the path is closed until a fresh one loads, and the console marks it. Check access shows what the snapshot says about an address, and Security (/admin/security) shows 7- and 30-day totals.',
 			'Your proxy must pass the address it saw with the project’s proxy key, as for a list of networks. It is on every plan.'
 		],
 		prompt: prompt(
@@ -2605,8 +2605,8 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			target: { area: 'sign-in' }
 		},
 		goodToKnow: [
-			'A super administrator turns the list on in Settings → Integrations, under Attack reporting. It needs attack reporting on, because the list is built from what servers report.',
-			'Each project starts at Count only. Nothing changes for anyone, and the Sign-in tab shows the numbers for 7 days. Choose Refuse password sign-in when they say it is safe.',
+			'FoxTrust’s list is on by default on fresh deployments (Settings → Integrations, under Attack reporting). It needs attack reporting on, because the list is built from what servers report; explicit opt-outs are preserved on upgrade.',
+			'Each project starts at Count only. Nothing changes for anyone, and both the Sign-in tab and the Security dashboard (/admin/security) show the numbers for 7 days. Choose Refuse password sign-in when they say it is safe.',
 			'A refused person sees a line to send you, with their address in it. Add that address under "Never check these networks", and they can sign in at once.',
 			'FoxTrust never learns who signs in. A list more than 3 hours old is not used, so nobody is refused because of it.',
 			'Only password sign-in is affected. Sign-in through an identity provider, password reset and sign-up are not. It is on every plan.'

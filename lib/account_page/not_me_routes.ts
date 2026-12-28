@@ -17,6 +17,7 @@ import { SIGN_IN_TEXTS } from '../i18n/texts/signIn/index.js';
 import { request as requestPasswordReset } from '../password_reset/challenge.js';
 import { selfServiceResetAllowed } from '../password_reset/eligibility.js';
 import { readNotMeLink, spendNotMeLink } from '../sign_in_alerts/link.js';
+import { noteSecurityAlert } from '../security_tally/counters.js';
 import { reportToSuperAdministrators } from '../sign_in_alerts/report.js';
 import type { NotMeLinkPayload } from '../totp/types.js';
 import { accountPageBase, accountPageUrl } from './client.js';
@@ -148,6 +149,7 @@ export const accountNotMeRoutes = new Elysia({ name: 'account-not-me' })
 				return notMeGonePage(language, shownNameOf(at), forgot);
 			}
 			const { link, user, bucket } = hit;
+			noteSecurityAlert(bucket._id, 'not_me_click');
 			if (bucket._id === ADMIN_BUCKET_ID) {
 				await recordEndUserAudit(bucket._id, user._id, 'admin.signout', {
 					targetScope: bucket._id

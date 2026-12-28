@@ -81,7 +81,12 @@ export type ApiRefusal = AccessRefusal | 'cannot_sign_in' | ToolRefusal;
 
 export type ApiDecision =
 	| { outcome: 'allow'; tool: string | null }
-	| { outcome: 'refuse'; reason: ApiRefusal; tool: string | null }
+	| {
+			outcome: 'refuse';
+			reason: ApiRefusal;
+			tool: string | null;
+			networkPart?: 'ranges' | 'facts';
+	  }
 	| { outcome: 'insufficient'; needed: readonly string[]; tool: string }
 	| { outcome: 'sign_in'; unmet: UnmetRequirement }
 	/* Only with `explain`: every condition that could be judged passed, and these could not be. */
@@ -134,7 +139,11 @@ export function conditionsInPlay(
 
 type Judged =
 	| { kind: 'pass' }
-	| { kind: 'refuse'; reason: AccessRefusal | 'cannot_sign_in' }
+	| {
+			kind: 'refuse';
+			reason: AccessRefusal | 'cannot_sign_in';
+			networkPart?: 'ranges' | 'facts';
+	  }
 	| { kind: 'unknown'; kinds: ConditionKind[] };
 
 /*
@@ -188,7 +197,8 @@ function judge(
 				reason:
 					judged.verdict === 'unknown'
 						? 'network_facts_unknown'
-						: 'not_from_network'
+						: 'not_from_network',
+				...(judged.part ? { networkPart: judged.part } : {})
 			};
 		}
 		const result = evaluate(condition, judgedOn);
@@ -220,7 +230,12 @@ export function decideApiCall(api: ApiView, facts: ApiCallFacts): ApiDecision {
 	const access = judge(api.tools?.access?.conditions ?? [], facts, timeZone);
 	/* Refusals before the tools table name no tool in the decision event, as they never have. */
 	if (access.kind === 'refuse') {
-		return { outcome: 'refuse', reason: access.reason, tool: null };
+		return {
+			outcome: 'refuse',
+			reason: access.reason,
+			tool: null,
+			...(access.networkPart ? { networkPart: access.networkPart } : {})
+		};
 	}
 	if (access.kind === 'unknown') unknown.push(...access.kinds);
 
@@ -265,7 +280,12 @@ export function decideApiCall(api: ApiView, facts: ApiCallFacts): ApiDecision {
 
 	const row = judge(decided.row?.conditions ?? [], facts, timeZone);
 	if (row.kind === 'refuse') {
-		return { outcome: 'refuse', reason: row.reason, tool };
+		return {
+			outcome: 'refuse',
+			reason: row.reason,
+			tool,
+			...(row.networkPart ? { networkPart: row.networkPart } : {})
+		};
 	}
 	if (row.kind === 'unknown') unknown.push(...row.kinds);
 

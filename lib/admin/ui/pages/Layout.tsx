@@ -11,6 +11,7 @@ import {
 	BugOutlined,
 	LineChartOutlined,
 	RobotOutlined,
+	SafetyOutlined,
 	LogoutOutlined
 } from '@ant-design/icons';
 import { useNavigate, useRoute } from '../frame/router.js';
@@ -56,6 +57,7 @@ import { Errors } from './Errors.js';
 import { StartPage } from './guide/StartPage.js';
 import { Usage } from './Usage.js';
 import { UsageBucketHistory } from './UsageBucketHistory.js';
+import { Security } from './Security.js';
 import { ADMIN_BUCKET_ID } from '../../consts.js';
 
 const { Sider, Header, Content } = AntLayout;
@@ -236,6 +238,8 @@ export function Layout() {
 				{ key: 'audit', icon: <FileSearchOutlined />, label: 'Audit' },
 				/* Every administrator's since specs/091: over the projects their teams own. */
 				{ key: 'usage', icon: <LineChartOutlined />, label: 'Usage' },
+				/* Every administrator's since specs/154: non-PII counts scoped to their teams. */
+				{ key: 'security', icon: <SafetyOutlined />, label: 'Security' },
 				/* Every administrator connects an agent here; super-admin controls stay gated (specs/146). */
 				{
 					key: 'agent-access',
@@ -438,6 +442,8 @@ export function Layout() {
 				return <StartPage />;
 			case 'usage':
 				return <Usage superAdmin={can.instance} />;
+			case 'security':
+				return <Security superAdmin={can.instance} />;
 			case 'usage.bucket':
 				return (
 					<UsageBucketHistory

@@ -114,7 +114,7 @@ async function authentication(
 	try {
 		await tokenAuth(params, headers, oidc);
 	} catch (error) {
-		noteClientAuthFailure(request, params, headers, error);
+		noteClientAuthFailure(request, params, headers, error, oidc.bucket._id);
 		throw error;
 	}
 
