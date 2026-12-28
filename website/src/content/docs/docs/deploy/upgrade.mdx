@@ -929,6 +929,17 @@ pre-seeded lazy password migration.
 - **Keyring-sealed fields.** Adds two sealed fields: `migrationJobPackage` (`migrationJobs.stagedPackage`, purged
   automatically once a job completes) and `lazyMigrationSecret` (`userBuckets.lazyPasswordMigration.connectorSecret`).
 
+### Then 2.7.0
+
+2.7.0 adds no new storage areas and declares no schema migrations (`db:setup` / `db:setup:pg` and `db:migrate` are
+no-ops against a 2.6.0 database).
+
+- **Contextual project sidebar.** The admin console replaces horizontal project tabs with a contextual project sidebar
+  and project switcher; all existing `/admin/projects/:id/*` URLs continue to work unchanged.
+- **Migration hardening & dependency upgrades.** Prevents password-manager autofill on lazy migration connector
+  fields, defers `clearFailures` until after lazy password CAS succeeds, eliminates the Keycloak extractor TOCTOU
+  race, and updates `mongodb` to `8.0.0` and `nodemailer` to `11.4.1`.
+
 ## Check readiness and the issuer after the restart {#after-the-restart}
 
 ```bash

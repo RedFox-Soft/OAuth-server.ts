@@ -9,6 +9,24 @@ the retired `TASKS.md` and in the knowledge base at `wiki/`.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-28
+
+Contextual project sidebar in the admin console, lazy password migration autofill and sign-in/extractor security fixes, and runtime/website dependency updates (`mongodb` 8, `nodemailer` 11, `antd` 6.7.5, `@sentry/bun` 11.29.0, Astro 7.5.3). Adds no new storage areas and declares no schema migrations (`db:setup` / `db:setup:pg` and `db:migrate` are no-ops against a 2.6.0 database).
+
+### Added
+
+- **Contextual project sidebar (`ddc49b60`).** Replaced horizontal project tabs in the admin console with a contextual project sidebar grouping project areas (`Overview`, `Build`, `People & Sign-in`, `Integrations`, `Project`, and `What do you need?`), a project switcher that preserves top-level areas across switches while resetting entity sub-pages to Overview, and shared `ProjectProvider` state so switching project sections avoids duplicate fetches and keeps sidebar counts in sync.
+
+### Fixed
+
+- **Lazy password connector autofill (`a1d462fb`).** Prevented browsers and password managers from autofilling FoxAuth console credentials into the lazy password migration connector form (`LazyPasswordPanel`) and migration plan-hash confirmation input (`BucketMigrationsPanel`).
+- **Lazy password brute-force counter timing (`a1d462fb`).** Deferred `clearFailures` until after the lazy password upgrade CAS succeeds (or re-verification against the latest hash passes), so a legacy password check that loses a race with a concurrent password reset never clears failed sign-in counts.
+- **Keycloak extractor file-system race (`a1d462fb`).** Eliminated the `fs.stat` → `fs.readFile` TOCTOU race in `lib/migration/extractors/keycloak.ts` (CodeQL `#167`) by reading directly and branching on `ENOENT`/`EISDIR`.
+
+### Changed
+
+- **Dependencies & CI (`8ae86e02`, `f9c5671e`, `0c748a50`, `d7bf50a4`).** Updated `mongodb` to `8.0.0`, `nodemailer` to `11.4.1`, `antd` to `6.7.5` (keeping `@ant-design/cssinjs` aligned at `~2.1.2`), `@sentry/bun` to `11.29.0`, website packages (`astro` 7.5.3, `@astrojs/starlight` 0.43.4, `marked` 18.4.4, `@fontsource*` v6), and GitHub Actions (`codecov/codecov-action` 7.2.0, `softprops/action-gh-release` 3.1.1); aligned `codecov.yml` and `.github/dependabot.yml` ignore rules for browser-only frame `.tsx` components, `@ant-design/cssinjs`, and website TypeScript 6.x.
+
 ## [2.6.0] - 2026-12-25
 
 End-to-end project migration system across runtime primitives, canonical review/apply/verify engine, seven read-only extractors (Keycloak, Auth0, AWS Cognito, Clerk, Firebase Auth, CSV, and FoxAuth-to-FoxAuth), persistent Admin API and 4-step Console Wizard, 12 MCP tools, and pre-seeded lazy password migration — plus console creation/overview shortcuts and website migration guides. Adds one new storage area (`migrationJobs`, provisioned by `bun run db:setup` / `bun run db:setup:pg`) and two keyring-sealed fields (`migrationJobPackage`, `lazyMigrationSecret`); declares no schema migrations (`db:migrate` reports `current`).
@@ -855,7 +873,8 @@ The first tagged release: everything the server accumulated before a version num
 - **Admin id_token** (spec 017). The console verifies its signature, `nonce`, expiry and audience.
 - **DPoP nonce secret** (spec 014). Provisioned at startup, so `requireNonce` can no longer answer 500.
 
-[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.2...v2.6.0
 [2.5.2]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/RedFox-Soft/OAuth-server.ts/compare/v2.5.0...v2.5.1
