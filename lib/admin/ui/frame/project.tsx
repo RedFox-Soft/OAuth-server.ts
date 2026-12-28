@@ -125,7 +125,3 @@ export function useProject(): ProjectState {
 	if (!value) throw new Error('the project context is not mounted');
 	return value;
 }
-
-export function useOptionalProject(): ProjectState | null {
-	return useContext(ProjectContext);
-}

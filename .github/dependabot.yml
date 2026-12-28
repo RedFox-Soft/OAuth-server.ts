@@ -4,9 +4,7 @@
 version: 2
 updates:
   - package-ecosystem: bun
-    directories:
-      - '/'
-      - '/website'
+    directory: '/'
     schedule:
       interval: weekly
       day: monday
@@ -16,6 +14,27 @@ updates:
       dependencies:
         patterns: ['*']
         update-types: ['minor', 'patch']
+    ignore:
+      # antd pins @ant-design/cssinjs to ~2.1.2; bumping root to 2.2.x installs two copies and splits React StyleContext.
+      - dependency-name: '@ant-design/cssinjs'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
+
+  - package-ecosystem: bun
+    directory: '/website'
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    # One pull request per lockfile for routine bumps; an advisory still gets its own.
+    groups:
+      dependencies:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    ignore:
+      # @astrojs/check peer-requires typescript ^5.0.0 || ^6.0.0.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: '/'

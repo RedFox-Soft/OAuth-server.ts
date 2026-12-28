@@ -3,7 +3,8 @@ import {
 	menuKeyForRoute,
 	projectAreaAllowed,
 	projectNavKeyForRoute,
-	projectSwitchHref
+	projectSwitchHref,
+	segmentForNavKey
 } from 'lib/admin/ui/frame/projectNav.ts';
 import { ROUTES } from 'lib/admin/ui/frame/routes.ts';
 import type { BucketCan } from 'lib/admin/ui/frame/can.ts';
@@ -55,6 +56,14 @@ describe('project navigation model', () => {
 	it('maps migrations under settings in the project sidebar', () => {
 		expect(projectNavKeyForRoute('bucket.migrations')).toBe('settings');
 		expect(projectNavKeyForRoute('bucket.guide')).toBe('guide');
+	});
+
+	it('returns route segments for project sidebar keys', () => {
+		expect(segmentForNavKey('overview')).toBeUndefined();
+		expect(segmentForNavKey('applications')).toBe('applications');
+		expect(segmentForNavKey('sign-in')).toBe('sign-in');
+		expect(segmentForNavKey('guide')).toBe('guide');
+		expect(segmentForNavKey('settings')).toBe('settings');
 	});
 
 	it('preserves top-level areas and resets entity sub-pages on project switch', () => {

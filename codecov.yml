@@ -30,9 +30,12 @@
 # 11.76% and 0.00% are worth seeing. MongoDB's stores stay counted too: the argument here is that the
 # ignored code is verified somewhere else, and there is no verify_mongodb.ts for them to be verified in.
 ignore:
-  # The antd screens and the settings editor's controls: React components that only exist in a browser.
+  # The antd screens, settings controls, and browser-only frame providers/components: React code
+  # whose effects and event handlers only run in a browser (verified by Playwright at site build).
+  # Pure .ts modules under frame/ (projectNav.ts, routes.ts, can.ts) and serverRender.tsx stay counted.
   - 'lib/admin/ui/pages/**'
   - 'lib/admin/ui/settings/*.tsx'
+  - 'lib/admin/ui/frame/*.tsx'
   # The two browser bundle entry points, per the target list in build.ts.
   - 'lib/admin/ui/adminClient.tsx'
   - 'lib/interactions/loginClient.tsx'
