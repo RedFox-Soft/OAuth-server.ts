@@ -324,7 +324,10 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="Local attacks detected"
 							value={totalLocal}
@@ -335,48 +338,66 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="Attacker-list sign-ins"
 							value={totalListed}
-							suffix={
-								totalRefused > 0
-									? `(${String(totalRefused)} refused)`
-									: undefined
-							}
 						/>
+						{totalRefused > 0 ? (
+							<Typography.Text
+								type="secondary"
+								style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+							>
+								{`${String(totalRefused)} refused`}
+							</Typography.Text>
+						) : null}
 					</Card>
 				</Col>
 				<Col
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="Tor / VPN / hosting"
 							value={totalNet}
-							suffix={
-								totalProxy > 0
-									? `(${String(totalProxy)} proxy actions)`
-									: undefined
-							}
 						/>
+						{totalProxy > 0 ? (
+							<Typography.Text
+								type="secondary"
+								style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+							>
+								{`${String(totalProxy)} proxy actions`}
+							</Typography.Text>
+						) : null}
 					</Card>
 				</Col>
 				<Col
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="New sign-in alerts"
 							value={visibleTotals?.newSignInAlerts ?? 0}
-							suffix={
-								(visibleTotals?.notMeClicks ?? 0) > 0
-									? `(${String(visibleTotals?.notMeClicks ?? 0)} not me)`
-									: undefined
-							}
 						/>
+						{(visibleTotals?.notMeClicks ?? 0) > 0 ? (
+							<Typography.Text
+								type="secondary"
+								style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+							>
+								{`${String(visibleTotals?.notMeClicks ?? 0)} not me`}
+							</Typography.Text>
+						) : null}
 					</Card>
 				</Col>
 			</Row>
@@ -386,23 +407,32 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="Adaptive step-ups"
 							value={totalAdaptiveChallenged}
-							suffix={
-								totalAdaptiveCounted > 0
-									? `(${String(totalAdaptiveCounted)} observed)`
-									: undefined
-							}
 						/>
+						{totalAdaptiveCounted > 0 ? (
+							<Typography.Text
+								type="secondary"
+								style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+							>
+								{`${String(totalAdaptiveCounted)} observed`}
+							</Typography.Text>
+						) : null}
 					</Card>
 				</Col>
 				<Col
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="Step-ups passed"
 							value={totalAdaptivePassed}
@@ -413,7 +443,10 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="Step-ups failed"
 							value={totalAdaptiveFailed}
@@ -424,7 +457,10 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 					xs={12}
 					lg={6}
 				>
-					<Card loading={loading}>
+					<Card
+						loading={loading}
+						style={{ height: '100%' }}
+					>
 						<Statistic
 							title="Email OTP sent"
 							value={visibleTotals?.adaptiveEmailOtpSent ?? 0}
@@ -510,12 +546,15 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 								title: 'Step-ups',
 								key: 'stepups',
 								align: 'right',
-								render: (_, row) =>
-									row.totals.adaptiveChallenged > 0
-										? `${String(row.totals.adaptiveChallenged)} (${String(row.totals.adaptivePassed)} ok)`
-										: row.totals.adaptiveCounted > 0
-											? `${String(row.totals.adaptiveCounted)} obs`
-											: 0
+								render: (_, row) => (
+									<span style={{ whiteSpace: 'nowrap' }}>
+										{row.totals.adaptiveChallenged > 0
+											? `${String(row.totals.adaptiveChallenged)} (${String(row.totals.adaptivePassed)} ok)`
+											: row.totals.adaptiveCounted > 0
+												? `${String(row.totals.adaptiveCounted)} obs`
+												: 0}
+									</span>
+								)
 							},
 							{
 								title: 'Local attacks',

@@ -86,8 +86,15 @@ export function ProjectSecurityCard({ bucketId }: { bucketId: string }) {
 						<Statistic
 							title="Listed sign-ins"
 							value={listed}
-							suffix={refused > 0 ? `(${String(refused)} refused)` : undefined}
 						/>
+						{refused > 0 ? (
+							<Typography.Text
+								type="secondary"
+								style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+							>
+								{`${String(refused)} refused`}
+							</Typography.Text>
+						) : null}
 					</Col>
 					<Col
 						xs={12}
@@ -105,12 +112,15 @@ export function ProjectSecurityCard({ bucketId }: { bucketId: string }) {
 						<Statistic
 							title="Adaptive step-ups"
 							value={stepUps}
-							suffix={
-								(totals?.adaptivePassed ?? 0) > 0
-									? `(${String(totals?.adaptivePassed ?? 0)} ok)`
-									: undefined
-							}
 						/>
+						{(totals?.adaptivePassed ?? 0) > 0 ? (
+							<Typography.Text
+								type="secondary"
+								style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+							>
+								{`${String(totals?.adaptivePassed ?? 0)} ok`}
+							</Typography.Text>
+						) : null}
 					</Col>
 					<Col
 						xs={12}

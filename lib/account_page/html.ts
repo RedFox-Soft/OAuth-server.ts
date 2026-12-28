@@ -1349,6 +1349,8 @@ function methodWords(row: OwnSignIn, T: AccountTexts): string {
 			return T.methodPassword;
 		case 'password_code':
 			return T.methodPasswordCode;
+		case 'password_email_otp':
+			return T.methodPasswordEmailOtp;
 		case 'passkey':
 			return T.methodPasskey;
 		case 'provider':

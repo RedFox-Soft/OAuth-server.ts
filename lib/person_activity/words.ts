@@ -157,6 +157,7 @@ function sawTextOf(reason: ActivityReason, v: Values): string | null {
 const METHODS: Record<NonNullable<PersonActivityRow['method']>, string> = {
 	password: 'Password',
 	password_code: 'Password and a code from an authenticator app',
+	password_email_otp: 'Password and an email code',
 	passkey: 'Passkey',
 	provider: 'Through {provider}'
 };

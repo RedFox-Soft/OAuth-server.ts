@@ -2703,6 +2703,7 @@ export const PersonActivityRow = t.Object({
 		t.Union([
 			t.Literal('password'),
 			t.Literal('password_code'),
+			t.Literal('password_email_otp'),
 			t.Literal('provider'),
 			/* Read from the sign-in's `amr` holding `pop` (specs/139), before its context. */
 			t.Literal('passkey')

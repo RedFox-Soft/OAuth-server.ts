@@ -342,6 +342,7 @@ export const ru: AccountTexts = {
 	accountPageName: 'Ваша страница аккаунта',
 	methodPassword: 'Пароль',
 	methodPasswordCode: 'Пароль и код из приложения-аутентификатора',
+	methodPasswordEmailOtp: 'Пароль и код из письма',
 	methodPasskey: 'Ключ доступа',
 	methodProvider: 'Через {provider}',
 	methodProviderGone: 'Через провайдера, которого больше нет',

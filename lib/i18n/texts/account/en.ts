@@ -352,6 +352,7 @@ export const en = {
 	accountPageName: 'Your account page',
 	methodPassword: 'Password',
 	methodPasswordCode: 'Password and a code from an authenticator app',
+	methodPasswordEmailOtp: 'Password and an email code',
 	methodPasskey: 'Passkey',
 	methodProvider: 'Through {provider}',
 	methodProviderGone: 'Through a provider that no longer exists',

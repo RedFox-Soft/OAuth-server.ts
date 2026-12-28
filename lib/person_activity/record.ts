@@ -200,9 +200,11 @@ export function noteSignedIn(input: {
 				? 'provider'
 				: input.login.amr?.includes('pop')
 					? 'passkey'
-					: meets(input.login.acr, 'multi_factor')
-						? 'password_code'
-						: 'password';
+					: input.login.amr?.includes('mca')
+						? 'password_email_otp'
+						: meets(input.login.acr, 'multi_factor')
+							? 'password_code'
+							: 'password';
 		const device = deviceOf(input.request.headers.get('user-agent'));
 		note(
 			rowOf({

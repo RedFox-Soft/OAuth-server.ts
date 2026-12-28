@@ -298,6 +298,7 @@ export const zhHans: AccountTexts = {
 	accountPageName: '您的账号页面',
 	methodPassword: '密码',
 	methodPasswordCode: '密码和身份验证器应用中的验证码',
+	methodPasswordEmailOtp: '密码和邮件验证码',
 	methodPasskey: '通行密钥',
 	methodProvider: '通过 {provider}',
 	methodProviderGone: '通过一个已不存在的身份提供方',

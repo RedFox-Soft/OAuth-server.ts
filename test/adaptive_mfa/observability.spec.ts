@@ -9,6 +9,10 @@ import {
 	resetSecurityTalliesForTests
 } from 'lib/security_tally/counters.js';
 import { readProjectSecurity } from 'lib/security_tally/read.js';
+import { ApplicationConfig, configuration } from 'lib/configs/application.js';
+import { AMR_FOR_METHOD, DISTINCTION_FOR_METHOD } from 'lib/consts/amr.js';
+import { takeAll } from 'lib/person_activity/buffer.js';
+import { noteSignedIn } from 'lib/person_activity/record.js';
 import { wordsOf } from 'lib/person_activity/words.js';
 import { now } from 'lib/telemetry/clock.js';
 
@@ -89,5 +93,40 @@ describe('adaptive MFA security tallies and activity timeline wording', () => {
 		expect(words.reason).toContain('adaptive');
 		expect(words.riskSignals).toEqual(['Tor network', 'New country']);
 		expect(words.stepUpMethod).toBe('Email code');
+	});
+
+	it('records password_email_otp method for Email OTP sign-ins and renders accurate wording', () => {
+		const prevEnabled = ApplicationConfig['personActivity.enabled'];
+		ApplicationConfig['personActivity.enabled'] = true;
+		takeAll();
+		try {
+			noteSignedIn({
+				bucketId,
+				accountId: 'acc-email-otp',
+				clientId: 'demo-client',
+				redirectUri: 'http://127.0.0.1:3091/callback',
+				login: {
+					accountId: 'acc-email-otp',
+					acr: configuration.acrMap[DISTINCTION_FOR_METHOD.password_email_otp],
+					amr: [...AMR_FOR_METHOD.password_email_otp]
+				},
+				request: new Request('http://127.0.0.1:3090/ui/x/email-otp')
+			});
+			const rows = takeAll();
+			expect(rows).toHaveLength(1);
+			const row = rows.at(0);
+			if (!row) throw new Error('missing recorded row');
+			expect(row.method).toBe('password_email_otp');
+
+			const words = wordsOf(row, {
+				place: 'Acme App',
+				client: 'demo-client',
+				provider: null
+			});
+			expect(words.method).toBe('Password and an email code');
+			expect(words.method).not.toContain('authenticator app');
+		} finally {
+			ApplicationConfig['personActivity.enabled'] = prevEnabled;
+		}
 	});
 });
