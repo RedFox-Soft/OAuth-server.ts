@@ -2316,7 +2316,6 @@ export const ui = new Elysia()
 							})
 							.catch(() => {});
 						if (outcome.ok) {
-							await clearFailures(bucketId, body.username);
 							const upgraded = await hashPassword(body.password);
 							const swapped = await userStore.completeLazyPasswordUpgrade(
 								user._id,
@@ -2370,9 +2369,7 @@ export const ui = new Elysia()
 			 * inactive or unverified clears it too. One call site instead of four, and the property holds
 			 * by position rather than by remembering to repeat it.
 			 */
-			if (!verifiedViaLazy) {
-				await clearFailures(bucketId, body.username);
-			}
+			await clearFailures(bucketId, body.username);
 			if (!verifiedViaLazy && needsRehash) {
 				try {
 					const upgraded = await hashPassword(body.password);

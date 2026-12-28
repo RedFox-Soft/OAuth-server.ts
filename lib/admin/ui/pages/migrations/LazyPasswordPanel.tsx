@@ -334,170 +334,235 @@ export function LazyPasswordPanel({ bucketId }: { bucketId: string }) {
 					/>
 				)}
 
-				<Flex
-					wrap="wrap"
-					gap={12}
-					align="end"
+				<form
+					autoComplete="off"
+					onSubmit={(e) => {
+						e.preventDefault();
+						void handleSave();
+					}}
 				>
-					<Space
-						orientation="vertical"
-						size={4}
-					>
-						<Typography.Text>Connector type</Typography.Text>
-						<Select
-							style={{ width: 220 }}
-							value={type}
-							onChange={setType}
-							options={[
-								{ value: 'cognito', label: 'AWS Cognito' },
-								{ value: 'oidc_password', label: 'Auth0 / OIDC endpoint' },
-								{ value: 'webhook', label: 'Signed HTTPS webhook' }
-							]}
-						/>
-					</Space>
-					<Space
-						orientation="vertical"
-						size={4}
-					>
-						<Typography.Text>Timeout (ms)</Typography.Text>
-						<InputNumber
-							min={1000}
-							max={15000}
-							value={timeoutMs}
-							onChange={(v) => setTimeoutMs(v ?? 5000)}
-						/>
-					</Space>
-					<Checkbox
-						checked={enabled}
-						onChange={(e) => setEnabled(e.target.checked)}
-					>
-						Enabled
-					</Checkbox>
-				</Flex>
-
-				{type === 'cognito' && (
 					<Flex
-						wrap="wrap"
-						gap={12}
+						vertical
+						gap={16}
 					>
-						<Input
-							style={{ width: 180 }}
-							placeholder="Region (eu-west-1)"
-							value={cognitoRegion}
-							onChange={(e) => setCognitoRegion(e.target.value)}
-						/>
-						<Input
-							style={{ width: 240 }}
-							placeholder="User Pool ID"
-							value={cognitoUserPoolId}
-							onChange={(e) => setCognitoUserPoolId(e.target.value)}
-						/>
-						<Input
-							style={{ width: 240 }}
-							placeholder="App Client ID"
-							value={cognitoClientId}
-							onChange={(e) => setCognitoClientId(e.target.value)}
-						/>
-					</Flex>
-				)}
-
-				{type === 'oidc_password' && (
-					<Flex
-						wrap="wrap"
-						gap={12}
-					>
-						<Input
-							style={{ width: 320 }}
-							placeholder="https://tenant.example.com/oauth/token"
-							value={oidcTokenEndpoint}
-							onChange={(e) => setOidcTokenEndpoint(e.target.value)}
-						/>
-						<Input
-							style={{ width: 200 }}
-							placeholder="Client ID"
-							value={oidcClientId}
-							onChange={(e) => setOidcClientId(e.target.value)}
-						/>
-						<Input
-							style={{ width: 220 }}
-							placeholder="Realm / connection (optional)"
-							value={oidcRealm}
-							onChange={(e) => setOidcRealm(e.target.value)}
-						/>
-						<Input
-							style={{ width: 220 }}
-							placeholder="Audience (optional)"
-							value={oidcAudience}
-							onChange={(e) => setOidcAudience(e.target.value)}
-						/>
-						<Input
-							style={{ width: 180 }}
-							placeholder="Scope (openid)"
-							value={oidcScope}
-							onChange={(e) => setOidcScope(e.target.value)}
-						/>
-					</Flex>
-				)}
-
-				{type === 'webhook' && (
-					<Input
-						style={{ maxWidth: 480 }}
-						placeholder="https://legacy.example.com/verify"
-						value={webhookUrl}
-						onChange={(e) => setWebhookUrl(e.target.value)}
-					/>
-				)}
-
-				<Input.Password
-					style={{ maxWidth: 480 }}
-					placeholder={
-						profile?.hasSecret && profile.type === type
-							? 'Leave blank to keep existing sealed secret'
-							: 'Connector secret (sealed at rest, write-only)'
-					}
-					value={connectorSecret}
-					onChange={(e) => setConnectorSecret(e.target.value)}
-				/>
-
-				<Space wrap>
-					<Button
-						type="primary"
-						icon={<SaveOutlined />}
-						loading={saving}
-						onClick={() => void handleSave()}
-					>
-						Save connector
-					</Button>
-					{profile && (
-						<Button
-							icon={
-								profile.enabled ? (
-									<PauseCircleOutlined />
-								) : (
-									<PlayCircleOutlined />
-								)
-							}
-							loading={toggling}
-							onClick={() => void handleToggle(!profile.enabled)}
+						<Flex
+							wrap="wrap"
+							gap={12}
+							align="end"
 						>
-							{profile.enabled ? 'Pause' : 'Resume'}
-						</Button>
-					)}
-					{profile && (
-						<Popconfirm
-							title="Remove this connector?"
-							description="Pending user markers stay intact so you can configure another connector later."
-							onConfirm={() => void handleDelete()}
-						>
-							<Button
-								danger
-								icon={<DeleteOutlined />}
+							<Space
+								orientation="vertical"
+								size={4}
 							>
-								Remove connector
+								<Typography.Text>Connector type</Typography.Text>
+								<Select
+									style={{ width: 220 }}
+									value={type}
+									onChange={setType}
+									options={[
+										{ value: 'cognito', label: 'AWS Cognito' },
+										{ value: 'oidc_password', label: 'Auth0 / OIDC endpoint' },
+										{ value: 'webhook', label: 'Signed HTTPS webhook' }
+									]}
+								/>
+							</Space>
+							<Space
+								orientation="vertical"
+								size={4}
+							>
+								<Typography.Text>Timeout (ms)</Typography.Text>
+								<InputNumber
+									min={1000}
+									max={15000}
+									value={timeoutMs}
+									onChange={(v) => setTimeoutMs(v ?? 5000)}
+								/>
+							</Space>
+							<Checkbox
+								checked={enabled}
+								onChange={(e) => setEnabled(e.target.checked)}
+							>
+								Enabled
+							</Checkbox>
+						</Flex>
+
+						{type === 'cognito' && (
+							<Flex
+								wrap="wrap"
+								gap={12}
+							>
+								<Input
+									name="lazy-cognito-region"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 180 }}
+									placeholder="Region (eu-west-1)"
+									value={cognitoRegion}
+									onChange={(e) => setCognitoRegion(e.target.value)}
+								/>
+								<Input
+									name="lazy-cognito-pool-id"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 240 }}
+									placeholder="User Pool ID"
+									value={cognitoUserPoolId}
+									onChange={(e) => setCognitoUserPoolId(e.target.value)}
+								/>
+								<Input
+									name="lazy-cognito-client-id"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 240 }}
+									placeholder="App Client ID"
+									value={cognitoClientId}
+									onChange={(e) => setCognitoClientId(e.target.value)}
+								/>
+							</Flex>
+						)}
+
+						{type === 'oidc_password' && (
+							<Flex
+								wrap="wrap"
+								gap={12}
+							>
+								<Input
+									type="url"
+									name="lazy-oidc-token-endpoint"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 320 }}
+									placeholder="https://tenant.example.com/oauth/token"
+									value={oidcTokenEndpoint}
+									onChange={(e) => setOidcTokenEndpoint(e.target.value)}
+								/>
+								<Input
+									name="lazy-oidc-client-id"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 200 }}
+									placeholder="Client ID"
+									value={oidcClientId}
+									onChange={(e) => setOidcClientId(e.target.value)}
+								/>
+								<Input
+									name="lazy-oidc-realm"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 220 }}
+									placeholder="Realm / connection (optional)"
+									value={oidcRealm}
+									onChange={(e) => setOidcRealm(e.target.value)}
+								/>
+								<Input
+									name="lazy-oidc-audience"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 220 }}
+									placeholder="Audience (optional)"
+									value={oidcAudience}
+									onChange={(e) => setOidcAudience(e.target.value)}
+								/>
+								<Input
+									name="lazy-oidc-scope"
+									autoComplete="off"
+									data-1p-ignore="true"
+									data-bwignore="true"
+									data-lpignore="true"
+									style={{ width: 180 }}
+									placeholder="Scope (openid)"
+									value={oidcScope}
+									onChange={(e) => setOidcScope(e.target.value)}
+								/>
+							</Flex>
+						)}
+
+						{type === 'webhook' && (
+							<Input
+								type="url"
+								name="lazy-webhook-url"
+								autoComplete="off"
+								data-1p-ignore="true"
+								data-bwignore="true"
+								data-lpignore="true"
+								style={{ maxWidth: 480 }}
+								placeholder="https://legacy.example.com/verify"
+								value={webhookUrl}
+								onChange={(e) => setWebhookUrl(e.target.value)}
+							/>
+						)}
+
+						<Input.Password
+							name="lazy-connector-secret"
+							autoComplete="new-password"
+							data-1p-ignore="true"
+							data-bwignore="true"
+							data-lpignore="true"
+							style={{ maxWidth: 480 }}
+							placeholder={
+								profile?.hasSecret && profile.type === type
+									? 'Leave blank to keep existing sealed secret'
+									: 'Connector secret (sealed at rest, write-only)'
+							}
+							value={connectorSecret}
+							onChange={(e) => setConnectorSecret(e.target.value)}
+						/>
+
+						<Space wrap>
+							<Button
+								type="primary"
+								icon={<SaveOutlined />}
+								loading={saving}
+								onClick={() => void handleSave()}
+							>
+								Save connector
 							</Button>
-						</Popconfirm>
-					)}
-				</Space>
+							{profile && (
+								<Button
+									icon={
+										profile.enabled ? (
+											<PauseCircleOutlined />
+										) : (
+											<PlayCircleOutlined />
+										)
+									}
+									loading={toggling}
+									onClick={() => void handleToggle(!profile.enabled)}
+								>
+									{profile.enabled ? 'Pause' : 'Resume'}
+								</Button>
+							)}
+							{profile && (
+								<Popconfirm
+									title="Remove this connector?"
+									description="Pending user markers stay intact so you can configure another connector later."
+									onConfirm={() => void handleDelete()}
+								>
+									<Button
+										danger
+										icon={<DeleteOutlined />}
+									>
+										Remove connector
+									</Button>
+								</Popconfirm>
+							)}
+						</Space>
+					</Flex>
+				</form>
 
 				{(profile || pending > 0) && (
 					<Card

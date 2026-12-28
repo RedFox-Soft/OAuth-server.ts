@@ -246,21 +246,31 @@ async function readKeycloakSources(inputPath: string): Promise<{
 	realm: Record<string, unknown>;
 	userFiles: string[];
 }> {
-	let stat: Awaited<ReturnType<typeof fs.stat>>;
+	let rawFile: string | null = null;
 	try {
-		stat = await fs.stat(inputPath);
-	} catch {
-		throw new MigrationError(
-			'validation_error',
-			`Keycloak export path not found: ${inputPath}`,
-			2
-		);
+		rawFile = await fs.readFile(inputPath, 'utf8');
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException | null)?.code;
+		if (code === 'ENOENT') {
+			throw new MigrationError(
+				'validation_error',
+				`Keycloak export path not found: ${inputPath}`,
+				2
+			);
+		}
+		if (code !== 'EISDIR') {
+			throw new MigrationError(
+				'validation_error',
+				`Keycloak export path unreadable: ${inputPath}`,
+				2
+			);
+		}
 	}
 
-	if (stat.isFile()) {
+	if (rawFile !== null) {
 		let parsed: unknown;
 		try {
-			parsed = JSON.parse(await fs.readFile(inputPath, 'utf8'));
+			parsed = JSON.parse(rawFile);
 		} catch {
 			throw new MigrationError(
 				'validation_error',

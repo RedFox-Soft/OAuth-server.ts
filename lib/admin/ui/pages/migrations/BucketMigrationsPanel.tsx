@@ -774,6 +774,8 @@ export function BucketMigrationsPanel({
 							{activeJob.planHash}
 						</Typography.Text>
 						<Input
+							name="migration-confirm-plan-hash"
+							autoComplete="off"
 							placeholder="Confirm planHash (64 hex chars)"
 							value={confirmHash}
 							onChange={(e) => setConfirmHash(e.target.value)}
