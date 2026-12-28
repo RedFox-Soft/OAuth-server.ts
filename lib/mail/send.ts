@@ -1,6 +1,7 @@
 import type { VerificationMethod } from '../adapters/types.js';
 import type { Language } from '../i18n/languages.js';
 import { deliver } from './mailer.js';
+import { adaptiveEmailOtpEmail } from './templates/email_otp.js';
 import { deprovisioningHeldEmail } from './templates/deprovisioning_held.js';
 import { groupInvitationEmail } from './templates/group_invitation.js';
 import { passwordResetEmail } from './templates/password_reset.js';
@@ -115,6 +116,19 @@ export async function sendGroupInvitationEmail(params: {
  * failure, and the route turns the server's reply into its answer: finding out why mail does not go is the
  * whole point of sending it.
  */
+export async function sendAdaptiveEmailOtpEmail(params: {
+	email: string;
+	appName: string;
+	code: string;
+	language?: Language;
+}): Promise<void> {
+	const { email, appName, code, language = 'en' } = params;
+	await deliver({
+		to: email,
+		...adaptiveEmailOtpEmail({ appName, code }, language)
+	});
+}
+
 export async function sendSmtpTestEmail(params: {
 	email: string;
 	issuer: string;

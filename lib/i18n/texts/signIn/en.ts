@@ -352,5 +352,38 @@ export const en = {
 			'This account can’t sign in right now. Ask the people who run {service}.',
 		passkeyLimited:
 			'Too many passkey attempts from your network. Try again later, or sign in another way.'
+	},
+
+	adaptive: {
+		emailOtpTitle: 'Confirm your sign-in',
+		emailOtpHeading: 'Extra verification needed',
+		emailOtpIntro:
+			'We sent a 6-digit one-time code to {email}. Enter it below to finish signing in.',
+		emailOtpReasonIntro:
+			'We asked for an extra check because this sign-in came from:',
+		codeLabel: '6-digit code',
+		verify: 'Verify',
+		resend: 'Send a new code',
+		resendCooldown: 'Send a new code in {seconds}s',
+		resendSent: 'A new code was sent to {email}.',
+		resendLimit:
+			'You have reached the maximum number of resends for this sign-in. Start over to try again.',
+		invalidCode: 'That code is invalid. {remaining} attempts remaining.',
+		tooMany: 'Too many wrong codes. Start signing in again.',
+		expired: 'This verification step expired. Start signing in again.',
+		cancel: 'Cancel and start over',
+		passkeyTitle: 'Confirm with your passkey',
+		passkeyHeading: 'Confirm it’s you with a passkey',
+		passkeyButton: 'Verify with passkey',
+		passkeySwitchTotp: 'Use your authenticator app instead',
+		signals: {
+			attacker_list: 'an address flagged for suspicious password attempts',
+			tor: 'a privacy network (Tor)',
+			vpn: 'a commercial VPN network',
+			hosting: 'a hosting or cloud network',
+			country: 'an unusual country under this project’s location rules',
+			new_country: 'a country you have not signed in from recently',
+			new_device: 'a browser or device you have not signed in from recently'
+		}
 	}
 } as const;

@@ -62,7 +62,13 @@ export class PersonActivityStore implements PersonActivityStoreInstance {
 			...(row.lookup === undefined ? {} : { lookup: row.lookup }),
 			...(row.facts === undefined ? {} : { facts: row.facts }),
 			...(row.device === undefined ? {} : { device: row.device }),
-			...(row.alerted === undefined ? {} : { alerted: row.alerted })
+			...(row.alerted === undefined ? {} : { alerted: row.alerted }),
+			...(row.riskSignals === undefined
+				? {}
+				: { riskSignals: row.riskSignals }),
+			...(row.stepUpMethod === undefined
+				? {}
+				: { stepUpMethod: row.stepUpMethod })
 		};
 		/*
 		 * The owner and location follow their address (specs/136 research R5): a write with an address and no lookup

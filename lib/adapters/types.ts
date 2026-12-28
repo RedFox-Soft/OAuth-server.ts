@@ -2633,6 +2633,10 @@ export const ACTIVITY_REASONS = [
 	'passkey_refused',
 	/* An application requires a passkey and the sign-in was not one (specs/142). */
 	'passkey_required',
+	/* Adaptive MFA step-up outcomes (specs/155). */
+	'adaptive_step_up_counted',
+	'adaptive_step_up_passed',
+	'adaptive_step_up_failed',
 	'other'
 ] as const;
 export type ActivityReason = (typeof ACTIVITY_REASONS)[number];
@@ -2741,6 +2745,25 @@ export const PersonActivityRow = t.Object({
 	/* Why the account's owner was emailed about this sign-in (specs/138): it came from a new network, browser or both. */
 	alerted: t.Optional(
 		t.Union([t.Literal('network'), t.Literal('browser'), t.Literal('both')])
+	),
+	/* Closed-union factual triggers that caused an adaptive MFA evaluation or challenge (specs/155). */
+	riskSignals: t.Optional(
+		t.Array(
+			t.Union([
+				t.Literal('attacker_list'),
+				t.Literal('tor'),
+				t.Literal('vpn'),
+				t.Literal('hosting'),
+				t.Literal('country'),
+				t.Literal('new_country'),
+				t.Literal('new_device')
+			]),
+			{ maxItems: 7 }
+		)
+	),
+	/* Verification factor chosen to satisfy adaptive MFA step-up (specs/155). */
+	stepUpMethod: t.Optional(
+		t.Union([t.Literal('passkey'), t.Literal('totp'), t.Literal('email_otp')])
 	),
 	/*
 	 * An API use row's tools (specs/134 research R3): distinct, the names kept first, at most 20; each a tools-table
@@ -3248,6 +3271,7 @@ export type BucketDeletion = Static<typeof BucketDeletion>;
 export const PasswordGuessingMode = t.Union([
 	t.Literal('nothing'),
 	t.Literal('count'),
+	t.Literal('step_up'),
 	t.Literal('refuse')
 ]);
 export type PasswordGuessingMode = Static<typeof PasswordGuessingMode>;
@@ -3271,6 +3295,54 @@ export const PasswordGuessingSetting = t.Object(
 	{ additionalProperties: false }
 );
 export type PasswordGuessingSetting = Static<typeof PasswordGuessingSetting>;
+
+export const AdaptiveMfaMode = t.Union([
+	t.Literal('off'),
+	t.Literal('count'),
+	t.Literal('step_up')
+]);
+export type AdaptiveMfaMode = Static<typeof AdaptiveMfaMode>;
+
+export const AdaptiveMfaFallback = t.Union([
+	t.Literal('email_otp'),
+	t.Literal('totp_enroll')
+]);
+export type AdaptiveMfaFallback = Static<typeof AdaptiveMfaFallback>;
+
+export const AdaptiveMfaCountriesRule = t.Object(
+	{
+		rule: t.Union([t.Literal('only'), t.Literal('not')]),
+		codes: t.Array(t.String({ pattern: '^[A-Z]{2}$' }), {
+			minItems: 1,
+			maxItems: 250
+		})
+	},
+	{ additionalProperties: false }
+);
+export type AdaptiveMfaCountriesRule = Static<typeof AdaptiveMfaCountriesRule>;
+
+export const AdaptiveMfaSignals = t.Object(
+	{
+		tor: t.Optional(t.Boolean()),
+		vpn: t.Optional(t.Boolean()),
+		hosting: t.Optional(t.Boolean()),
+		countries: t.Optional(AdaptiveMfaCountriesRule),
+		newCountry: t.Optional(t.Boolean()),
+		newDevice: t.Optional(t.Boolean())
+	},
+	{ additionalProperties: false }
+);
+export type AdaptiveMfaSignals = Static<typeof AdaptiveMfaSignals>;
+
+export const AdaptiveMfaPolicy = t.Object(
+	{
+		mode: AdaptiveMfaMode,
+		fallback: AdaptiveMfaFallback,
+		signals: AdaptiveMfaSignals
+	},
+	{ additionalProperties: false }
+);
+export type AdaptiveMfaPolicy = Static<typeof AdaptiveMfaPolicy>;
 
 export const LazyMigrationConnectorType = t.Union([
 	t.Literal('cognito'),
@@ -3550,6 +3622,8 @@ export const UserBucket = t.Object({
 	 * Stripped from `presentBucket` so only dedicated lazy-migration routes return a redacted view.
 	 */
 	lazyPasswordMigration: t.Optional(LazyPasswordMigrationProfile),
+	/* Transparent, fact-based Adaptive MFA policy (specs/155). Absent reads as `mode: 'off'`. */
+	adaptiveMfa: t.Optional(AdaptiveMfaPolicy),
 	createdAt: t.Date(),
 	updatedAt: t.Date()
 });
@@ -3648,6 +3722,7 @@ export interface UserBucketStoreInstance {
 				| 'passkeyRequired'
 				| 'passkeyForFederated'
 				| 'lazyPasswordMigration'
+				| 'adaptiveMfa'
 			>
 		>
 	): Promise<UserBucket | null>;

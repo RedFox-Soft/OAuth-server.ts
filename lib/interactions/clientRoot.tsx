@@ -7,6 +7,8 @@ import { TotpPage } from './totpPage.tsx';
 import { CodeRequiredPage } from './codeRequiredPage.tsx';
 import { PasskeyOfferPage } from './passkeyOfferPage.tsx';
 import { PasskeyRequiredPage } from './passkeyRequiredPage.tsx';
+import { EmailOtpPage } from './emailOtpPage.tsx';
+import { StepUpPasskeyPage } from './stepUpPasskeyPage.tsx';
 import type { SignInFace } from './signInMasthead.tsx';
 import { EndUserTheme } from '../html/theme/provider.tsx';
 import type { PaintedAccent } from '../html/theme/accent.ts';
@@ -137,6 +139,27 @@ function pageElement(
 					face={UNNAMED}
 					state="offer"
 					email=""
+					{...props}
+				/>
+			);
+		case 'email-otp':
+			return (
+				<EmailOtpPage
+					uid={uid}
+					face={UNNAMED}
+					maskedEmail=""
+					signals={[]}
+					{...props}
+				/>
+			);
+		case 'step-up-passkey':
+			return (
+				<StepUpPasskeyPage
+					uid={uid}
+					face={UNNAMED}
+					signals={[]}
+					ceremonyId=""
+					optionsJson="{}"
 					{...props}
 				/>
 			);

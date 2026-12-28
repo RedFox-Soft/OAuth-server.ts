@@ -54,7 +54,13 @@ const SIGN_IN_ROUTES: Record<
 	'GET /ui/:uid/passkey-recovery/verify': 'records none',
 	'POST /ui/:uid/passkey-recovery/totp': 'records none',
 	'GET /ui/:uid/passkey-recovery/create': 'records none',
-	'POST /ui/:uid/passkey-recovery/create': 'records none'
+	'POST /ui/:uid/passkey-recovery/create': 'records none',
+	// Adaptive MFA step-up (specs/155): POST email-otp and POST step-up-passkey finish sign-in with context and methods.
+	'GET /ui/:uid/email-otp': 'records none',
+	'POST /ui/:uid/email-otp': 'records a context and methods',
+	'POST /ui/:uid/email-otp/resend': 'records none',
+	'GET /ui/:uid/step-up-passkey': 'records none',
+	'POST /ui/:uid/step-up-passkey': 'records a context and methods'
 };
 
 /**
@@ -122,5 +128,7 @@ describe('what the server says it can report', () => {
  * classified.
  */
 function isCandidate(key: string) {
-	return /(login|totp|passkey|federation|registration|consent|abort)/.test(key);
+	return /(login|totp|passkey|email-otp|federation|registration|consent|abort)/.test(
+		key
+	);
 }

@@ -120,6 +120,8 @@ export interface OIDCContextInit<T> {
 	bucket: RequestBucket;
 	cookie?: OIDCCookies;
 	ip?: string;
+	callerAddress?: string | null;
+	userAgent?: string | null;
 }
 
 export class OIDCContext<T extends Record<string, unknown> = RequestParams> {
@@ -178,6 +180,10 @@ export class OIDCContext<T extends Record<string, unknown> = RequestParams> {
 	/* The caller's address, where an endpoint records it (the device flow). */
 	readonly ip: string | undefined;
 
+	/* Resolved caller address and user-agent for Adaptive MFA checks at /auth (specs/155). */
+	readonly callerAddress: string | null | undefined;
+	readonly userAgent: string | null | undefined;
+
 	readonly entities: Partial<OIDCEntities> = {};
 
 	claims: ClaimsParameter = {};
@@ -204,7 +210,9 @@ export class OIDCContext<T extends Record<string, unknown> = RequestParams> {
 		route = 'anonymous',
 		bucket,
 		cookie,
-		ip
+		ip,
+		callerAddress,
+		userAgent
 	}: OIDCContextInit<T>) {
 		this.params = params;
 		this.#headers = headers;
@@ -223,6 +231,8 @@ export class OIDCContext<T extends Record<string, unknown> = RequestParams> {
 		this.signInBucket = bucket;
 		this.cookie = cookie;
 		this.ip = ip;
+		this.callerAddress = callerAddress;
+		this.userAgent = userAgent;
 	}
 
 	isFapi() {

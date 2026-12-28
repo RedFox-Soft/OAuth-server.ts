@@ -100,7 +100,7 @@ function FoxTrustStatusStrip({ status }: { status: FoxTrustLayerStatus }) {
 			key: 'attackerList',
 			label: 'Attacker list',
 			tag: status.attackerList.state,
-			detail: `${String(status.attackerList.projectsCounting)} counting, ${String(status.attackerList.projectsRefusing)} refusing`
+			detail: `${String(status.attackerList.projectsCounting)} counting, ${String(status.attackerList.projectsSteppingUp)} step-up, ${String(status.attackerList.projectsRefusing)} refusing`
 		},
 		{
 			key: 'networkFacts',
@@ -235,12 +235,18 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 	const totalProxy = visibleTotals ? proxyFactsActionsTotal(visibleTotals) : 0;
 	const totalIncidents =
 		(visibleTotals?.newSignInAlerts ?? 0) + (visibleTotals?.notMeClicks ?? 0);
+	const totalAdaptiveChallenged = visibleTotals?.adaptiveChallenged ?? 0;
+	const totalAdaptivePassed = visibleTotals?.adaptivePassed ?? 0;
+	const totalAdaptiveFailed = visibleTotals?.adaptiveFailed ?? 0;
+	const totalAdaptiveCounted = visibleTotals?.adaptiveCounted ?? 0;
 	const allZero =
 		totalLocal === 0 &&
 		totalListed === 0 &&
 		totalNet === 0 &&
 		totalProxy === 0 &&
-		totalIncidents === 0;
+		totalIncidents === 0 &&
+		totalAdaptiveChallenged === 0 &&
+		totalAdaptiveCounted === 0;
 
 	return (
 		<Flex
@@ -375,6 +381,58 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 				</Col>
 			</Row>
 
+			<Row gutter={[16, 16]}>
+				<Col
+					xs={12}
+					lg={6}
+				>
+					<Card loading={loading}>
+						<Statistic
+							title="Adaptive step-ups"
+							value={totalAdaptiveChallenged}
+							suffix={
+								totalAdaptiveCounted > 0
+									? `(${String(totalAdaptiveCounted)} observed)`
+									: undefined
+							}
+						/>
+					</Card>
+				</Col>
+				<Col
+					xs={12}
+					lg={6}
+				>
+					<Card loading={loading}>
+						<Statistic
+							title="Step-ups passed"
+							value={totalAdaptivePassed}
+						/>
+					</Card>
+				</Col>
+				<Col
+					xs={12}
+					lg={6}
+				>
+					<Card loading={loading}>
+						<Statistic
+							title="Step-ups failed"
+							value={totalAdaptiveFailed}
+						/>
+					</Card>
+				</Col>
+				<Col
+					xs={12}
+					lg={6}
+				>
+					<Card loading={loading}>
+						<Statistic
+							title="Email OTP sent"
+							value={visibleTotals?.adaptiveEmailOtpSent ?? 0}
+						/>
+					</Card>
+				</Col>
+			</Row>
+
 			{!loading && data && allZero ? (
 				<Alert
 					type="success"
@@ -420,6 +478,25 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 										color={
 											mode === 'refuse'
 												? 'green'
+												: mode === 'step_up'
+													? 'purple'
+													: mode === 'count'
+														? 'blue'
+														: 'default'
+										}
+									>
+										{mode}
+									</Tag>
+								)
+							},
+							{
+								title: 'Adaptive MFA',
+								dataIndex: 'adaptiveMfaMode',
+								render: (mode: ProjectSecurityRow['adaptiveMfaMode']) => (
+									<Tag
+										color={
+											mode === 'step_up'
+												? 'purple'
 												: mode === 'count'
 													? 'blue'
 													: 'default'
@@ -428,6 +505,17 @@ export function Security({ superAdmin }: { superAdmin: boolean }) {
 										{mode}
 									</Tag>
 								)
+							},
+							{
+								title: 'Step-ups',
+								key: 'stepups',
+								align: 'right',
+								render: (_, row) =>
+									row.totals.adaptiveChallenged > 0
+										? `${String(row.totals.adaptiveChallenged)} (${String(row.totals.adaptivePassed)} ok)`
+										: row.totals.adaptiveCounted > 0
+											? `${String(row.totals.adaptiveCounted)} obs`
+											: 0
 							},
 							{
 								title: 'Local attacks',

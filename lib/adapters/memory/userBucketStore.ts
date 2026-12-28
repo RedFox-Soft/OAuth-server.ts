@@ -193,6 +193,7 @@ export class UserBucketStore implements UserBucketStoreInstance {
 				| 'passkeyOffer'
 				| 'consolePasskeyRequired'
 				| 'lazyPasswordMigration'
+				| 'adaptiveMfa'
 			>
 		>
 	): Promise<UserBucket | null> {

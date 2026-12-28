@@ -6,11 +6,14 @@ import {
 	getUserStore
 } from '../../adapters/index.js';
 import type {
+	AdaptiveMfaPolicy,
 	EndUserTally,
 	PasswordGuessingSetting,
 	UserBucket
 } from '../../adapters/types.js';
 import { countsFor } from '../../attacker_list/counters.js';
+import { readProjectSecurity } from '../../security_tally/read.js';
+import { policyOf } from '../../adaptive_mfa/evaluate.js';
 import { canSignIn } from '../../end_users/can_sign_in.js';
 import { rpIdFor } from '../../passkeys/relying_party.js';
 import { otherWayIn, usersOf } from '../../passkeys/ways_in.js';
@@ -40,6 +43,8 @@ export type SignInChange =
 	| 'authenticatorOn'
 	| 'signUpOpen'
 	| 'guessingRefuseOn'
+	| 'guessingStepUpOn'
+	| 'adaptiveStepUpOn'
 	| 'passkeysOff'
 	| 'passkeyAppsOff'
 	| 'passkeyApisOff'
@@ -58,9 +63,52 @@ interface SignInPatch {
 	emailVerificationRequired?: boolean;
 	totpRequired?: boolean;
 	passwordGuessing?: Pick<PasswordGuessingSetting, 'mode'>;
+	adaptiveMfa?: AdaptiveMfaPolicy;
 	passkeyLogin?: boolean;
 	passkeyRecovery?: boolean;
 	consolePasskeyRequired?: boolean;
+}
+
+/* Exact tightening predicate for Adaptive MFA preview confirmation (specs/155 contracts/adaptive-mfa-admin-api.md §1). */
+export function isAdaptiveTightening(
+	before: AdaptiveMfaPolicy,
+	after: AdaptiveMfaPolicy
+): boolean {
+	if (after.mode !== 'step_up') return false;
+	if (before.mode !== 'step_up') return true;
+	const boolKeys = [
+		'tor',
+		'vpn',
+		'hosting',
+		'newCountry',
+		'newDevice'
+	] as const;
+	for (const key of boolKeys) {
+		if (after.signals[key] === true && before.signals[key] !== true) {
+			return true;
+		}
+	}
+	const prevCountries = before.signals.countries;
+	const nextCountries = after.signals.countries;
+	if (nextCountries !== undefined) {
+		if (prevCountries === undefined) return true;
+		if (prevCountries.rule !== nextCountries.rule) return true;
+		const prevSet = new Set(prevCountries.codes);
+		const nextSet = new Set(nextCountries.codes);
+		if (nextCountries.rule === 'not') {
+			for (const code of nextSet) {
+				if (!prevSet.has(code)) return true;
+			}
+		} else {
+			for (const code of prevSet) {
+				if (!nextSet.has(code)) return true;
+			}
+		}
+	}
+	if (before.fallback === 'email_otp' && after.fallback === 'totp_enroll') {
+		return true;
+	}
+	return false;
 }
 
 export interface SignInCounts extends EndUserTally {
@@ -126,6 +174,19 @@ export async function signInPreview(
 		(bucket.passwordGuessing?.mode ?? 'count') !== 'refuse'
 	) {
 		changes.push('guessingRefuseOn');
+	}
+	if (
+		patch.passwordGuessing?.mode === 'step_up' &&
+		(bucket.passwordGuessing?.mode ?? 'count') !== 'step_up' &&
+		(bucket.passwordGuessing?.mode ?? 'count') !== 'refuse'
+	) {
+		changes.push('guessingStepUpOn');
+	}
+	if (
+		patch.adaptiveMfa !== undefined &&
+		isAdaptiveTightening(policyOf(bucket), patch.adaptiveMfa)
+	) {
+		changes.push('adaptiveStepUpOn');
 	}
 	/*
 	 * Turning passkeys off (specs/139 research R21) deletes none, but refuses them all: only a tightening when someone
@@ -253,6 +314,43 @@ export async function signInPreview(
 				expect.listedRightPassword = listed.listedRightPassword;
 				consequences.push(
 					`In the last 7 days ${plural(listed.listedAttempts, 'password sign-in')} came from addresses on FoxTrust's list, ${String(listed.listedRightPassword)} of them with the right password; from now on such an address is refused once it has failed 3 passwords here within an hour, or at once when FoxTrust corroborates it.`
+				);
+				break;
+			}
+			case 'guessingStepUpOn': {
+				const listed = await countsFor(bucket._id);
+				expect.listedAttempts = listed.listedAttempts;
+				expect.listedRightPassword = listed.listedRightPassword;
+				consequences.push(
+					`In the last 7 days ${plural(listed.listedAttempts, 'password sign-in')} came from addresses on FoxTrust's list, ${String(listed.listedRightPassword)} of them with the right password; from now on valid passwords from listed addresses will ask for an extra verification step instead of refusing.`
+				);
+				break;
+			}
+			case 'adaptiveStepUpOn': {
+				const security = await readProjectSecurity(bucket, 7);
+				const holders =
+					bucket.passkeyLogin === true
+						? new Set(
+								(
+									await getPasskeyStore().holdingIn(bucket._id, rpIdFor(bucket))
+								).map((holder) => holder.accountId)
+							)
+						: new Set<string>();
+				const active = (await getUserStore(bucket._id).list()).filter((u) =>
+					canSignIn(u)
+				);
+				const withoutFactor = active.filter(
+					(u) => u.totp === undefined && !holders.has(u._id)
+				).length;
+				expect.adaptiveCounted = security.totals.adaptiveCounted;
+				expect.passwordWithoutFactor = withoutFactor;
+				const fallbackText =
+					(patch.adaptiveMfa?.fallback ?? policyOf(bucket).fallback) ===
+					'email_otp'
+						? 'Email OTP'
+						: 'authenticator app setup';
+				consequences.push(
+					`In the last 7 days ${plural(security.totals.adaptiveCounted, 'sign-in')} matched adaptive risk rules; ${plural(withoutFactor, people)} have no authenticator app or passkey and will complete ${fallbackText} when challenged.`
 				);
 				break;
 			}

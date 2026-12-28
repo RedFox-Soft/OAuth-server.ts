@@ -97,7 +97,11 @@ async function fromIdToken(
 	if (
 		codeRequiredAndMissing(
 			client,
-			typeof payload.acr === 'string' ? payload.acr : undefined
+			typeof payload.acr === 'string' ? payload.acr : undefined,
+			Array.isArray(payload.amr) &&
+				payload.amr.every((value) => typeof value === 'string')
+				? payload.amr
+				: undefined
 		)
 	) {
 		throw refused(REQUIRE_CODE_DESCRIPTION);

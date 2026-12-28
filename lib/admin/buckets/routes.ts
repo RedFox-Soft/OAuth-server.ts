@@ -32,10 +32,12 @@ import {
 	type BucketFacts
 } from '../auth/can.js';
 import type {
+	AdaptiveMfaPolicy,
 	BucketAddressWrite,
 	PasswordGuessingSetting,
 	UserBucket
 } from '../../adapters/types.js';
+import { policyOf } from '../../adaptive_mfa/evaluate.js';
 import { isUniqueValueTaken } from '../../adapters/conflicts.js';
 import { presentAll } from '../federation/service.js';
 import { invalidateDiscoveryPasskeys } from '../../actions/discovery_cache.js';
@@ -856,6 +858,39 @@ function withAddressGuidance<
  * only way back, so that one choice is refused there. A network is stored as `parseRange` reads it, a single address
  * without its full-width prefix, so the console shows what was meant rather than what was typed.
  */
+function acceptedAdaptiveMfa(policy: AdaptiveMfaPolicy): AdaptiveMfaPolicy {
+	const countries = policy.signals.countries;
+	if (!countries) return policy;
+	const seen = new Set<string>();
+	const codes: string[] = [];
+	for (const raw of countries.codes) {
+		const code = raw.trim();
+		if (!/^[A-Z]{2}$/.test(code)) {
+			throw new AdminError(
+				422,
+				`country code '${raw}' must be two uppercase ISO letters`,
+				{ field: 'adaptiveMfa.signals.countries.codes' }
+			);
+		}
+		if (!seen.has(code)) {
+			seen.add(code);
+			codes.push(code);
+		}
+	}
+	if (codes.length === 0) {
+		throw new AdminError(422, 'at least one country code is required', {
+			field: 'adaptiveMfa.signals.countries.codes'
+		});
+	}
+	return {
+		...policy,
+		signals: {
+			...policy.signals,
+			countries: { rule: countries.rule, codes }
+		}
+	};
+}
+
 function acceptedPasswordGuessing(
 	bucketId: string,
 	setting: PasswordGuessingSetting
@@ -1501,6 +1536,25 @@ export const bucketRoutes = new Elysia({ name: 'admin-buckets' })
 				changes.passwordGuessing = acceptedPasswordGuessing(
 					params.id,
 					changes.passwordGuessing
+				);
+			}
+			if (changes.adaptiveMfa) {
+				changes.adaptiveMfa = acceptedAdaptiveMfa(changes.adaptiveMfa);
+			}
+			const adaptiveAfter = changes.adaptiveMfa ?? policyOf(bucket);
+			const guessingAfter =
+				changes.passwordGuessing?.mode ??
+				bucket.passwordGuessing?.mode ??
+				'count';
+			if (
+				(adaptiveAfter.mode === 'step_up' || guessingAfter === 'step_up') &&
+				adaptiveAfter.fallback === 'email_otp' &&
+				!(await mailDeliveryConfigured())
+			) {
+				throw new AdminError(
+					409,
+					'Configure mail delivery first before enabling Email OTP step-up fallback.',
+					{ field: 'adaptiveMfa.fallback' }
 				);
 			}
 			/*

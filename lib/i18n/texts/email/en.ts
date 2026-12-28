@@ -214,5 +214,15 @@ export const en = {
 		adminLinkButton: 'Set up passkey',
 		adminLinkNote:
 			'If you have an authenticator app on your account, you will also need a code from it. If you did not expect this link, ignore this email.'
+	},
+	adaptiveEmailOtp: {
+		subject: 'Your {app} sign-in confirmation code',
+		heading: 'Confirm this sign-in',
+		intro:
+			'We noticed something unusual about a sign-in attempt to your {app} account. Enter this one-time code in the same browser to continue:',
+		expiry:
+			'This code expires in 10 minutes and can be used once. Do not share it with anyone.',
+		ignore: 'If you did not try to sign in, change your password right away.',
+		text: 'Confirm your sign-in to {app}.\n\nYour one-time code is: {code}\n\nThis code expires in 10 minutes and can be used once. Do not share it with anyone. If you did not try to sign in, change your password right away.'
 	}
 } as const;

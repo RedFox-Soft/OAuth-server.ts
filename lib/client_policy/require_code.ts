@@ -12,12 +12,23 @@ import { meets } from '../helpers/acr_satisfaction.ts';
  * were recorded, an outside assertion — is not evidence of one. Callers hand the context the sign-in reached
  * (`reachedAcr`), never the value reported to the application (specs/142 research R2).
  */
+/*
+ * Whether `amr` proves an email-only second factor (specs/155): Email OTP reports RFC 8176 `mca`
+ * (multiple-channel authentication) and satisfies adaptive risk step-up, never an explicit
+ * authenticator-app code requirement (`signIn.requireCode`, `resource_code`, or proxy code).
+ */
+export function isEmailOtpOnlyAmr(amr: readonly string[] | undefined): boolean {
+	return amr !== undefined && amr.includes('mca');
+}
+
 export function codeRequiredAndMissing(
 	client: { readonly 'signIn.requireCode'?: boolean } | undefined,
-	acr: string | undefined
+	acr: string | undefined,
+	amr?: readonly string[]
 ): boolean {
 	if (client?.['signIn.requireCode'] !== true) return false;
-	return !meets(acr, 'multi_factor');
+	if (!meets(acr, 'multi_factor')) return true;
+	return !meets(acr, 'phishing_resistant') && isEmailOtpOnlyAmr(amr);
 }
 
 /*
@@ -30,14 +41,16 @@ export function codeRequiredAndMissing(
 export function proxyAsksForCode(
 	client: { readonly behindProxyBucketId?: string } | undefined,
 	acrValues: unknown,
-	acr: string | undefined
+	acr: string | undefined,
+	amr?: readonly string[]
 ): boolean {
 	if (client?.behindProxyBucketId === undefined) return false;
 	if (typeof acrValues !== 'string') return false;
-	return (
-		acrValues.split(' ').includes(configuration.acrMap.multi_factor) &&
-		!meets(acr, 'multi_factor')
-	);
+	if (!acrValues.split(' ').includes(configuration.acrMap.multi_factor)) {
+		return false;
+	}
+	if (!meets(acr, 'multi_factor')) return true;
+	return !meets(acr, 'phishing_resistant') && isEmailOtpOnlyAmr(amr);
 }
 
 /*

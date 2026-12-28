@@ -16,6 +16,11 @@ import {
 	PasskeyRequiredPage,
 	type PasskeyRequiredPageProps
 } from './passkeyRequiredPage.js';
+import { EmailOtpPage, type EmailOtpPageProps } from './emailOtpPage.js';
+import {
+	StepUpPasskeyPage,
+	type StepUpPasskeyPageProps
+} from './stepUpPasskeyPage.js';
 import type { ConsentView } from './consentView.js';
 import type { SwitcherProps } from './languageSwitch.js';
 import type { OfferedProvider } from './signInOptions.js';
@@ -463,6 +468,64 @@ export async function passkeyRequiredServer(
 	);
 	return htmlResponse(html, {
 		status: 200,
+		handOffTo: options.handOffTo,
+		language
+	});
+}
+
+export async function emailOtpServer(
+	uid: string,
+	props: Omit<EmailOtpPageProps, 'uid' | 'logoSrc'>,
+	options: {
+		handOffTo?: string;
+		language?: Language;
+		accent?: PaintedAccent;
+		status?: number;
+	} = {}
+) {
+	const language = options.language ?? 'en';
+	const face = faceOr(props.face);
+	const logoSrc = versionedAsset('logo.svg');
+	const all = { ...props, uid, face, logoSrc };
+	const html = hydratedPage(
+		await htmlTeamplate.text(),
+		SIGN_IN_TEXTS[language].adaptive.emailOtpTitle,
+		all,
+		<EmailOtpPage {...all} />,
+		language,
+		options.accent
+	);
+	return htmlResponse(html, {
+		status: options.status ?? (props.errorMessage ? 400 : 200),
+		handOffTo: options.handOffTo,
+		language
+	});
+}
+
+export async function stepUpPasskeyServer(
+	uid: string,
+	props: Omit<StepUpPasskeyPageProps, 'uid' | 'logoSrc'>,
+	options: {
+		handOffTo?: string;
+		language?: Language;
+		accent?: PaintedAccent;
+		status?: number;
+	} = {}
+) {
+	const language = options.language ?? 'en';
+	const face = faceOr(props.face);
+	const logoSrc = versionedAsset('logo.svg');
+	const all = { ...props, uid, face, logoSrc };
+	const html = hydratedPage(
+		await htmlTeamplate.text(),
+		SIGN_IN_TEXTS[language].adaptive.passkeyTitle,
+		all,
+		<StepUpPasskeyPage {...all} />,
+		language,
+		options.accent
+	);
+	return htmlResponse(html, {
+		status: options.status ?? (props.errorMessage ? 400 : 200),
 		handOffTo: options.handOffTo,
 		language
 	});

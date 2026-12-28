@@ -6,8 +6,10 @@ import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
 import bootstrap from '../test_helper.js';
 import {
 	consentServer,
+	emailOtpServer,
 	loginServer,
 	registrationServer,
+	stepUpPasskeyServer,
 	totpServer
 } from 'lib/interactions/serverRender.tsx';
 import { emptyConsentView } from 'lib/interactions/consentView.ts';
@@ -92,6 +94,38 @@ const PAGES: Array<
 				{
 					...emptyConsentView('uid-1'),
 					client: { name: 'Acme Notes', tier: 'self-registered' }
+				},
+				{ language }
+			)
+	],
+	[
+		'email otp step-up',
+		'email-otp',
+		(language) =>
+			emailOtpServer(
+				'uid-1',
+				{
+					face: { service: 'Acme' },
+					maskedEmail: 'a***@example.com',
+					signals: ['tor', 'new_country'],
+					resendCooldownSeconds: 30,
+					canResend: true
+				},
+				{ language }
+			)
+	],
+	[
+		'passkey step-up',
+		'step-up-passkey',
+		(language) =>
+			stepUpPasskeyServer(
+				'uid-1',
+				{
+					face: { service: 'Acme' },
+					signals: ['vpn'],
+					ceremonyId: 'step_up:uid-1',
+					optionsJson: JSON.stringify(PASSKEY_OPTIONS),
+					hasTotp: true
 				},
 				{ language }
 			)

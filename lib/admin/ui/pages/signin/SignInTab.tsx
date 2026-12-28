@@ -28,6 +28,7 @@ import type { Change } from '../../settings/model.js';
 import type { BucketSummary, BucketView } from '../bucketView.js';
 import { SignInPreview } from './SignInPreview.js';
 import { PasswordGuessingCard } from './PasswordGuessingCard.js';
+import { AdaptiveMfaCard } from './AdaptiveMfaCard.js';
 
 /* The five settings that decide how people get into a bucket. */
 interface Policy {
@@ -1000,6 +1001,13 @@ export function SignInTab({
 			<PasswordGuessingCard
 				bucketId={bucket._id}
 				bucketName={bucket.name}
+				editable={editable}
+			/>
+
+			<AdaptiveMfaCard
+				bucketId={bucket._id}
+				bucketName={bucket.name}
+				initial={bucket.adaptiveMfa}
 				editable={editable}
 			/>
 

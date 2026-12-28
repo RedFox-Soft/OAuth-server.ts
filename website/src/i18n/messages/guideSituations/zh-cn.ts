@@ -1,6 +1,6 @@
 import type { GuideTexts } from '../../guide-texts.ts';
 
-export const source = 'fc5d8b680852';
+export const source = '8af8b293b8ff';
 
 export default {
 	questions: {
@@ -1933,6 +1933,45 @@ export default {
 				'通过管理用 MCP 执行或删除迁移任务时，除计划指纹外还必须通过高风险二次确认门控。'
 			],
 			actionLabel: '打开项目的 Migrations 标签页'
+		},
+		'adaptive-mfa': {
+			title: '对高风险登录要求额外验证',
+			sentence:
+				'对来自 Tor、商业 VPN、托管/云网络、FoxTrust 攻击者列表、受限国家/地区或新国家/浏览器的密码登录及弱 SSO 会话发起额外验证，同时不干扰正常登录与联邦身份提供商。',
+			protocol: 'Adaptive MFA · Email OTP · FoxTrust',
+			problemCaption:
+				'被盗密码与 Cookie 可在 Tor、VPN 或陌生国家直接登录，缺乏额外校验。',
+			fixCaption: '基于透明事实的触发规则、仅计数观察模式与 Email OTP 兜底。',
+			lanes: { person: '用户', browser: '浏览器', fox: 'FoxAuth' },
+			steps: [
+				{
+					label: '发起登录',
+					text: '用户输入密码，或携带仅密码登录建立的弱 SSO 会话访问。'
+				},
+				{
+					label: '核查事实信号',
+					text: '密码验证通过后，FoxAuth 仅依据本地 FoxTrust 网络事实、攻击者列表策略与 90 天国家/设备历史进行判断，不使用黑盒风险分。'
+				},
+				{
+					label: '单次额外验证',
+					text: '命中规则时，选择最强可用方式：完整通行密钥、身份验证器应用，或一次性 6 位 Email OTP 验证码。'
+				},
+				{
+					label: '完成登录',
+					text: '令牌如实反映 MFA 信息，且 Email OTP 绝不会满足防钓鱼通行密钥要求。'
+				}
+			],
+			sees: [
+				'用通俗语言说明触发原因（绝不暴露原始 IP 或威胁源名称）',
+				'面向仅密码用户的一次性 6 位 Email OTP（10 分钟有效，60 秒重发冷却）',
+				'正常登录、联邦登录与完整通行密钥登录零额外打扰'
+			],
+			goodToKnow: [
+				'建议先开启 Count only（观察模式），在 Security 仪表盘查看命中数后再切换为 Step up。',
+				'联邦登录由上游身份提供商自行负责风险控制，完整通行密钥不会被二次质询。',
+				'当 FoxTrust 数据不可用或过期时，自适应验证会放行（fail open），避免锁死合法用户。'
+			],
+			actionLabel: '打开项目的 Sign-in 标签页'
 		}
 	}
 } satisfies GuideTexts;

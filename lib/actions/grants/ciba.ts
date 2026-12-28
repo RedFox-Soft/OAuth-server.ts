@@ -147,7 +147,13 @@ export const handler = async function cibaHandler(
 	if (passkeyRequiredAndMissing(oidc.client, reachedAcr(request.payload))) {
 		throw new InvalidGrant(REQUIRE_PASSKEY_DESCRIPTION);
 	}
-	if (codeRequiredAndMissing(oidc.client, reachedAcr(request.payload))) {
+	if (
+		codeRequiredAndMissing(
+			oidc.client,
+			reachedAcr(request.payload),
+			request.payload.amr
+		)
+	) {
 		throw new InvalidGrant(REQUIRE_CODE_DESCRIPTION);
 	}
 

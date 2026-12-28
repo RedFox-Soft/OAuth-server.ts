@@ -4,6 +4,7 @@ import { BaseModel, BaseModelPayload } from './base_model.js';
 import type { InteractionResult } from '../helpers/oidc_context.ts';
 import { StoredParams } from './stored_params.ts';
 import { AlternativeLanguageSchema, LanguageSchema } from '../i18n/schema.ts';
+import { AdaptiveSignalSchema } from '../adaptive_mfa/types.ts';
 import type { Grant } from './grant.ts';
 import type { Session } from './session.ts';
 
@@ -202,6 +203,28 @@ export const InteractionPayload = t.Object({
 			origin: t.Optional(t.String()),
 			exp: t.Number()
 		})
+	),
+	/*
+	 * Pending Adaptive MFA step-up challenge for this interaction (specs/155). Present when risk evaluation
+	 * matched active signals after credential proof or on a weak existing SSO session.
+	 */
+	adaptiveStepUp: t.Optional(
+		t.Object(
+			{
+				accountId: t.String(),
+				bucketId: t.String(),
+				signals: t.Array(AdaptiveSignalSchema, { minItems: 1, maxItems: 7 }),
+				/* True when triggered from an existing weak SSO session (password step skipped). */
+				fromSsoSession: t.Boolean(),
+				baseMethod: t.Union([
+					t.Literal('password'),
+					t.Literal('passkey_conditional')
+				]),
+				/* Active EmailOtpChallenge id when routed to /ui/:uid/email-otp. */
+				emailOtpId: t.Optional(t.String())
+			},
+			{ additionalProperties: false }
+		)
 	),
 	result: t.Optional(Outcome)
 });

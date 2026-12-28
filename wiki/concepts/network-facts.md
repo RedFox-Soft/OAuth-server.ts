@@ -41,13 +41,17 @@ person's address leaves the server; a condition still never sends one.
 - A look every 5 minutes plus a per-process offset under a minute (`lib/network_facts/scheduler.ts`), so an hourly
   update is in use within 10 minutes; an unchanged manifest is one `304`.
 
-## Fails CLOSED, the opposite of the attacker list
+## Fails CLOSED at the proxy; fails OPEN on Adaptive MFA
 
-The attacker list refuses people, so missing data refuses nobody. A network facts condition lets people in, so data
-that is off, not loaded, more than 26 hours old (FoxTrust's own limit) or unreadable for an address is
+The attacker list refuses people, so missing data refuses nobody. A network facts condition at the proxy lets people
+in, so data that is off, not loaded, more than 26 hours old (FoxTrust's own limit) or unreadable for an address is
 `{ known: false }`, and every condition on it fails, whatever its outcome. The proxy answers
 `X-Auth-Reason: network_facts_unknown` and a page that says the page cannot be opened right now. The console marks
 every such path (`networkFactsClosed`, `lib/admin/ui/pages/behind-proxy/appView.ts`).
+
+For interactive OAuth/OIDC sign-ins and weak SSO sessions under Adaptive MFA ([[adaptive-mfa]], specs/155), the local
+lookup (`factsForCaller`) intentionally fails **open**: if the feed is off, missing, or stale, adaptive risk triggers
+skip rather than locking legitimate users out.
 
 ## The reader is narrow and never throws
 

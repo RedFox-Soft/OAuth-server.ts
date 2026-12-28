@@ -42,6 +42,8 @@ export async function assertAdminBucketChange(
 		registrationOpen?: boolean;
 		passkeyLogin?: boolean;
 		consolePasskeyRequired?: boolean;
+		adaptiveMfa?: UserBucket['adaptiveMfa'];
+		passwordGuessing?: UserBucket['passwordGuessing'];
 	}
 ): Promise<void> {
 	assertSignUpNeedsVerification({ ...bucket, ...patch });
@@ -89,13 +91,44 @@ export async function assertAdminBucketChange(
 			consolePasskeyRequired: requirePasskeyAfter
 		});
 	}
-	if (patch.emailVerificationRequired !== true) return;
+	if (
+		patch.emailVerificationRequired !== true &&
+		!(
+			patch.adaptiveMfa?.mode === 'step_up' ||
+			patch.passwordGuessing?.mode === 'step_up'
+		)
+	) {
+		return;
+	}
 	const acting = await getUserStore(ADMIN_BUCKET_ID).find(ctx.userId);
-	if (!acting?.verified) {
+	if (patch.emailVerificationRequired === true && !acting?.verified) {
 		throw new AdminError(
 			409,
 			'verify your own address before requiring verification of administrators'
 		);
+	}
+	const adaptiveAfter = patch.adaptiveMfa ?? bucket.adaptiveMfa;
+	const guessingAfter =
+		patch.passwordGuessing?.mode ?? bucket.passwordGuessing?.mode;
+	if (
+		(adaptiveAfter?.mode === 'step_up' || guessingAfter === 'step_up') &&
+		acting
+	) {
+		const fallback = adaptiveAfter?.fallback ?? 'email_otp';
+		const rpId = rpIdFor(bucket);
+		const held = await getPasskeyStore().listOf(ADMIN_BUCKET_ID, acting._id);
+		const hasWorkingPasskey = held.some(
+			(p) =>
+				p.rpId === rpId && p.copiedAt === undefined && p.conditional !== true
+		);
+		const hasTotp = acting.totp !== undefined;
+		const hasEmailOtp = fallback === 'email_otp' && acting.verified;
+		if (!hasWorkingPasskey && !hasTotp && !hasEmailOtp) {
+			throw new AdminError(
+				409,
+				'Set up a passkey or authenticator app, or verify your email address for Email OTP, before turning on adaptive step-up for administrators.'
+			);
+		}
 	}
 }
 

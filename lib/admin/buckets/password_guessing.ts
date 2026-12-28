@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 
 import { COUNT_DAYS, countsFor } from '../../attacker_list/counters.js';
+import { readProjectSecurity } from '../../security_tally/read.js';
 import { listState } from '../../attacker_list/state.js';
 import { callerAddressOf } from '../../helpers/caller_address.js';
 import { now } from '../../telemetry/clock.js';
@@ -36,13 +37,20 @@ export const passwordGuessingRoutes = new Elysia({
 			const ctx = assertAuth(admin);
 			const bucket = await loadBucketForSettings(ctx, params.id, 'read');
 			const caller = callerAddressOf(request);
+			const [listed, security] = await Promise.all([
+				countsFor(bucket._id),
+				readProjectSecurity(bucket, COUNT_DAYS)
+			]);
 			return {
 				mode: bucket.passwordGuessing?.mode ?? 'count',
 				modeIsDefault: bucket.passwordGuessing === undefined,
 				exempt: bucket.passwordGuessing?.exempt ?? [],
 				list: listState(now().getTime()),
 				days: COUNT_DAYS,
-				counts: await countsFor(bucket._id),
+				counts: {
+					...listed,
+					stepUp: security.totals.listedStepUp
+				},
 				refuseAvailable: bucket._id !== ADMIN_BUCKET_ID,
 				yourAddress: caller.from === 'unattributed' ? null : caller.address
 			};

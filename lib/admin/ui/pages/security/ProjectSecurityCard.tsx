@@ -49,8 +49,13 @@ export function ProjectSecurityCard({ bucketId }: { bucketId: string }) {
 		? totals.networkTor + totals.networkVpn + totals.networkHosting
 		: 0;
 	const alerts = totals?.newSignInAlerts ?? 0;
+	const stepUps = totals?.adaptiveChallenged ?? 0;
 	const allZero =
-		localAttacks === 0 && listed === 0 && network === 0 && alerts === 0;
+		localAttacks === 0 &&
+		listed === 0 &&
+		network === 0 &&
+		alerts === 0 &&
+		stepUps === 0;
 
 	return (
 		<Card
@@ -91,6 +96,20 @@ export function ProjectSecurityCard({ bucketId }: { bucketId: string }) {
 						<Statistic
 							title="Tor / VPN / hosting"
 							value={network}
+						/>
+					</Col>
+					<Col
+						xs={12}
+						sm={6}
+					>
+						<Statistic
+							title="Adaptive step-ups"
+							value={stepUps}
+							suffix={
+								(totals?.adaptivePassed ?? 0) > 0
+									? `(${String(totals?.adaptivePassed ?? 0)} ok)`
+									: undefined
+							}
 						/>
 					</Col>
 					<Col

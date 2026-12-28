@@ -21,6 +21,12 @@ export function addTo(
 		...(next.facts === undefined ? {} : { facts: next.facts }),
 		...(next.device === undefined ? {} : { device: next.device }),
 		...(next.alerted === undefined ? {} : { alerted: next.alerted }),
+		...(next.riskSignals === undefined
+			? {}
+			: { riskSignals: next.riskSignals }),
+		...(next.stepUpMethod === undefined
+			? {}
+			: { stepUpMethod: next.stepUpMethod }),
 		...(existing.tools === undefined && next.tools === undefined
 			? {}
 			: { tools: unionOfTools(existing.tools, next.tools) }),

@@ -78,6 +78,8 @@ interface Noted {
 	freshness?: PersonActivityRow['freshness'];
 	device?: PersonActivityRow['device'];
 	tools?: string[];
+	riskSignals?: PersonActivityRow['riskSignals'];
+	stepUpMethod?: PersonActivityRow['stepUpMethod'];
 }
 
 function rowOf(noted: Noted): PersonActivityRow {
@@ -127,6 +129,12 @@ function rowOf(noted: Noted): PersonActivityRow {
 		...(facts === undefined ? {} : { facts }),
 		...(noted.device === undefined ? {} : { device: noted.device }),
 		...(noted.tools === undefined ? {} : { tools: noted.tools }),
+		...(noted.riskSignals === undefined
+			? {}
+			: { riskSignals: noted.riskSignals }),
+		...(noted.stepUpMethod === undefined
+			? {}
+			: { stepUpMethod: noted.stepUpMethod }),
 		count: 1,
 		firstAt: noted.at,
 		lastAt: noted.at,
@@ -212,6 +220,44 @@ export function noteSignedIn(input: {
 				at: new Date(),
 				address: signInAddress(input.request),
 				method,
+				...(device === undefined ? {} : { device })
+			})
+		);
+	});
+}
+
+export function noteAdaptiveStepUp(input: {
+	bucketId: string;
+	accountId: string;
+	clientId: string | undefined;
+	outcome: 'counted' | 'passed' | 'failed';
+	signals: NonNullable<PersonActivityRow['riskSignals']>;
+	stepUpMethod?: PersonActivityRow['stepUpMethod'];
+	request: Request;
+}): void {
+	if (!recording(input.bucketId, 'signIn')) return;
+	safely(() => {
+		const device = deviceOf(input.request.headers.get('user-agent'));
+		const reason: ActivityReason =
+			input.outcome === 'counted'
+				? 'adaptive_step_up_counted'
+				: input.outcome === 'passed'
+					? 'adaptive_step_up_passed'
+					: 'adaptive_step_up_failed';
+		note(
+			rowOf({
+				bucketId: input.bucketId,
+				accountId: input.accountId,
+				kind: 'signIn',
+				outcome: input.outcome === 'failed' ? 'refused' : 'let_in',
+				reason,
+				place: signInPlace(input.bucketId, input.clientId, undefined),
+				at: new Date(),
+				address: signInAddress(input.request),
+				riskSignals: [...input.signals],
+				...(input.stepUpMethod === undefined
+					? {}
+					: { stepUpMethod: input.stepUpMethod }),
 				...(device === undefined ? {} : { device })
 			})
 		);

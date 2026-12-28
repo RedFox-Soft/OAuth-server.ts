@@ -190,7 +190,13 @@ export const handler = async function authorizationCodeHandler(
 	) {
 		throw new InvalidGrant(REQUIRE_PASSKEY_DESCRIPTION);
 	}
-	if (codeRequiredAndMissing(oidc.client, reachedAcr(code.payload))) {
+	if (
+		codeRequiredAndMissing(
+			oidc.client,
+			reachedAcr(code.payload),
+			code.payload.amr
+		)
+	) {
 		throw new InvalidGrant(REQUIRE_CODE_DESCRIPTION);
 	}
 

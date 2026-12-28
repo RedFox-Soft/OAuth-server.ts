@@ -212,6 +212,7 @@ export const UpdateBucketBody = t.Object({
 				mode: t.Union([
 					t.Literal('nothing'),
 					t.Literal('count'),
+					t.Literal('step_up'),
 					t.Literal('refuse')
 				]),
 				exempt: t.Array(
@@ -223,6 +224,42 @@ export const UpdateBucketBody = t.Object({
 						{ additionalProperties: false }
 					),
 					{ maxItems: 100 }
+				)
+			},
+			{ additionalProperties: false }
+		)
+	),
+	/* Transparent, fact-based Adaptive MFA policy (specs/155). Reuses `passwordGuessing.exempt`. */
+	adaptiveMfa: t.Optional(
+		t.Object(
+			{
+				mode: t.Union([
+					t.Literal('off'),
+					t.Literal('count'),
+					t.Literal('step_up')
+				]),
+				fallback: t.Union([t.Literal('email_otp'), t.Literal('totp_enroll')]),
+				signals: t.Object(
+					{
+						tor: t.Optional(t.Boolean()),
+						vpn: t.Optional(t.Boolean()),
+						hosting: t.Optional(t.Boolean()),
+						countries: t.Optional(
+							t.Object(
+								{
+									rule: t.Union([t.Literal('only'), t.Literal('not')]),
+									codes: t.Array(t.String({ minLength: 2, maxLength: 2 }), {
+										minItems: 1,
+										maxItems: 250
+									})
+								},
+								{ additionalProperties: false }
+							)
+						),
+						newCountry: t.Optional(t.Boolean()),
+						newDevice: t.Optional(t.Boolean())
+					},
+					{ additionalProperties: false }
 				)
 			},
 			{ additionalProperties: false }
@@ -248,7 +285,9 @@ export const UpdateBucketBody = t.Object({
 			apisRequiringPasskey: t.Optional(PreviewCount),
 			pathsRequiringPasskey: t.Optional(PreviewCount),
 			withoutPasskey: t.Optional(PreviewCount),
-			withoutWayIn: t.Optional(PreviewCount)
+			withoutWayIn: t.Optional(PreviewCount),
+			adaptiveCounted: t.Optional(PreviewCount),
+			passwordWithoutFactor: t.Optional(PreviewCount)
 		})
 	)
 });
@@ -282,6 +321,7 @@ export const PasswordGuessingResponse = t.Object({
 	mode: t.Union([
 		t.Literal('nothing'),
 		t.Literal('count'),
+		t.Literal('step_up'),
 		t.Literal('refuse')
 	]),
 	modeIsDefault: t.Boolean(),
@@ -299,6 +339,7 @@ export const PasswordGuessingResponse = t.Object({
 	counts: t.Object({
 		listedAttempts: t.Number(),
 		listedRightPassword: t.Number(),
+		stepUp: t.Number(),
 		refused: t.Number()
 	}),
 	refuseAvailable: t.Boolean(),

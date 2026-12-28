@@ -102,6 +102,11 @@ const REASONS: Record<ActivityReason, (v: Values) => string> = {
 			: v.asking
 				? `Signed in to ${v.app} without a passkey; ${v.asking} asks for one`
 				: `${v.app} asks for a passkey; this sign-in was not one`,
+	adaptive_step_up_counted: () =>
+		'Matched adaptive sign-in risk policy (observation mode; not prompted)',
+	adaptive_step_up_passed: () => 'Completed adaptive extra verification check',
+	adaptive_step_up_failed: () =>
+		'Failed or could not complete adaptive extra verification check',
 	used: (v) =>
 		v.kind === 'api' ? `${v.api} through ${v.client}` : `Used ${v.app}`,
 	other: (v) => `Not recorded one by one: ${String(v.count)} more`
@@ -193,7 +198,31 @@ export interface RowWords {
 	device: string | null;
 	/* Why the account's owner was emailed about this sign-in (specs/138), or null when they were not. */
 	alerted: string | null;
+	riskSignals: string[];
+	stepUpMethod: string | null;
 }
+
+const RISK_SIGNAL_WORDS: Record<
+	NonNullable<PersonActivityRow['riskSignals']>[number],
+	string
+> = {
+	attacker_list: 'Listed attacker address',
+	tor: 'Tor network',
+	vpn: 'Commercial VPN',
+	hosting: 'Hosting or cloud network',
+	country: 'Restricted country',
+	new_country: 'New country',
+	new_device: 'New browser or device'
+};
+
+const STEP_UP_METHOD_WORDS: Record<
+	NonNullable<PersonActivityRow['stepUpMethod']>,
+	string
+> = {
+	passkey: 'Passkey',
+	totp: 'Authenticator app',
+	email_otp: 'Email code'
+};
 
 const ALERTED: Record<NonNullable<PersonActivityRow['alerted']>, string> = {
 	network: 'Emailed about a new network',
@@ -230,7 +259,14 @@ export function wordsOf(row: PersonActivityRow, names: PlaceNames): RowWords {
 				? null
 				: fill(METHODS[row.method], { provider: values.provider }),
 		device: deviceWords(row.device),
-		alerted: row.alerted === undefined ? null : ALERTED[row.alerted]
+		alerted: row.alerted === undefined ? null : ALERTED[row.alerted],
+		riskSignals: (row.riskSignals ?? []).map(
+			(signal) => RISK_SIGNAL_WORDS[signal]
+		),
+		stepUpMethod:
+			row.stepUpMethod === undefined
+				? null
+				: STEP_UP_METHOD_WORDS[row.stepUpMethod]
 	};
 }
 

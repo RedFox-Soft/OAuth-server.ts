@@ -26,7 +26,8 @@ export const PasskeyCeremonyPayload = t.Object({
 		t.Literal('add'),
 		t.Literal('remove'),
 		t.Literal('offer'),
-		t.Literal('admin_link')
+		t.Literal('admin_link'),
+		t.Literal('step_up')
 	]),
 	/*
 	 * The proof the ceremony was prepared under; an add stores it as the passkey's `createdVia`. `password` is an offer

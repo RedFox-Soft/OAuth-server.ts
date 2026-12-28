@@ -20,6 +20,11 @@ import type { AcrDistinction } from './acr.ts';
  * methods (`pop`, `user`) without `mfa`, since `pwd` would be untrue and would make it count as a fresh password.
  * Followed by a code, it is two factors like a password and a code, with the methods it actually used.
  *
+ * An emailed one-time code used for adaptive step-up (specs/155) reports `mca` (multiple-channel authentication)
+ * alongside `otp` and `mfa` because RFC 8176 §2 defines no `email` value and this server emits only registered
+ * values; `mca` keeps emailed codes distinct from authenticator-app codes so explicit `signIn.requireCode` checks
+ * can reject them.
+ *
  * A federated sign-in carries none. This server accepted another provider's assertion and observed no method of its
  * own; the provider's own `amr` is not forwarded, because vouching for it is an operator's decision per provider that
  * no setting expresses yet.
@@ -30,14 +35,16 @@ import type { AcrDistinction } from './acr.ts';
  * Import-free on purpose, like acr.ts: it is read by the interaction producers and by tests, and must not drag an
  * adapter into either graph.
  */
-export type AmrValue = 'pwd' | 'otp' | 'mfa' | 'pop' | 'user';
+export type AmrValue = 'pwd' | 'otp' | 'mca' | 'mfa' | 'pop' | 'user';
 
 export const SIGN_IN_METHODS = [
 	'password',
 	'password_code',
+	'password_email_otp',
 	'passkey',
 	'passkey_conditional',
 	'passkey_conditional_code',
+	'passkey_conditional_email_otp',
 	'federated'
 ] as const;
 
@@ -46,9 +53,11 @@ export type SignInMethod = (typeof SIGN_IN_METHODS)[number];
 export const AMR_FOR_METHOD: Record<SignInMethod, readonly AmrValue[]> = {
 	password: ['pwd'],
 	password_code: ['pwd', 'otp', 'mfa'],
+	password_email_otp: ['pwd', 'otp', 'mca', 'mfa'],
 	passkey: ['pop', 'user', 'mfa'],
 	passkey_conditional: ['pop', 'user'],
 	passkey_conditional_code: ['pop', 'user', 'otp', 'mfa'],
+	passkey_conditional_email_otp: ['pop', 'user', 'otp', 'mca', 'mfa'],
 	federated: []
 };
 
@@ -56,8 +65,10 @@ export const AMR_FOR_METHOD: Record<SignInMethod, readonly AmrValue[]> = {
 export const DISTINCTION_FOR_METHOD: Record<SignInMethod, AcrDistinction> = {
 	password: 'password',
 	password_code: 'multi_factor',
+	password_email_otp: 'multi_factor',
 	passkey: 'phishing_resistant',
 	passkey_conditional: 'password',
 	passkey_conditional_code: 'multi_factor',
+	passkey_conditional_email_otp: 'multi_factor',
 	federated: 'federated'
 };

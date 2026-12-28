@@ -3969,6 +3969,75 @@ export const GUIDE_SITUATIONS: readonly GuideSituation[] = [
 			'Review the migration job plan for this project, confirm the exact planHash before applying, acknowledge completed pre-cutover developer steps, and verify readiness until the verdict is GO.',
 			'migration_job_plan, migration_job_apply, migration_job_acknowledge, and migration_job_verify'
 		)
+	},
+	{
+		id: 'adaptive-mfa',
+		tab: 'product',
+		group: 'mfa',
+		title: 'Ask for extra verification on risky sign-ins',
+		sentence:
+			'Challenge password sign-ins and weak existing SSO sessions from Tor, commercial VPNs, hosting/cloud networks, listed attacker addresses, restricted countries, or a new country/browser — without blocking normal logins or federated providers.',
+		protocol: 'Adaptive MFA · Email OTP · FoxTrust',
+		lanes: lanes('person', 'browser', 'fox'),
+		steps: [
+			step(
+				'person',
+				'browser',
+				'Signs in',
+				'A user enters their password or arrives with a password-only SSO session.'
+			),
+			step(
+				'browser',
+				'fox',
+				'Checks factual signals',
+				'After verifying the password, FoxAuth checks local FoxTrust facts, attacker-list mode, and 90-day country/device history — never an opaque risk score.',
+				'request'
+			),
+			step(
+				'fox',
+				'person',
+				'Challenges once',
+				'When a signal matches, FoxAuth asks for the strongest available factor: full passkey, authenticator app, or a single-use 6-digit Email OTP code.',
+				'token'
+			),
+			step(
+				'fox',
+				'browser',
+				'Completes sign-in',
+				'Tokens carry honest multi-factor metadata and never satisfy phishing-resistant passkey requirements with Email OTP.'
+			)
+		],
+		problem: {
+			at: 'person',
+			mark: 'password',
+			caption:
+				'Stolen passwords and cookies work from Tor, VPNs, or foreign countries without an extra check.'
+		},
+		fixCaption:
+			'Transparent factual triggers with dry-run observation mode and Email OTP fallback.',
+		sees: {
+			kind: 'none',
+			lines: [
+				'A plain-language prompt explaining which factual signal triggered extra verification (never raw IPs or threat-feed names)',
+				'Single-use 6-digit Email OTP codes valid for 10 minutes with a 60-second resend cooldown for password-only users',
+				'No extra prompt on clean known sign-ins, federated providers, or full phishing-resistant passkeys'
+			]
+		},
+		needs: { role: 'edit' },
+		action: {
+			kind: 'open',
+			label: 'Open the project’s Sign-in tab',
+			target: { area: 'signIn' }
+		},
+		goodToKnow: [
+			'Start in Count only (observation) mode and review hits on the Security dashboard before switching to Step up.',
+			'Federated sign-ins stay owned by the upstream identity provider, and full passkey sign-ins are never challenged.',
+			'If FoxTrust feeds are unavailable or stale, adaptive risk checks fail open so legitimate users are never locked out.'
+		],
+		prompt: prompt(
+			'Review this project’s Security summary and configure Adaptive MFA in count mode first for Tor, VPN, and new-country triggers, then confirm the previewed counts when enabling step_up.',
+			'project_security_get and project_update (adaptiveMfa, passwordGuessing)'
+		)
 	}
 ];
 

@@ -19,3 +19,14 @@ export function factsForBelieved(
 	if (!parsed) return undefined;
 	return factsAt(parsed, now().getTime());
 }
+
+/*
+ * Synchronous in-memory lookup for interactive OAuth/OIDC sign-in and Adaptive MFA (specs/155).
+ * Always fails open (`{ known: false }`) when the feed is off, not yet loaded, stale, or unparseable.
+ */
+export function factsForCaller(address: string | null): NetworkFacts {
+	if (address === null) return { known: false };
+	const parsed = parseAddress(address);
+	if (!parsed) return { known: false };
+	return factsAt(parsed, now().getTime());
+}

@@ -192,7 +192,13 @@ export async function usableRefreshToken(
 	if (passkeyRequiredAndMissing(client, reachedAcr(refreshToken.payload))) {
 		throw new RefreshTokenRefused(REQUIRE_PASSKEY_DESCRIPTION);
 	}
-	if (codeRequiredAndMissing(client, reachedAcr(refreshToken.payload))) {
+	if (
+		codeRequiredAndMissing(
+			client,
+			reachedAcr(refreshToken.payload),
+			refreshToken.payload.amr
+		)
+	) {
 		throw new RefreshTokenRefused(REQUIRE_CODE_DESCRIPTION);
 	}
 

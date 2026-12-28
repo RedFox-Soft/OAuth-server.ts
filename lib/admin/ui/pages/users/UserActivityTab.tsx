@@ -21,6 +21,8 @@ export interface ActivityRow {
 		method: string | null;
 		device: string | null;
 		alerted?: string | null;
+		riskSignals?: string[];
+		stepUpMethod?: string | null;
 	};
 	place: {
 		clientId?: string;
@@ -355,6 +357,17 @@ function Row({
 					<Tooltip title="The account's owner was emailed, with a link that signs it out everywhere.">
 						<Tag color="blue">{row.words.alerted}</Tag>
 					</Tooltip>
+				)}
+				{row.words.riskSignals?.map((label) => (
+					<Tag
+						key={label}
+						color="purple"
+					>
+						{label}
+					</Tag>
+				))}
+				{row.words.stepUpMethod && (
+					<Tag color="cyan">{row.words.stepUpMethod}</Tag>
 				)}
 			</Flex>
 			<Flex

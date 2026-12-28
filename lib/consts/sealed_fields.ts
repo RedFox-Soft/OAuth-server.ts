@@ -186,6 +186,16 @@ export const DECLARED_PLAINTEXT: readonly { field: string; reason: string }[] =
 				"a project's choice about FoxTrust's attacker list and its exempt networks (specs/125): configuration, not a credential, despite the name"
 		},
 		{
+			field: 'adaptiveMfa',
+			reason:
+				"a project's adaptive MFA policy configuration (specs/155): triggers, mode, and fallback, never a credential"
+		},
+		{
+			field: 'codeHash',
+			reason:
+				'lowercase hex SHA-256 digest of a single-use Email OTP code (specs/155): already irreversible'
+		},
+		{
 			field: 'clientSecretDigest',
 			reason: 'a digest: already irreversible'
 		},

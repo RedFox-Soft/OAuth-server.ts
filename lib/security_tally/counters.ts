@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 
 import { checkedAdapter } from '../adapters/index.js';
+import type { AdaptiveSignal } from '../adaptive_mfa/types.js';
 import type { ListOutcome } from '../attacker_list/counters.js';
 import type { AttackTypeName } from '../consts/attack_report_fields.js';
 import type { NetworkCategory } from '../consts/network_facts.js';
@@ -39,6 +40,18 @@ const NETWORK_FIELD: Readonly<Record<NetworkCategory, keyof SecurityCounters>> =
 		vpn: 'networkVpn',
 		hosting: 'networkHosting'
 	};
+
+const ADAPTIVE_SIGNAL_FIELD: Readonly<
+	Record<AdaptiveSignal, keyof SecurityCounters>
+> = {
+	attacker_list: 'adaptiveSignalAttackerList',
+	tor: 'adaptiveSignalTor',
+	vpn: 'adaptiveSignalVpn',
+	hosting: 'adaptiveSignalHosting',
+	country: 'adaptiveSignalCountry',
+	new_country: 'adaptiveSignalNewCountry',
+	new_device: 'adaptiveSignalNewDevice'
+};
 
 const processId = crypto.randomUUID();
 
@@ -149,6 +162,71 @@ export function noteSecurityAlert(
 		dirty.add(slot.key);
 	} catch {
 		// Counting is never a reason for a request to fail.
+	}
+}
+
+export function noteSecurityAdaptiveCounted(
+	bucketId: string,
+	signals: readonly AdaptiveSignal[]
+): void {
+	try {
+		if (signals.length === 0) return;
+		const slot = entryFor(bucketId);
+		if (!slot) return;
+		slot.entry.adaptiveCounted += 1;
+		for (const signal of signals) {
+			slot.entry[ADAPTIVE_SIGNAL_FIELD[signal]] += 1;
+		}
+		dirty.add(slot.key);
+	} catch {
+		// Counting is never a reason for a sign-in to fail.
+	}
+}
+
+export function noteSecurityAdaptiveChallenged(
+	bucketId: string,
+	signals: readonly AdaptiveSignal[]
+): void {
+	try {
+		if (signals.length === 0) return;
+		const slot = entryFor(bucketId);
+		if (!slot) return;
+		slot.entry.adaptiveChallenged += 1;
+		if (signals.includes('attacker_list')) {
+			slot.entry.listedStepUp += 1;
+		}
+		for (const signal of signals) {
+			slot.entry[ADAPTIVE_SIGNAL_FIELD[signal]] += 1;
+		}
+		dirty.add(slot.key);
+	} catch {
+		// Counting is never a reason for a sign-in to fail.
+	}
+}
+
+export function noteSecurityAdaptiveOutcome(
+	bucketId: string,
+	outcome: 'passed' | 'failed'
+): void {
+	try {
+		const slot = entryFor(bucketId);
+		if (!slot) return;
+		if (outcome === 'passed') slot.entry.adaptivePassed += 1;
+		else slot.entry.adaptiveFailed += 1;
+		dirty.add(slot.key);
+	} catch {
+		// Counting is never a reason for a sign-in to fail.
+	}
+}
+
+export function noteSecurityAdaptiveEmailOtp(bucketId: string): void {
+	try {
+		const slot = entryFor(bucketId);
+		if (!slot) return;
+		slot.entry.adaptiveEmailOtpSent += 1;
+		dirty.add(slot.key);
+	} catch {
+		// Counting is never a reason for a sign-in to fail.
 	}
 }
 

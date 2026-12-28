@@ -19,7 +19,7 @@ import type { ListEntry } from './matcher.js';
  * - `count`: listed, and nothing above refuses it.
  */
 
-export type ListDecision = 'none' | 'count' | 'refuse';
+export type ListDecision = 'none' | 'count' | 'step_up' | 'refuse';
 
 export interface DecisionInput {
 	readonly inEffect: boolean;
@@ -37,6 +37,7 @@ export function listDecision(input: DecisionInput): ListDecision {
 	}
 	const entry = input.entry;
 	if (!entry) return 'none';
+	if (input.mode === 'step_up') return 'step_up';
 	if (input.mode !== 'refuse') return 'count';
 	const recent = input.nowSeconds - entry.lastSeen <= REFUSE_RECENCY_SECONDS;
 	if (

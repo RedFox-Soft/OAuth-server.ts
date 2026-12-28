@@ -48,6 +48,10 @@ const REAPED_ON_EXPIRES_AT = [
 	 */
 	'DeprovisionSlot',
 	'DeviceCode',
+	/*
+	 * Single-use Email OTP challenge for Adaptive MFA step-up (specs/155): expiry enforces the 10-minute lifetime.
+	 */
+	'EmailOtpChallenge',
 	// Both stages of a federated sign-in's round-trip record are short-lived by design (600s, then 120s
 	// for the handoff), so this area must reap. A round-trip record that outlived its interaction would
 	// be a spendable sign-in.

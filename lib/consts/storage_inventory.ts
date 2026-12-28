@@ -113,6 +113,7 @@ export const MODEL_AREAS = [
 	'ConnectState',
 	'DeprovisionSlot',
 	'DeviceCode',
+	'EmailOtpChallenge',
 	'FederationState',
 	'Grant',
 	'InitialAccessToken',
@@ -758,6 +759,11 @@ export const STORAGE_INVENTORY: readonly StorageArea[] = [
 	 * across every bucket — and asking for it would cost a two-field sweep on the adapter forever.
 	 */
 	modelArea('VerificationChallenge', EXPIRES_AT, byAccount),
+	/*
+	 * Single-use, 10-minute Email OTP challenge for Adaptive MFA step-up (specs/155). Swept by accountId on
+	 * deletion, lock, deactivation, sign-out everywhere, and project destruction.
+	 */
+	modelArea('EmailOtpChallenge', EXPIRES_AT, byAccount),
 	/*
 	 * Its id *is* `${bucketId}:${email}`, so the account cascade destroys it by computed id rather than
 	 * by scanning. That is also why the cascade must read the user's email before destroying the account

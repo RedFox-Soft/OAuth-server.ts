@@ -2149,6 +2149,27 @@ const passwordlessPasskeysFence: Migration = {
 	}
 };
 
+/*
+ * Fence migration for spec 155 (risk-based Adaptive MFA & Email OTP step-up): writes nothing,
+ * records its id in schemaMigrations so any older release with closed TypeBox schemas refuses to start
+ * against a database holding `UserBucket.adaptiveMfa`, `passwordGuessing.mode = 'step_up'`,
+ * `EmailOtpChallenge`, adaptive `PersonActivityRow` reasons/fields, or adaptive `SecurityTally` counters.
+ */
+const adaptiveMfaFence: Migration = {
+	id: '2026-12-28-adaptive-mfa-fence',
+	description:
+		'Mark the database as holding Adaptive MFA policy, Email OTP challenges, and adaptive counters/reasons, so an older release refuses to start against it',
+	reversible: false,
+	rerunnable:
+		'Writes nothing beyond recording this migration id; a second application is a no-op.',
+	mongodb: {
+		async apply() {}
+	},
+	postgres: {
+		async apply() {}
+	}
+};
+
 export const MIGRATIONS: readonly Migration[] = [
 	namespacedProtectedResources,
 	rootKeysLifecycle,
@@ -2177,5 +2198,6 @@ export const MIGRATIONS: readonly Migration[] = [
 	acrPhishingResistant,
 	passkeyApiProxyFence,
 	adminPasskeysFence,
-	passwordlessPasskeysFence
+	passwordlessPasskeysFence,
+	adaptiveMfaFence
 ];

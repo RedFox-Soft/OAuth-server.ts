@@ -18,7 +18,20 @@ export const SecurityCountersSchema = t.Object(
 		proxyFactsRefused: t.Integer({ minimum: 0 }),
 		proxyFactsReauth: t.Integer({ minimum: 0 }),
 		newSignInAlerts: t.Integer({ minimum: 0 }),
-		notMeClicks: t.Integer({ minimum: 0 })
+		notMeClicks: t.Integer({ minimum: 0 }),
+		listedStepUp: t.Integer({ minimum: 0 }),
+		adaptiveCounted: t.Integer({ minimum: 0 }),
+		adaptiveChallenged: t.Integer({ minimum: 0 }),
+		adaptivePassed: t.Integer({ minimum: 0 }),
+		adaptiveFailed: t.Integer({ minimum: 0 }),
+		adaptiveEmailOtpSent: t.Integer({ minimum: 0 }),
+		adaptiveSignalAttackerList: t.Integer({ minimum: 0 }),
+		adaptiveSignalTor: t.Integer({ minimum: 0 }),
+		adaptiveSignalVpn: t.Integer({ minimum: 0 }),
+		adaptiveSignalHosting: t.Integer({ minimum: 0 }),
+		adaptiveSignalCountry: t.Integer({ minimum: 0 }),
+		adaptiveSignalNewCountry: t.Integer({ minimum: 0 }),
+		adaptiveSignalNewDevice: t.Integer({ minimum: 0 })
 	},
 	{ additionalProperties: false }
 );
@@ -37,6 +50,7 @@ export const SecurityDayPointSchema = t.Object(
 		day: t.String(),
 		localAttacks: t.Integer({ minimum: 0 }),
 		listedAttempts: t.Integer({ minimum: 0 }),
+		listedStepUp: t.Integer({ minimum: 0 }),
 		listedRefused: t.Integer({ minimum: 0 }),
 		networkTor: t.Integer({ minimum: 0 }),
 		networkVpn: t.Integer({ minimum: 0 }),
@@ -44,7 +58,11 @@ export const SecurityDayPointSchema = t.Object(
 		proxyFactsRefused: t.Integer({ minimum: 0 }),
 		proxyFactsReauth: t.Integer({ minimum: 0 }),
 		newSignInAlerts: t.Integer({ minimum: 0 }),
-		notMeClicks: t.Integer({ minimum: 0 })
+		notMeClicks: t.Integer({ minimum: 0 }),
+		adaptiveCounted: t.Integer({ minimum: 0 }),
+		adaptiveChallenged: t.Integer({ minimum: 0 }),
+		adaptivePassed: t.Integer({ minimum: 0 }),
+		adaptiveFailed: t.Integer({ minimum: 0 })
 	},
 	{ additionalProperties: false }
 );
@@ -61,7 +79,13 @@ export const ProjectSecurityRowSchema = t.Object(
 		passwordGuessingMode: t.Union([
 			t.Literal('nothing'),
 			t.Literal('count'),
+			t.Literal('step_up'),
 			t.Literal('refuse')
+		]),
+		adaptiveMfaMode: t.Union([
+			t.Literal('off'),
+			t.Literal('count'),
+			t.Literal('step_up')
 		]),
 		totals: SecurityCountersSchema
 	},
@@ -74,6 +98,7 @@ export const SecurityNudgeSchema = t.Object(
 		severity: t.Union([t.Literal('info'), t.Literal('warning')]),
 		kind: t.Union([
 			t.Literal('observation_with_hits'),
+			t.Literal('adaptive_observation_with_hits'),
 			t.Literal('layer_off'),
 			t.Literal('layer_unhealthy'),
 			t.Literal('caller_address_unconfigured')
@@ -115,6 +140,7 @@ export const FoxTrustLayerStatusSchema = t.Object(
 				builtAt: t.Union([t.String(), t.Null()]),
 				entries: t.Union([t.Integer({ minimum: 0 }), t.Null()]),
 				projectsCounting: t.Integer({ minimum: 0 }),
+				projectsSteppingUp: t.Integer({ minimum: 0 }),
 				projectsRefusing: t.Integer({ minimum: 0 })
 			},
 			{ additionalProperties: false }
@@ -182,7 +208,13 @@ export const ProjectSecurityResponseSchema = t.Object(
 		passwordGuessingMode: t.Union([
 			t.Literal('nothing'),
 			t.Literal('count'),
+			t.Literal('step_up'),
 			t.Literal('refuse')
+		]),
+		adaptiveMfaMode: t.Union([
+			t.Literal('off'),
+			t.Literal('count'),
+			t.Literal('step_up')
 		]),
 		refuseAvailable: t.Boolean(),
 		totals: SecurityCountersSchema,

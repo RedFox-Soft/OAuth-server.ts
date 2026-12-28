@@ -23,7 +23,9 @@ export const SWITCH_PAGES = [
 	'totp/enroll',
 	'consent',
 	'forgot-password',
-	'code-required'
+	'code-required',
+	'email-otp',
+	'step-up-passkey'
 ] as const;
 
 export type SwitchPage = (typeof SWITCH_PAGES)[number];

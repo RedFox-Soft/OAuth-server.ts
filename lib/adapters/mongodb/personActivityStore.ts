@@ -168,6 +168,12 @@ function addressUpsertOf(
 						...(row.alerted === undefined
 							? {}
 							: { alerted: { $literal: row.alerted } }),
+						...(row.riskSignals === undefined
+							? {}
+							: { riskSignals: { $literal: row.riskSignals } }),
+						...(row.stepUpMethod === undefined
+							? {}
+							: { stepUpMethod: { $literal: row.stepUpMethod } }),
 						count: { $add: [{ $ifNull: ['$count', 0] }, row.count] },
 						firstAt: {
 							$min: [{ $ifNull: ['$firstAt', row.firstAt] }, row.firstAt]
@@ -196,7 +202,11 @@ function upsertOf(
 	const replaced = {
 		...(row.facts === undefined ? {} : { facts: row.facts }),
 		...(row.device === undefined ? {} : { device: row.device }),
-		...(row.alerted === undefined ? {} : { alerted: row.alerted })
+		...(row.alerted === undefined ? {} : { alerted: row.alerted }),
+		...(row.riskSignals === undefined ? {} : { riskSignals: row.riskSignals }),
+		...(row.stepUpMethod === undefined
+			? {}
+			: { stepUpMethod: row.stepUpMethod })
 	};
 	return {
 		updateOne: {

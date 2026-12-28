@@ -166,7 +166,7 @@ export async function backchannelResult(
 				) ||
 				// The application requires a passkey (specs/142) or a code (specs/127), whatever the request asked.
 				passkeyRequiredAndMissing(client, reached) ||
-				codeRequiredAndMissing(client, reached)
+				codeRequiredAndMissing(client, reached, request.payload.amr)
 			) {
 				Object.assign(request.payload, {
 					error: 'transaction_failed',

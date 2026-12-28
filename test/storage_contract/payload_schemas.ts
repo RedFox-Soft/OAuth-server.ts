@@ -30,6 +30,7 @@ import {
 	ConnectStatePayload
 } from 'lib/connected_services/types.js';
 import { DeviceCodePayload } from 'lib/models/device_code.js';
+import { EmailOtpChallengePayload } from 'lib/adaptive_mfa/types.js';
 import { DeprovisionSlotPayload } from 'lib/provisioning/tally_types.js';
 import { FederationStatePayload } from 'lib/federation/types.js';
 import { GrantPayload } from 'lib/models/grant.js';
@@ -92,6 +93,7 @@ export const PAYLOAD_SCHEMAS: Readonly<
 	ConnectState: ConnectStatePayload,
 	DeprovisionSlot: DeprovisionSlotPayload,
 	DeviceCode: DeviceCodePayload,
+	EmailOtpChallenge: EmailOtpChallengePayload,
 	FederationState: FederationStatePayload,
 	Grant: GrantPayload,
 	InitialAccessToken: InitialAccessTokenPayload,

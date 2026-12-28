@@ -50,10 +50,12 @@ import {
 import {
 	codeRequiredServer,
 	consentServer,
+	emailOtpServer,
 	loginServer,
 	passkeyOfferServer,
 	passkeyRequiredServer,
 	registrationServer,
+	stepUpPasskeyServer,
 	totpServer
 } from './serverRender.js';
 import type { SignInFace } from './signInMasthead.js';
@@ -95,7 +97,33 @@ import { captureFault } from 'lib/error_store/capture.js';
 import sessionHandler from 'lib/shared/session.js';
 import respond from 'lib/actions/authorization/respond.js';
 import getResume from 'lib/actions/authorization/resume.js';
-import { noteSignInRefused, noteSignedIn } from 'lib/person_activity/record.js';
+import {
+	noteAdaptiveStepUp,
+	noteSignInRefused,
+	noteSignedIn
+} from 'lib/person_activity/record.js';
+import { evaluateAdaptiveMfa } from 'lib/adaptive_mfa/evaluate.js';
+import { chooseStepUpFactor } from 'lib/adaptive_mfa/factor_ladder.js';
+import {
+	findActiveEmailOtp,
+	issueEmailOtpChallenge,
+	maskEmail,
+	resendEmailOtpChallenge,
+	verifyEmailOtpChallenge
+} from 'lib/adaptive_mfa/email_otp.js';
+import type { AdaptiveSignal } from 'lib/adaptive_mfa/types.js';
+import {
+	noteSecurityAdaptiveChallenged,
+	noteSecurityAdaptiveCounted,
+	noteSecurityAdaptiveEmailOtp,
+	noteSecurityAdaptiveOutcome
+} from 'lib/security_tally/counters.js';
+import { sendAdaptiveEmailOtpEmail } from 'lib/mail/send.js';
+import { emailLanguage } from 'lib/i18n/resolve.js';
+import { prepareCeremony, takeCeremony } from 'lib/passkeys/ceremonies.js';
+import { readAssertion, verifySignIn } from 'lib/passkeys/ceremony.js';
+import { generateAuthenticationOptions } from '@simplewebauthn/server';
+import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import checkClient from 'lib/actions/authorization/check_client.js';
 import checkResource from 'lib/shared/check_resource.js';
 import assignClaims from 'lib/actions/authorization/assign_claims.js';
@@ -457,11 +485,14 @@ async function resume(
 		await addressedBucketOf(interaction)
 	);
 	const bucket = await issuingBucket(signInBucketId);
+	const caller = callerAddressOf(request);
 	const oidc = new OIDCContext<PipelineParams>({
 		params: {},
 		route: 'ui.resume',
 		bucket,
-		cookie
+		cookie,
+		callerAddress: caller.from === 'unattributed' ? null : caller.address,
+		userAgent: request.headers.get('user-agent')
 	});
 
 	const setCookies = await sessionHandler(oidc);
@@ -1313,6 +1344,104 @@ async function unverifiedAtSignIn(
  * that requires one, is asked for it, and nothing is established before it arrives; otherwise the sign-in completes
  * with the method's own context. The password door may carry the offer of a passkey on (research R3).
  */
+async function dispatchAdaptiveFactor(
+	interaction: Interaction,
+	input: {
+		bucket: UserBucket;
+		user: User;
+		signals: AdaptiveSignal[];
+		fromSsoSession: boolean;
+		baseMethod: 'password' | 'passkey_conditional';
+		remember: boolean;
+		offer: boolean;
+		cookie: OIDCCookies;
+		route: string;
+		request: Request;
+	}
+): Promise<Response | null> {
+	const { bucket, user, signals } = input;
+	const chosen = await chooseStepUpFactor(bucket, user);
+	if (chosen.kind === 'fail_open') {
+		console.warn('adaptive mfa failed open: mail delivery not configured', {
+			bucketId: bucket._id
+		});
+		return null;
+	}
+	if (chosen.kind === 'verify_email') {
+		const options = await loginOptionsForBucket(bucket._id);
+		return unverifiedAtSignIn(
+			interaction.uid,
+			interaction,
+			user,
+			bucket,
+			options
+		);
+	}
+	interaction.payload.adaptiveStepUp = {
+		accountId: user._id,
+		bucketId: bucket._id,
+		signals: [...signals].slice(0, 7),
+		fromSsoSession: input.fromSsoSession,
+		baseMethod: input.baseMethod
+	};
+	if (chosen.kind === 'passkey') {
+		if (chosen.hasTotp) {
+			interaction.payload.secondFactor = {
+				accountId: user._id,
+				transient: !input.remember,
+				attempts: 0,
+				...(input.baseMethod === 'passkey_conditional'
+					? { passkey: true as const }
+					: {}),
+				...(input.offer ? { offer: true as const } : {})
+			};
+		}
+		await interaction.persist();
+		return Response.redirect(
+			buildUIPath(interaction.uid, 'step-up-passkey'),
+			303
+		);
+	}
+	if (chosen.kind === 'totp' || chosen.kind === 'totp_enroll') {
+		interaction.payload.secondFactor = {
+			accountId: user._id,
+			transient: !input.remember,
+			attempts: 0,
+			...(input.baseMethod === 'passkey_conditional'
+				? { passkey: true as const }
+				: {}),
+			...(input.offer ? { offer: true as const } : {})
+		};
+		await interaction.persist();
+		return Response.redirect(
+			buildUIPath(
+				interaction.uid,
+				chosen.kind === 'totp' ? 'totp' : 'totp/enroll'
+			),
+			303
+		);
+	}
+	const issued = await issueEmailOtpChallenge({
+		accountId: user._id,
+		bucketId: bucket._id,
+		interactionUid: interaction.uid,
+		signals
+	});
+	await sendAdaptiveEmailOtpEmail({
+		email: user.email,
+		appName: shownNameOf(bucket),
+		code: issued.code,
+		language: emailLanguage(user, languageOf(interaction))
+	});
+	noteSecurityAdaptiveEmailOtp(bucket._id);
+	interaction.payload.adaptiveStepUp = {
+		...interaction.payload.adaptiveStepUp,
+		emailOtpId: issued.id
+	};
+	await interaction.persist();
+	return Response.redirect(buildUIPath(interaction.uid, 'email-otp'), 303);
+}
+
 async function afterKnowledge(
 	interaction: Interaction,
 	input: {
@@ -1328,6 +1457,45 @@ async function afterKnowledge(
 	}
 ): Promise<Response> {
 	const { user, bucketId, method } = input;
+	/*
+	 * Adaptive MFA evaluation runs strictly after credential proof and BEFORE the existing `user.totp`
+	 * branch (specs/155), so TOTP-enrolled users also receive accurate counters and the `passkey > totp` ladder.
+	 */
+	const adaptiveBucket = await getBucketStore().find(bucketId);
+	if (adaptiveBucket) {
+		const decision = await evaluateAdaptiveMfa({
+			bucket: adaptiveBucket,
+			accountId: user._id,
+			request: input.request,
+			fromSsoSession: false
+		});
+		if (decision.action === 'count') {
+			noteSecurityAdaptiveCounted(bucketId, decision.signals);
+			noteAdaptiveStepUp({
+				bucketId,
+				accountId: user._id,
+				clientId: clientIdOf(interaction),
+				outcome: 'counted',
+				signals: decision.signals,
+				request: input.request
+			});
+		} else if (decision.action === 'step_up') {
+			noteSecurityAdaptiveChallenged(bucketId, decision.signals);
+			const routed = await dispatchAdaptiveFactor(interaction, {
+				bucket: adaptiveBucket,
+				user,
+				signals: decision.signals,
+				fromSsoSession: false,
+				baseMethod: method,
+				remember: input.remember,
+				offer: input.offer,
+				cookie: input.cookie,
+				route: input.route,
+				request: input.request
+			});
+			if (routed) return routed;
+		}
+	}
 	/*
 	 * A person who set up an authenticator is asked for it at every password sign-in, whatever the project
 	 * requires (specs/126 research R1): a factor that is not asked for protects nothing, and makes them believe
@@ -2130,7 +2298,66 @@ export const ui = new Elysia()
 	 */
 	.get(
 		'ui/:uid/login',
-		async ({ params: { uid }, query, interaction, signsInto, request }) => {
+		async ({
+			params: { uid },
+			query,
+			interaction,
+			signsInto,
+			cookie,
+			route,
+			request
+		}) => {
+			/*
+			 * When an existing weak SSO session triggered `adaptive_step_up` at `/auth` (specs/155 US3),
+			 * skip the password form and jump directly into the step-up factor ladder.
+			 */
+			if (
+				interaction.payload.prompt?.reasons.includes('adaptive_step_up') &&
+				interaction.payload.session?.accountId &&
+				!interaction.payload.result?.login
+			) {
+				const ssoBucket = await getBucketStore().find(signsInto);
+				const ssoUser = await getUserStore(signsInto).find(
+					interaction.payload.session.accountId
+				);
+				if (ssoBucket && ssoUser && canSignIn(ssoUser)) {
+					const decision = await evaluateAdaptiveMfa({
+						bucket: ssoBucket,
+						accountId: ssoUser._id,
+						request,
+						fromSsoSession: true
+					});
+					if (decision.action === 'step_up') {
+						noteSecurityAdaptiveChallenged(signsInto, decision.signals);
+						const routed = await dispatchAdaptiveFactor(interaction, {
+							bucket: ssoBucket,
+							user: ssoUser,
+							signals: decision.signals,
+							fromSsoSession: true,
+							baseMethod: interaction.payload.session.amr?.includes('pop')
+								? 'passkey_conditional'
+								: 'password',
+							remember: true,
+							offer: false,
+							cookie,
+							route,
+							request
+						});
+						if (routed) return routed;
+					}
+					const method = interaction.payload.session.amr?.includes('pop')
+						? 'passkey_conditional'
+						: 'password';
+					interaction.payload.result = {
+						login: {
+							accountId: ssoUser._id,
+							amr: [...AMR_FOR_METHOD[method]],
+							acr: configuration.acrMap[DISTINCTION_FOR_METHOD[method]]
+						}
+					};
+					return resume(interaction, cookie, { route, request });
+				}
+			}
 			/*
 			 * The bucket is resolved on the GET as well as the POST, exactly as the registration route already
 			 * does: what this page offers — a password form, provider buttons, or only the latter — is a
@@ -2237,7 +2464,9 @@ export const ui = new Elysia()
 					...(await passkeyOfferOf(interaction, bucketId, page.passwordLogin))
 				});
 			}
-			if (guessing.decision === 'count') noteListed(bucketId, 'attempt');
+			if (guessing.decision === 'count' || guessing.decision === 'step_up') {
+				noteListed(bucketId, 'attempt');
+			}
 
 			/*
 			 * Before the account lookup and before any verification, so a refused attempt costs neither —
@@ -2396,7 +2625,9 @@ export const ui = new Elysia()
 					// A transient upgrade write failure never blocks a valid sign-in; the next login retries it.
 				}
 			}
-			if (guessing.decision === 'count') noteListed(bucketId, 'rightPassword');
+			if (guessing.decision === 'count' || guessing.decision === 'step_up') {
+				noteListed(bucketId, 'rightPassword');
+			}
 			const gated = await accountGates({
 				uid,
 				interaction,
@@ -2635,6 +2866,18 @@ export const ui = new Elysia()
 				});
 
 			if (pending.attempts >= MAX_ATTEMPTS_PER_INTERACTION) {
+				if (interaction.payload.adaptiveStepUp) {
+					noteSecurityAdaptiveOutcome(bucketId, 'failed');
+					noteAdaptiveStepUp({
+						bucketId,
+						accountId: pending.accountId,
+						clientId: clientIdOf(interaction),
+						outcome: 'failed',
+						signals: interaction.payload.adaptiveStepUp.signals,
+						stepUpMethod: 'totp',
+						request
+					});
+				}
 				noteAttack(request, 'signin_failures', undefined, bucketId);
 				noteWrongCode();
 				return refuse();
@@ -2687,6 +2930,19 @@ export const ui = new Elysia()
 					...(pending.offer ? { passkeyOffer: 'full' as const } : {})
 				}
 			};
+			if (interaction.payload.adaptiveStepUp) {
+				noteSecurityAdaptiveOutcome(bucketId, 'passed');
+				noteAdaptiveStepUp({
+					bucketId,
+					accountId: pending.accountId,
+					clientId: clientIdOf(interaction),
+					outcome: 'passed',
+					signals: interaction.payload.adaptiveStepUp.signals,
+					stepUpMethod: 'totp',
+					request
+				});
+				delete interaction.payload.adaptiveStepUp;
+			}
 			delete interaction.payload.secondFactor;
 			await settlePendingLink(interaction.payload, bucketId);
 			return resume(interaction, cookie, { route, request });
@@ -2913,6 +3169,19 @@ export const ui = new Elysia()
 					acr: configuration.acrMap[DISTINCTION_FOR_METHOD[method]]
 				}
 			};
+			if (interaction.payload.adaptiveStepUp) {
+				noteSecurityAdaptiveOutcome(bucketId, 'passed');
+				noteAdaptiveStepUp({
+					bucketId,
+					accountId: pending.accountId,
+					clientId: clientIdOf(interaction),
+					outcome: 'passed',
+					signals: interaction.payload.adaptiveStepUp.signals,
+					stepUpMethod: 'totp',
+					request
+				});
+				delete interaction.payload.adaptiveStepUp;
+			}
 			delete interaction.payload.secondFactor;
 			await settlePendingLink(interaction.payload, bucketId);
 			return resume(interaction, cookie, { route, request });
@@ -4542,6 +4811,421 @@ export const ui = new Elysia()
 			body: t.Object({
 				lang: t.Optional(t.String()),
 				page: t.Optional(t.String())
+			})
+		}
+	)
+	.get('ui/:uid/email-otp', async ({ params: { uid }, interaction }) => {
+		const stepUp = interaction.payload.adaptiveStepUp;
+		if (!stepUp?.emailOtpId) {
+			return Response.redirect(buildUILoginPath(uid), 303);
+		}
+		const bucketId = stepUp.bucketId;
+		const user = await getUserStore(bucketId).find(stepUp.accountId);
+		const record = await findActiveEmailOtp({
+			id: stepUp.emailOtpId,
+			interactionUid: uid,
+			accountId: stepUp.accountId,
+			bucketId
+		});
+		if (!user || !record) {
+			return emailOtpServer(
+				uid,
+				{
+					face: (await signInLook(interaction, bucketId)).face,
+					maskedEmail: user ? maskEmail(user.email) : '***',
+					signals: stepUp.signals,
+					canResend: false,
+					errorMessage: SIGN_IN_TEXTS[languageOf(interaction)].adaptive.expired
+				},
+				{
+					handOffTo: redirectUriOf(interaction),
+					language: languageOf(interaction),
+					accent: (await signInLook(interaction, bucketId)).accent,
+					status: 400
+				}
+			);
+		}
+		const look = await signInLook(interaction, bucketId);
+		const cooldown = Math.max(0, Math.ceil(record.resendAfter - epochTime()));
+		return emailOtpServer(
+			uid,
+			{
+				face: look.face,
+				maskedEmail: maskEmail(user.email),
+				signals: record.signals,
+				resendCooldownSeconds: cooldown,
+				canResend: record.resendCount < 3,
+				switcher: switcherOf(interaction, 'email-otp')
+			},
+			{
+				handOffTo: redirectUriOf(interaction),
+				language: languageOf(interaction),
+				accent: look.accent
+			}
+		);
+	})
+	.post(
+		'ui/:uid/email-otp',
+		async ({ body, params: { uid }, interaction, cookie, route, request }) => {
+			const stepUp = interaction.payload.adaptiveStepUp;
+			if (!stepUp?.emailOtpId) {
+				return Response.redirect(buildUILoginPath(uid), 303);
+			}
+			const bucketId = stepUp.bucketId;
+			const user = await getUserStore(bucketId).find(stepUp.accountId);
+			const look = await signInLook(interaction, bucketId);
+			const lang = languageOf(interaction);
+			const T = SIGN_IN_TEXTS[lang].adaptive;
+
+			const outcome = await verifyEmailOtpChallenge({
+				id: stepUp.emailOtpId,
+				interactionUid: uid,
+				accountId: stepUp.accountId,
+				bucketId,
+				code: body.code
+			});
+
+			if (!outcome.ok) {
+				if (
+					outcome.reason === 'too_many' ||
+					outcome.reason === 'account_blocked'
+				) {
+					noteSecurityAdaptiveOutcome(bucketId, 'failed');
+					noteAdaptiveStepUp({
+						bucketId,
+						accountId: stepUp.accountId,
+						clientId: clientIdOf(interaction),
+						outcome: 'failed',
+						signals: stepUp.signals,
+						stepUpMethod: 'email_otp',
+						request
+					});
+					delete interaction.payload.adaptiveStepUp;
+					await interaction.persist();
+				}
+				const message =
+					outcome.reason === 'wrong'
+						? text(T.invalidCode, {
+								remaining: String(outcome.remainingAttempts ?? 0)
+							})
+						: outcome.reason === 'too_many'
+							? T.tooMany
+							: T.expired;
+				return emailOtpServer(
+					uid,
+					{
+						face: look.face,
+						maskedEmail: user ? maskEmail(user.email) : '***',
+						signals: stepUp.signals,
+						canResend: outcome.reason === 'wrong',
+						errorMessage: message,
+						switcher: switcherOf(interaction, 'email-otp')
+					},
+					{
+						handOffTo: redirectUriOf(interaction),
+						language: lang,
+						accent: look.accent,
+						status: 400
+					}
+				);
+			}
+
+			const method =
+				stepUp.baseMethod === 'passkey_conditional'
+					? 'passkey_conditional_email_otp'
+					: 'password_email_otp';
+			interaction.payload.result = {
+				login: {
+					accountId: stepUp.accountId,
+					transient: false,
+					amr: [...AMR_FOR_METHOD[method]],
+					acr: configuration.acrMap[DISTINCTION_FOR_METHOD[method]]
+				}
+			};
+			noteSecurityAdaptiveOutcome(bucketId, 'passed');
+			noteAdaptiveStepUp({
+				bucketId,
+				accountId: stepUp.accountId,
+				clientId: clientIdOf(interaction),
+				outcome: 'passed',
+				signals: outcome.signals,
+				stepUpMethod: 'email_otp',
+				request
+			});
+			delete interaction.payload.adaptiveStepUp;
+			await settlePendingLink(interaction.payload, bucketId);
+			return resume(interaction, cookie, { route, request });
+		},
+		{ body: t.Object({ code: t.String() }) }
+	)
+	.post(
+		'ui/:uid/email-otp/resend',
+		async ({ params: { uid }, interaction, request }) => {
+			const stepUp = interaction.payload.adaptiveStepUp;
+			if (!stepUp?.emailOtpId) {
+				return Response.redirect(buildUILoginPath(uid), 303);
+			}
+			const bucketId = stepUp.bucketId;
+			const bucket = await getBucketStore().find(bucketId);
+			const user = await getUserStore(bucketId).find(stepUp.accountId);
+			const look = await signInLook(interaction, bucketId);
+			const lang = languageOf(interaction);
+			const T = SIGN_IN_TEXTS[lang].adaptive;
+			if (!bucket || !user || !canSignIn(user) || !user.verified) {
+				return Response.redirect(buildUILoginPath(uid), 303);
+			}
+			if (!(await admitMailRequest(request, bucketId)).admitted) {
+				return emailOtpServer(
+					uid,
+					{
+						face: look.face,
+						maskedEmail: maskEmail(user.email),
+						signals: stepUp.signals,
+						errorMessage: SIGN_IN_TEXTS[lang].errors.mailLimited,
+						switcher: switcherOf(interaction, 'email-otp')
+					},
+					{
+						handOffTo: redirectUriOf(interaction),
+						language: lang,
+						accent: look.accent,
+						status: 429
+					}
+				);
+			}
+			const res = await resendEmailOtpChallenge({
+				id: stepUp.emailOtpId,
+				interactionUid: uid,
+				accountId: stepUp.accountId,
+				bucketId
+			});
+			if (!res.ok) {
+				return emailOtpServer(
+					uid,
+					{
+						face: look.face,
+						maskedEmail: maskEmail(user.email),
+						signals: stepUp.signals,
+						resendCooldownSeconds: res.retryAfter ?? 0,
+						canResend: res.reason !== 'limit',
+						errorMessage:
+							res.reason === 'cooldown'
+								? text(T.resendCooldown, {
+										seconds: String(res.retryAfter ?? 1)
+									})
+								: res.reason === 'limit'
+									? T.resendLimit
+									: T.expired,
+						switcher: switcherOf(interaction, 'email-otp')
+					},
+					{
+						handOffTo: redirectUriOf(interaction),
+						language: lang,
+						accent: look.accent,
+						status: res.reason === 'cooldown' ? 429 : 400
+					}
+				);
+			}
+			await sendAdaptiveEmailOtpEmail({
+				email: user.email,
+				appName: shownNameOf(bucket),
+				code: res.code,
+				language: emailLanguage(user, lang)
+			});
+			noteSecurityAdaptiveEmailOtp(bucketId);
+			return emailOtpServer(
+				uid,
+				{
+					face: look.face,
+					maskedEmail: maskEmail(user.email),
+					signals: res.record.signals,
+					resendCooldownSeconds: Math.max(
+						0,
+						Math.ceil(res.record.resendAfter - epochTime())
+					),
+					canResend: res.record.resendCount < 3,
+					notice: text(T.resendSent, { email: maskEmail(user.email) }),
+					switcher: switcherOf(interaction, 'email-otp')
+				},
+				{
+					handOffTo: redirectUriOf(interaction),
+					language: lang,
+					accent: look.accent
+				}
+			);
+		}
+	)
+	.get('ui/:uid/step-up-passkey', async ({ params: { uid }, interaction }) => {
+		const stepUp = interaction.payload.adaptiveStepUp;
+		if (!stepUp) {
+			return Response.redirect(buildUILoginPath(uid), 303);
+		}
+		const bucketId = stepUp.bucketId;
+		const bucket = await getBucketStore().find(bucketId);
+		const user = await getUserStore(bucketId).find(stepUp.accountId);
+		if (!bucket || !user || !canSignIn(user)) {
+			return Response.redirect(buildUILoginPath(uid), 303);
+		}
+		const { rpId, origin } = relyingPartyOf(bucket);
+		const held = (await getPasskeyStore().listOf(bucketId, user._id)).filter(
+			(p) =>
+				p.rpId === rpId && p.copiedAt === undefined && p.conditional !== true
+		);
+		if (held.length === 0) {
+			if (user.totp) return Response.redirect(buildUIPath(uid, 'totp'), 303);
+			return Response.redirect(buildUILoginPath(uid), 303);
+		}
+		const challenge = crypto.randomBytes(32).toString('base64url');
+		const id = `step_up:${uid}`;
+		await prepareCeremony(id, {
+			accountId: user._id,
+			bucketId,
+			holder: uid,
+			purpose: 'step_up',
+			proof: 'password',
+			challenge,
+			rpId,
+			origin
+		});
+		const options = await generateAuthenticationOptions({
+			rpID: rpId,
+			challenge: isoBase64URL.toBuffer(challenge),
+			userVerification: 'required',
+			allowCredentials: held.map((p) => ({
+				id: p.credentialId,
+				transports: [...p.transports]
+			}))
+		});
+		const look = await signInLook(interaction, bucketId);
+		return stepUpPasskeyServer(
+			uid,
+			{
+				face: look.face,
+				signals: stepUp.signals,
+				ceremonyId: id,
+				optionsJson: JSON.stringify(options),
+				hasTotp: user.totp !== undefined,
+				switcher: switcherOf(interaction, 'step-up-passkey')
+			},
+			{
+				handOffTo: redirectUriOf(interaction),
+				language: languageOf(interaction),
+				accent: look.accent
+			}
+		);
+	})
+	.post(
+		'ui/:uid/step-up-passkey',
+		async ({ body, params: { uid }, interaction, cookie, route, request }) => {
+			const stepUp = interaction.payload.adaptiveStepUp;
+			if (!stepUp) {
+				return Response.redirect(buildUILoginPath(uid), 303);
+			}
+			const bucketId = stepUp.bucketId;
+			const bucket = await getBucketStore().find(bucketId);
+			const user = await getUserStore(bucketId).find(stepUp.accountId);
+			if (!bucket || !user || !canSignIn(user)) {
+				return Response.redirect(buildUILoginPath(uid), 303);
+			}
+			const ceremony = await takeCeremony(body.ceremonyId, uid);
+			if (
+				!ceremony ||
+				ceremony.purpose !== 'step_up' ||
+				ceremony.accountId !== stepUp.accountId ||
+				ceremony.bucketId !== bucketId ||
+				!ceremony.challenge ||
+				!ceremony.rpId ||
+				!ceremony.origin
+			) {
+				noteSecurityAdaptiveOutcome(bucketId, 'failed');
+				return Response.redirect(buildUIPath(uid, 'step-up-passkey'), 303);
+			}
+			const response = readAssertion(body.credential);
+			if (!response) {
+				noteSecurityAdaptiveOutcome(bucketId, 'failed');
+				return Response.redirect(buildUIPath(uid, 'step-up-passkey'), 303);
+			}
+			const stored = await getPasskeyStore().findByCredential(
+				bucketId,
+				response.id
+			);
+			if (
+				!stored ||
+				stored.accountId !== stepUp.accountId ||
+				stored.rpId !== ceremony.rpId ||
+				stored.copiedAt !== undefined ||
+				stored.conditional === true
+			) {
+				noteSecurityAdaptiveOutcome(bucketId, 'failed');
+				noteAdaptiveStepUp({
+					bucketId,
+					accountId: stepUp.accountId,
+					clientId: clientIdOf(interaction),
+					outcome: 'failed',
+					signals: stepUp.signals,
+					stepUpMethod: 'passkey',
+					request
+				});
+				return Response.redirect(buildUIPath(uid, 'step-up-passkey'), 303);
+			}
+			const verified = await verifySignIn(
+				response,
+				{
+					challenge: ceremony.challenge,
+					rpId: ceremony.rpId,
+					origin: ceremony.origin
+				},
+				{
+					credentialId: stored.credentialId,
+					publicKey: stored.publicKey,
+					counter: stored.counter,
+					userHandle: user.webauthnUserId ?? ''
+				}
+			);
+			if (!verified.ok) {
+				noteSecurityAdaptiveOutcome(bucketId, 'failed');
+				noteAdaptiveStepUp({
+					bucketId,
+					accountId: stepUp.accountId,
+					clientId: clientIdOf(interaction),
+					outcome: 'failed',
+					signals: stepUp.signals,
+					stepUpMethod: 'passkey',
+					request
+				});
+				return Response.redirect(buildUIPath(uid, 'step-up-passkey'), 303);
+			}
+			await getPasskeyStore().recordUse(bucketId, stored._id, {
+				counter: verified.counter,
+				backedUp: verified.backedUp,
+				at: new Date()
+			});
+			interaction.payload.result = {
+				login: {
+					accountId: stepUp.accountId,
+					transient: false,
+					amr: [...AMR_FOR_METHOD.passkey],
+					acr: configuration.acrMap[DISTINCTION_FOR_METHOD.passkey]
+				}
+			};
+			noteSecurityAdaptiveOutcome(bucketId, 'passed');
+			noteAdaptiveStepUp({
+				bucketId,
+				accountId: stepUp.accountId,
+				clientId: clientIdOf(interaction),
+				outcome: 'passed',
+				signals: stepUp.signals,
+				stepUpMethod: 'passkey',
+				request
+			});
+			delete interaction.payload.adaptiveStepUp;
+			delete interaction.payload.secondFactor;
+			await settlePendingLink(interaction.payload, bucketId);
+			return resume(interaction, cookie, { route, request });
+		},
+		{
+			body: t.Object({
+				ceremonyId: t.String(),
+				credential: t.String({ maxLength: CREDENTIAL_FIELD_MAX })
 			})
 		}
 	)

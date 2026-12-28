@@ -16,6 +16,7 @@ import type {
 	ConnectStatePayload
 } from '../connected_services/types.js';
 import type { DeviceCodePayloadType } from '../models/device_code.js';
+import type { EmailOtpChallengePayload } from '../adaptive_mfa/types.js';
 import type { FederationStatePayload } from '../federation/types.js';
 import type { GrantPayloadType } from '../models/grant.js';
 import type { InitialAccessTokenPayloadType } from '../models/initial_access_token.js';
@@ -87,6 +88,7 @@ export interface ModelPayloadByName {
 	ConnectLink: ConnectLinkPayload;
 	ConnectState: ConnectStatePayload;
 	DeviceCode: DeviceCodePayloadType;
+	EmailOtpChallenge: EmailOtpChallengePayload;
 	FederationState: FederationStatePayload;
 	Grant: GrantPayloadType;
 	InitialAccessToken: InitialAccessTokenPayloadType;

@@ -264,5 +264,36 @@ export const zhHans: SignInTexts = {
 		passkeyAccount: '此账号目前无法登录。请联系 {service} 的管理员。',
 		passkeyLimited:
 			'您的网络尝试使用通行密钥登录的次数过多。请稍后再试，或使用其他方式登录。'
+	},
+
+	adaptive: {
+		emailOtpTitle: '确认登录',
+		emailOtpHeading: '需要额外验证',
+		emailOtpIntro:
+			'我们已向 {email} 发送了 6 位一次性验证码。请在下方输入以完成登录。',
+		emailOtpReasonIntro: '由于此次登录来自以下环境，我们需要您进行额外验证：',
+		codeLabel: '6 位验证码',
+		verify: '验证',
+		resend: '重新发送验证码',
+		resendCooldown: '{seconds} 秒后可重新发送',
+		resendSent: '新验证码已发送至 {email}。',
+		resendLimit: '此登录已达到最大重新发送次数，请重新开始登录。',
+		invalidCode: '验证码不正确，剩余尝试次数：{remaining}。',
+		tooMany: '错误次数过多，请重新开始登录。',
+		expired: '此验证步骤已过期，请重新开始登录。',
+		cancel: '取消并重新开始',
+		passkeyTitle: '使用通行密钥确认',
+		passkeyHeading: '使用通行密钥确认您的身份',
+		passkeyButton: '使用通行密钥验证',
+		passkeySwitchTotp: '改用身份验证器应用',
+		signals: {
+			attacker_list: '曾出现可疑密码尝试记录的地址',
+			tor: '隐私网络 (Tor)',
+			vpn: '商业 VPN 网络',
+			hosting: '托管或云网络',
+			country: '不符合本项目地区规则的国家/地区',
+			new_country: '近期未曾登录过的国家/地区',
+			new_device: '近期未曾登录过的浏览器或设备'
+		}
 	}
 };

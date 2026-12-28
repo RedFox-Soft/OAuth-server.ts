@@ -1,4 +1,5 @@
 import { hostOfRequest } from 'lib/consts/request_host.js';
+import { callerAddressOf } from 'lib/helpers/caller_address.js';
 import { issuerFor } from 'lib/configs/issuer.js';
 import { Elysia, t, ValidationError } from 'elysia';
 
@@ -262,12 +263,15 @@ export const authGet = new Elysia()
 				hostOfRequest(request)
 			);
 
+			const caller = callerAddressOf(request);
 			const oidc = new OIDCContext({
 				params: query,
 				route,
 				bucket,
 				cookie,
-				headers: languageHeaders(request)
+				headers: languageHeaders(request),
+				callerAddress: caller.from === 'unattributed' ? null : caller.address,
+				userAgent: request.headers.get('user-agent')
 			});
 
 			return await authorizationActionHandler(oidc);
@@ -300,12 +304,15 @@ export const authPost = new Elysia()
 				hostOfRequest(request)
 			);
 
+			const caller = callerAddressOf(request);
 			const oidc = new OIDCContext({
 				params: body,
 				route,
 				bucket,
 				cookie,
-				headers: languageHeaders(request)
+				headers: languageHeaders(request),
+				callerAddress: caller.from === 'unattributed' ? null : caller.address,
+				userAgent: request.headers.get('user-agent')
 			});
 
 			return await authorizationActionHandler(oidc);

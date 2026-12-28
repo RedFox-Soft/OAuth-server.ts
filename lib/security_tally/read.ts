@@ -29,6 +29,7 @@ export interface SecurityDayPoint {
 	day: string;
 	localAttacks: number;
 	listedAttempts: number;
+	listedStepUp: number;
 	listedRefused: number;
 	networkTor: number;
 	networkVpn: number;
@@ -37,13 +38,18 @@ export interface SecurityDayPoint {
 	proxyFactsReauth: number;
 	newSignInAlerts: number;
 	notMeClicks: number;
+	adaptiveCounted: number;
+	adaptiveChallenged: number;
+	adaptivePassed: number;
+	adaptiveFailed: number;
 }
 
 export interface ProjectSecurityRow {
 	projectId: string;
 	name: string;
 	reserved: 'administrators' | 'default' | null;
-	passwordGuessingMode: 'nothing' | 'count' | 'refuse';
+	passwordGuessingMode: 'nothing' | 'count' | 'step_up' | 'refuse';
+	adaptiveMfaMode: 'off' | 'count' | 'step_up';
 	totals: SecurityCounters;
 }
 
@@ -52,6 +58,7 @@ export interface SecurityNudge {
 	severity: 'info' | 'warning';
 	kind:
 		| 'observation_with_hits'
+		| 'adaptive_observation_with_hits'
 		| 'layer_off'
 		| 'layer_unhealthy'
 		| 'caller_address_unconfigured';
@@ -73,6 +80,7 @@ export interface FoxTrustLayerStatus {
 		builtAt: string | null;
 		entries: number | null;
 		projectsCounting: number;
+		projectsSteppingUp: number;
 		projectsRefusing: number;
 	};
 	networkFacts: {
@@ -112,7 +120,8 @@ export interface ProjectSecurityResponse {
 	days: SecurityWindow;
 	from: string;
 	to: string;
-	passwordGuessingMode: 'nothing' | 'count' | 'refuse';
+	passwordGuessingMode: 'nothing' | 'count' | 'step_up' | 'refuse';
+	adaptiveMfaMode: 'off' | 'count' | 'step_up';
 	refuseAvailable: boolean;
 	totals: SecurityCounters;
 	daily: SecurityDayPoint[];
@@ -135,6 +144,7 @@ function zeroDayPoint(day: string): SecurityDayPoint {
 		day,
 		localAttacks: 0,
 		listedAttempts: 0,
+		listedStepUp: 0,
 		listedRefused: 0,
 		networkTor: 0,
 		networkVpn: 0,
@@ -142,7 +152,11 @@ function zeroDayPoint(day: string): SecurityDayPoint {
 		proxyFactsRefused: 0,
 		proxyFactsReauth: 0,
 		newSignInAlerts: 0,
-		notMeClicks: 0
+		notMeClicks: 0,
+		adaptiveCounted: 0,
+		adaptiveChallenged: 0,
+		adaptivePassed: 0,
+		adaptiveFailed: 0
 	};
 }
 
@@ -152,6 +166,7 @@ function addToDayPoint(
 ): void {
 	point.localAttacks += localAttacksOf(source);
 	point.listedAttempts += source.listedAttempts;
+	point.listedStepUp += source.listedStepUp;
 	point.listedRefused += source.listedRefused;
 	point.networkTor += source.networkTor;
 	point.networkVpn += source.networkVpn;
@@ -160,10 +175,20 @@ function addToDayPoint(
 	point.proxyFactsReauth += source.proxyFactsReauth;
 	point.newSignInAlerts += source.newSignInAlerts;
 	point.notMeClicks += source.notMeClicks;
+	point.adaptiveCounted += source.adaptiveCounted;
+	point.adaptiveChallenged += source.adaptiveChallenged;
+	point.adaptivePassed += source.adaptivePassed;
+	point.adaptiveFailed += source.adaptiveFailed;
 }
 
-function modeOf(bucket: UserBucket): 'nothing' | 'count' | 'refuse' {
+function modeOf(
+	bucket: UserBucket
+): 'nothing' | 'count' | 'step_up' | 'refuse' {
 	return bucket.passwordGuessing?.mode ?? 'count';
+}
+
+function adaptiveModeOf(bucket: UserBucket): 'off' | 'count' | 'step_up' {
+	return bucket.adaptiveMfa?.mode ?? 'off';
 }
 
 function rowWeight(row: ProjectSecurityRow): number {
@@ -197,20 +222,34 @@ async function loadScopeBuckets(
 	return byDay;
 }
 
-function observationNudgeFor(
+function observationNudgesFor(
 	bucket: UserBucket,
-	listedAttempts: number
-): SecurityNudge | null {
-	if (modeOf(bucket) !== 'count' || listedAttempts <= 0) return null;
-	return {
-		id: `count-mode:${bucket._id}`,
-		severity: 'info',
-		kind: 'observation_with_hits',
-		message: `${bucket.name} is in observation mode and recorded ${String(listedAttempts)} password sign-in${listedAttempts === 1 ? '' : 's'} from addresses on FoxTrust's attacker list.`,
-		projectId: bucket._id,
-		target: 'project_sign_in',
-		count: listedAttempts
-	};
+	totals: SecurityCounters
+): SecurityNudge[] {
+	const found: SecurityNudge[] = [];
+	if (modeOf(bucket) === 'count' && totals.listedAttempts > 0) {
+		found.push({
+			id: `count-mode:${bucket._id}`,
+			severity: 'info',
+			kind: 'observation_with_hits',
+			message: `${bucket.name} is in observation mode and recorded ${String(totals.listedAttempts)} password sign-in${totals.listedAttempts === 1 ? '' : 's'} from addresses on FoxTrust's attacker list.`,
+			projectId: bucket._id,
+			target: 'project_sign_in',
+			count: totals.listedAttempts
+		});
+	}
+	if (adaptiveModeOf(bucket) === 'count' && totals.adaptiveCounted > 0) {
+		found.push({
+			id: `adaptive-count-mode:${bucket._id}`,
+			severity: 'info',
+			kind: 'adaptive_observation_with_hits',
+			message: `${bucket.name} is observing Adaptive MFA and saw ${String(totals.adaptiveCounted)} sign-in${totals.adaptiveCounted === 1 ? '' : 's'} that would have been challenged.`,
+			projectId: bucket._id,
+			target: 'project_sign_in',
+			count: totals.adaptiveCounted
+		});
+	}
+	return found;
 }
 
 async function foxTrustStatusOf(
@@ -245,6 +284,8 @@ async function foxTrustStatusOf(
 			builtAt: list.held?.builtAt ?? null,
 			entries: list.held?.entries ?? null,
 			projectsCounting: using.length,
+			projectsSteppingUp: using.filter((bucket) => modeOf(bucket) === 'step_up')
+				.length,
 			projectsRefusing: using.filter((bucket) => modeOf(bucket) === 'refuse')
 				.length
 		},
@@ -407,10 +448,10 @@ export async function readSecurityOverview(
 			name: bucket.name,
 			reserved: reservedOf(bucket._id),
 			passwordGuessingMode: modeOf(bucket),
+			adaptiveMfaMode: adaptiveModeOf(bucket),
 			totals: projectTotals
 		});
-		const nudge = observationNudgeFor(bucket, projectTotals.listedAttempts);
-		if (nudge) nudges.push(nudge);
+		nudges.push(...observationNudgesFor(bucket, projectTotals));
 	}
 
 	projects.sort(
@@ -470,7 +511,6 @@ export async function readProjectSecurity(
 		const point = dailyByDay.get(day);
 		if (point) addToDayPoint(point, dayCounters);
 	}
-	const nudge = observationNudgeFor(bucket, totals.listedAttempts);
 	return {
 		projectId: bucket._id,
 		name: bucket.name,
@@ -478,9 +518,10 @@ export async function readProjectSecurity(
 		from: dayList[0] ?? securityDayOf(at),
 		to: dayList[dayList.length - 1] ?? securityDayOf(at),
 		passwordGuessingMode: modeOf(bucket),
+		adaptiveMfaMode: adaptiveModeOf(bucket),
 		refuseAvailable: bucket._id !== ADMIN_BUCKET_ID,
 		totals,
 		daily: dayList.map((day) => dailyByDay.get(day) ?? zeroDayPoint(day)),
-		nudges: nudge ? [nudge] : []
+		nudges: observationNudgesFor(bucket, totals)
 	};
 }

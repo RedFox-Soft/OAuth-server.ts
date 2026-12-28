@@ -29,6 +29,10 @@ import {
 	CREATE_PROMPT,
 	CREATE_PROMPT_REASON
 } from '../../../consts/prompt_create.ts';
+import { configuration } from '../../../configs/application.ts';
+import { getBucketStore } from '../../../adapters/index.js';
+import { evaluateAdaptiveMfa } from '../../../adaptive_mfa/evaluate.js';
+import { noteSecurityAdaptiveCounted } from '../../../security_tally/counters.js';
 
 /*
  * The context the checks below judge: what the session reached, except in a device flow, whose tokens go to a device
@@ -367,8 +371,13 @@ class LoginPromt extends Prompt {
 			 */
 			error: 'unmet_authentication_requirements',
 			check: (oidc) =>
-				codeRequiredAndMissing(oidc.client, judgedAcr(oidc)) ||
-				proxyAsksForCode(oidc.client, oidc.params.acr_values, judgedAcr(oidc)),
+				codeRequiredAndMissing(oidc.client, judgedAcr(oidc), oidc.amr) ||
+				proxyAsksForCode(
+					oidc.client,
+					oidc.params.acr_values,
+					judgedAcr(oidc),
+					oidc.amr
+				),
 			details: () => ({ requireCode: true })
 		},
 		{
@@ -388,6 +397,49 @@ class LoginPromt extends Prompt {
 				requireCode: true,
 				api: requiringApi(oidc, (signIn) => signIn.code)
 			})
+		},
+		{
+			reason: 'adaptive_step_up',
+			description:
+				'additional verification is required for this sign-in context',
+			error: 'interaction_required',
+			/*
+			 * Adaptive MFA check on weak existing SSO sessions (specs/155 US3):
+			 * - Skips when there is no account or when `oidc.result?.login` already exists (prevents loops).
+			 * - Skips federated sessions (upstream IdP owns risk) and sessions already meeting `multi_factor`
+			 *   (including full phishing-resistant passkeys).
+			 * - Dry-run `'count'` records telemetry without prompting; `'step_up'` returns `true`.
+			 */
+			check: async (oidc) => {
+				if (!oidc.entities.Account) return false;
+				if (oidc.result?.login) return false;
+				const sessionAcr = judgedAcr(oidc);
+				if (
+					oidc.session.payload.upstream !== undefined ||
+					sessionAcr === configuration.acrMap.federated
+				) {
+					return false;
+				}
+				if (meets(sessionAcr, 'multi_factor')) return false;
+				const bucket = await getBucketStore().find(oidc.signInBucket._id);
+				if (!bucket) return false;
+				const decision = await evaluateAdaptiveMfa({
+					bucket,
+					accountId: oidc.entities.Account.accountId,
+					callerAddress: oidc.callerAddress,
+					userAgent: oidc.userAgent,
+					fromSsoSession: true
+				});
+				if (decision.action === 'count') {
+					noteSecurityAdaptiveCounted(bucket._id, decision.signals);
+					return false;
+				}
+				if (decision.action === 'step_up') {
+					return true;
+				}
+				return false;
+			},
+			details: () => ({ adaptiveStepUp: true })
 		}
 	];
 }

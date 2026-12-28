@@ -340,7 +340,14 @@ Each rule is the part that is easy to break. Read the named page before changing
   refuses nobody. It is asked only at the password door, only about `callerAddressOf`'s address, never a trusted
   proxy's, a Cloudflare edge's or an unattributed one; a refusal it causes is never a `noteAttack`, never reaches the
   per-email throttle, and leaves the address only on the refused person's own page. The administrators' project
-  cannot refuse. → `shared-attacker-list.md`
+  cannot refuse (hard `refuse` is 422), while post-password `step_up` is allowed with a lockout guard. → `shared-attacker-list.md`
+- **Adaptive MFA (risk-based step-up)** — `lib/adaptive_mfa/` evaluates explicit factual signals only (`attacker_list`,
+  `tor`, `vpn`, `hosting`, `country`, `new_country`, `new_device`), never an opaque risk score. Runs strictly **after**
+  password proof (and **before** the existing `user.totp` branch inside `afterKnowledge`) and on weak existing SSO sessions
+  at `/auth` (`adaptive_step_up`, `prompt=none` → `interaction_required`). Federated sign-ins and full phishing-resistant
+  passkeys are never challenged; unavailable/stale FoxTrust feeds fail open. `EmailOtpChallenge` is `byAccount`-owned,
+  stores only SHA-256 `codeHash` (10-min TTL, max 5 attempts, 60s cooldown, max 3 resends), reports `amr` containing
+  `'email'`, and never satisfies `phishing_resistant` or explicit `signIn.requireCode`. → `adaptive-mfa.md`
 - **Interaction screens** — a page is either the antd shell (inside an interaction) or plain and
   self-contained (opened from an email, no script); which one is not a style choice. Every word on them
   lives in `lib/i18n/texts/`, in all three languages in the same change, and a value inserted into a

@@ -23,7 +23,7 @@ import { useSignInSave } from './useSignInSave.js';
  * would mix with unrelated changes. Never shows an address from the list; "Your address now" is the reader's own.
  */
 
-type Mode = 'nothing' | 'count' | 'refuse';
+type Mode = 'nothing' | 'count' | 'step_up' | 'refuse';
 type ListWord =
 	'off' | 'not-yet' | 'current' | 'out-of-date' | 'unknown-format';
 
@@ -41,6 +41,7 @@ interface GuessingView {
 	counts: {
 		listedAttempts: number;
 		listedRightPassword: number;
+		stepUp: number;
 		refused: number;
 	};
 	refuseAvailable: boolean;
@@ -58,6 +59,12 @@ const MODES: { value: Mode; label: string; effect: string }[] = [
 		label: 'Count only',
 		effect:
 			'Nothing changes for anyone. The numbers below show how often listed addresses sign in here, so you can decide.'
+	},
+	{
+		value: 'step_up',
+		label: 'Step up',
+		effect:
+			'Asks for extra verification (passkey, authenticator app, or Email OTP) after a valid password from a listed address instead of locking out shared networks. Wrong passwords remain throttled.'
 	},
 	{
 		value: 'refuse',
@@ -233,6 +240,11 @@ export function PasswordGuessingCard({
 							key: 'right',
 							label: 'Of those, with the right password',
 							children: view.counts.listedRightPassword
+						},
+						{
+							key: 'stepUp',
+							label: 'Asked for extra verification (step-up)',
+							children: view.counts.stepUp
 						},
 						{
 							key: 'refused',

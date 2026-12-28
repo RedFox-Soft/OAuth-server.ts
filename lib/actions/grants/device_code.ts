@@ -142,7 +142,13 @@ export const handler = async function deviceCodeHandler(
 	if (passkeyRequiredAndMissing(oidc.client, reachedAcr(code.payload))) {
 		throw new InvalidGrant(REQUIRE_PASSKEY_DESCRIPTION);
 	}
-	if (codeRequiredAndMissing(oidc.client, reachedAcr(code.payload))) {
+	if (
+		codeRequiredAndMissing(
+			oidc.client,
+			reachedAcr(code.payload),
+			code.payload.amr
+		)
+	) {
 		throw new InvalidGrant(REQUIRE_CODE_DESCRIPTION);
 	}
 
