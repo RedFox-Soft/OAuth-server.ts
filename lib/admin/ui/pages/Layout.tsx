@@ -16,9 +16,12 @@ import {
 import { useNavigate, useRoute } from '../frame/router.js';
 import { request } from '../frame/request.js';
 import { meCan, useMe } from '../frame/me.js';
+import { ProjectProvider } from '../frame/project.js';
+import { projectNavKeyForRoute } from '../frame/projectNav.js';
 import { sectionHref, type PageKey, type Section } from '../frame/routes.js';
 import { InstanceOnly, NotFound } from '../frame/states.js';
 import { BucketDetail, type BucketTab } from './BucketDetail.js';
+import { ProjectSidebar } from './ProjectSidebar.js';
 import { AdminGroupPage } from './groups/AdminGroupPage.js';
 import { UserPage, type UserTab } from './users/UserPage.js';
 import { ProviderPage } from './providers/ProviderPage.js';
@@ -460,24 +463,46 @@ export function Layout() {
 			? [resolved.route.section]
 			: [];
 
-	return (
+	const activeProjectId =
+		resolved.kind === 'page' &&
+		resolved.route.section === 'projects' &&
+		typeof resolved.route.params.project === 'string'
+			? resolved.route.params.project
+			: null;
+	const activeProjectNav =
+		activeProjectId && resolved.kind === 'page'
+			? projectNavKeyForRoute(resolved.route.key)
+			: null;
+
+	const frame = (
 		<AntLayout style={{ minHeight: '100vh' }}>
 			<Sider
+				width={240}
 				breakpoint="lg"
 				collapsedWidth={0}
 			>
-				<div style={{ color: '#fff', padding: 16, fontWeight: 600 }}>
-					OAuth Admin
-				</div>
-				{/* A fixed id: the generated one differs between the server render and the hydrate under test. */}
-				<Menu
-					id="console-menu"
-					theme="dark"
-					mode="inline"
-					selectedKeys={selected}
-					items={items}
-					onClick={({ key }) => void navigate(sectionHref(key as Section))}
-				/>
+				{activeProjectId && activeProjectNav && resolved.kind === 'page' ? (
+					<ProjectSidebar
+						projectId={activeProjectId}
+						routeKey={resolved.route.key}
+						selectedKey={activeProjectNav}
+					/>
+				) : (
+					<>
+						<div style={{ color: '#fff', padding: 16, fontWeight: 600 }}>
+							OAuth Admin
+						</div>
+						{/* A fixed id: the generated one differs between the server render and the hydrate under test. */}
+						<Menu
+							id="console-menu"
+							theme="dark"
+							mode="inline"
+							selectedKeys={selected}
+							items={items}
+							onClick={({ key }) => void navigate(sectionHref(key as Section))}
+						/>
+					</>
+				)}
 			</Sider>
 			<AntLayout>
 				<Header
@@ -554,5 +579,17 @@ export function Layout() {
 				</Content>
 			</AntLayout>
 		</AntLayout>
+	);
+
+	return activeProjectId && activeProjectNav ? (
+		<ProjectProvider
+			key={activeProjectId}
+			bucketId={activeProjectId}
+			pathname={location.pathname}
+		>
+			{frame}
+		</ProjectProvider>
+	) : (
+		frame
 	);
 }

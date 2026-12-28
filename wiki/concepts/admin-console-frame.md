@@ -64,9 +64,17 @@ because the value travels through the provider in the `admin_oauth` cookie: once
 stores it (`startSignIn` in `login.ts`) and again when the callback redirects to it (`/admin/callback` in `login.ts`).
 
 **A team switch keeps the section.** The switcher re-reads `/admin/api/me` and replaces the address
-with the current section's list. The page subtree is keyed by `activeTeamId` (`pages/Layout.tsx:346`), so
+with the current section's list. The page subtree is keyed by `activeTeamId` (`pages/Layout.tsx`), so
 every list remounts. An entity page gives way to its list, because the entity may belong to the team just
 left.
+
+**Two-mode sidebar (`Layout.tsx`).** Outside a project, `#console-menu` shows the global sections
+(`Projects`, `Teams`, `Audit`, `Usage`, `Agent access`, and super-admin `Instance`). On any route with
+`section === 'projects'` and a `:project` parameter (never `usage.bucket`, whose section is `usage`),
+`Layout.tsx` wraps the frame in `ProjectProvider` (`lib/admin/ui/frame/project.tsx`) keyed by project id and
+switches `#console-menu` to `ProjectSidebar` (`lib/admin/ui/pages/ProjectSidebar.tsx`). Both the sidebar and
+`BucketDetail` share the same project read and summary through `useProject()`, and the highlighted key comes
+from `menuKeyForRoute` (`lib/admin/ui/frame/projectNav.ts`).
 
 `/admin/api/me` and the shell's `window.PROPS.me` carry the same edge view, built by `meView`
 (`lib/admin/me_view.ts:19-30`): `projectId`, `memberships[].teamId` and `activeTeamId`. The `AdminContext`

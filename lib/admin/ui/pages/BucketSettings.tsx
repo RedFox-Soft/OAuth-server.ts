@@ -619,6 +619,33 @@ export function BucketSettings({
 				</Flex>
 			</Card>
 
+			{can.edit && bucket.reserved !== 'administrators' && (
+				<Card title="Import & migrations">
+					<Flex
+						justify="space-between"
+						align="center"
+						wrap
+						gap={12}
+					>
+						<div>
+							<Typography.Text>
+								Import users, applications, APIs, groups, and temporary
+								verification keys from Keycloak, Auth0, AWS Cognito, Clerk,
+								Firebase Auth, CSV, or another FoxAuth project with dry-run
+								review and GO/NO-GO checks.
+							</Typography.Text>
+						</div>
+						<Button
+							onClick={() =>
+								void navigate(bucketHref(bucket._id, 'migrations'))
+							}
+						>
+							Open Migrations
+						</Button>
+					</Flex>
+				</Card>
+			)}
+
 			{!fixed && (can.changeAddress || addressReason || can.delete) && (
 				<Card
 					title="Danger zone"

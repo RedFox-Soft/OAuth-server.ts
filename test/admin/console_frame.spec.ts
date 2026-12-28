@@ -3,6 +3,7 @@ import bootstrap from '../test_helper.ts';
 import { elysia } from 'lib/index.ts';
 import { ADMIN_SESSION_COOKIE } from 'lib/admin/consts.ts';
 import { ROUTES, resolveAddress } from 'lib/admin/ui/frame/routes.ts';
+import { menuKeyForRoute } from 'lib/admin/ui/frame/projectNav.ts';
 import { ACTIONS } from 'lib/admin/ui/frame/actions.ts';
 import { sessionFor } from '../admin_session.ts';
 import { createAdministrator } from '../administrators.ts';
@@ -62,7 +63,7 @@ describe('console frame', () => {
 			});
 			expect({ path, section: highlighted(html) }).toEqual({
 				path,
-				section: route.section ?? undefined
+				section: menuKeyForRoute(route)
 			});
 		}
 	});

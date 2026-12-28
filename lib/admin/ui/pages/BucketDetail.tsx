@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Badge, Tag, Typography, Alert, Skeleton } from 'antd';
-import { PageHeader } from '../frame/PageHeader.js';
+import { useEffect, useState } from 'react';
+import { Button, Tag, Typography, Alert, Skeleton } from 'antd';
+import { CompassOutlined } from '@ant-design/icons';
+import { PageHeader, type Crumb } from '../frame/PageHeader.js';
 import { LoadFailed, NoAccess } from '../frame/states.js';
 import { bucketHref } from '../frame/routes.js';
 import { request } from '../frame/request.js';
 import { useFeedback } from '../frame/feedback.js';
 import { useNavigate } from '../frame/router.js';
 import { bucketCan, type BucketCan } from '../frame/can.js';
+import { useProject } from '../frame/project.js';
 import { reservedOf } from '../../consts.js';
 import { useMe } from '../frame/me.js';
 import { BucketOverview } from './BucketOverview.js';
@@ -14,7 +16,6 @@ import { Clients } from './Clients.js';
 import { BehindProxyTable } from './behind-proxy/BehindProxyTable.js';
 import { Resources } from './Resources.js';
 import { BucketSettings } from './BucketSettings.js';
-import type { BucketSummary, BucketView } from './bucketView.js';
 import { FederationPanel } from './FederationPanel.js';
 import { BucketKeysPanel } from './BucketKeysPanel.js';
 import { BucketActivityPanel } from './BucketActivityPanel.js';
@@ -127,10 +128,16 @@ export function BucketDetail({
 	const base = `/admin/api/projects/${encodeURIComponent(bucketId)}`;
 	const feedback = useFeedback();
 	const navigate = useNavigate();
-	const [bucket, setBucket] = useState<BucketView | null>(null);
-	// The status a failed read answered, so a missing or foreign bucket is told apart from a fault.
-	const [loadStatus, setLoadStatus] = useState<number | null>(null);
-	const [loadMessage, setLoadMessage] = useState<string | null>(null);
+	const {
+		bucket,
+		summary,
+		summaryFailed,
+		groupNames,
+		loading,
+		loadStatus,
+		loadMessage,
+		reload
+	} = useProject();
 	const [connections, setConnections] = useState<ConnectionView[]>([]);
 	/*
 	 * The two panels below each fetch their own list, and each changes what the other shows: a connection
@@ -139,60 +146,28 @@ export function BucketDetail({
 	 */
 	const [federationKey, setFederationKey] = useState(0);
 	const [provisioningKey, setProvisioningKey] = useState(0);
-	// The counts the Overview, the header's held tag and the delete dialog read (specs/081).
-	const [summary, setSummary] = useState<BucketSummary | null>(null);
-	const [summaryFailed, setSummaryFailed] = useState(false);
-	// Group names for the header and Settings; a group the caller is not in is named generically.
-	const [groupNames, setGroupNames] = useState<Map<string, string>>(new Map());
 	const { me } = useMe();
-	const [loading, setLoading] = useState(true);
 
-	// Every state write follows an await, so the mount effect calls this without setting `loading` first.
-	const fetchBucket = useCallback(async () => {
-		try {
-			/*
-			 * Together, so the plan is known when the bucket is: a panel that opens a create form from the address
-			 * waits for the plan (`planKnown` below), and waiting for a second round trip would be felt on every visit.
-			 */
-			const [b, s, scope] = await Promise.all([
-				request<BucketView>('GET', base),
-				request<BucketSummary>('GET', `${base}/summary`),
-				request<{ available: { id: string; name: string }[] }>(
-					'GET',
-					'/admin/api/scope'
-				)
-			]);
-			if (!b.ok) {
-				setLoadStatus(b.status);
-				setLoadMessage(b.error.message);
-				return;
-			}
-			setLoadStatus(null);
-			setBucket(b.data);
-			setSummary(s.ok ? s.data : null);
-			setSummaryFailed(!s.ok);
-			if (scope.ok) {
-				setGroupNames(new Map(scope.data.available.map((g) => [g.id, g.name])));
-			}
-			// The groups area names each group's connection; the panel that lists them is not mounted beside it.
-			if (tab === 'userGroups') {
-				const c = await request<ConnectionView[]>(
-					'GET',
-					`${base}/provisioning-connections`
-				);
-				if (c.ok) setConnections(c.data);
-				else feedback.failed(c);
-			}
-		} finally {
-			setLoading(false);
-		}
-	}, [base, tab, feedback]);
-	function load() {
-		return fetchBucket();
-	}
+	// The groups area names each group's connection; the panel that lists them is not mounted beside it.
 	useEffect(() => {
-		void fetchBucket();
-	}, [fetchBucket]);
+		if (tab !== 'userGroups') return;
+		let live = true;
+		void request<ConnectionView[]>(
+			'GET',
+			`${base}/provisioning-connections`
+		).then((c) => {
+			if (!live) return;
+			if (c.ok) setConnections(c.data);
+			else feedback.failed(c);
+		});
+		return () => {
+			live = false;
+		};
+	}, [base, tab, feedback]);
+
+	function load() {
+		return reload();
+	}
 
 	const can = bucketCan(bucket);
 	/*
@@ -213,32 +188,7 @@ export function BucketDetail({
 	}
 
 	const shownTab = tab;
-	const held = summary !== null && summary.held > 0;
 	const special = bucket ? reservedOf(bucket._id) : null;
-	const tabs = TABS.filter(
-		(t) =>
-			tabAllowed(t.key, granted) &&
-			(t.key !== 'migrations' || special !== 'administrators')
-	).map((t) => ({
-		key: t.key,
-		/*
-		 * A held directory is marked on the tab that holds it (specs/084 US6), so it is seen from every area of
-		 * the bucket, not only from the Overview.
-		 */
-		label:
-			t.key === 'provisioning' && held ? (
-				<Badge
-					dot
-					offset={[6, 0]}
-					aria-label="Provisioning, a connection is held"
-				>
-					{t.label}
-				</Badge>
-			) : (
-				t.label
-			),
-		href: bucketHref(bucketId, t.segment)
-	}));
 	const groupName = bucket
 		? (groupNames.get(bucket.ownerTeamId) ?? 'a team you are not in')
 		: '';
@@ -262,14 +212,32 @@ export function BucketDetail({
 	const planKnown =
 		me?.superAdmin === true || summary !== null || summaryFailed;
 
+	const crumbs: Crumb[] =
+		shownTab === 'overview'
+			? [
+					{ label: 'Projects', href: '/admin/projects' },
+					{ label: bucket?.name ?? '…' }
+				]
+			: shownTab === 'migrations'
+				? [
+						{ label: 'Projects', href: '/admin/projects' },
+						{ label: bucket?.name ?? '…', href: bucketHref(bucketId) },
+						{ label: 'Settings', href: bucketHref(bucketId, 'settings') },
+						{ label: 'Migrations' }
+					]
+				: [
+						{ label: 'Projects', href: '/admin/projects' },
+						{ label: bucket?.name ?? '…', href: bucketHref(bucketId) },
+						{ label: shownTabLabel }
+					];
+
 	return (
 		<>
 			<PageHeader
-				crumbs={[
-					{ label: 'Projects', href: '/admin/projects' },
-					{ label: bucket?.name ?? '…' }
-				]}
-				title={bucket?.name ?? '…'}
+				crumbs={crumbs}
+				title={
+					shownTab === 'guide' ? 'What do you need?' : (bucket?.name ?? '…')
+				}
 				tags={
 					<>
 						{special === 'default' && <Tag>Default</Tag>}
@@ -283,6 +251,16 @@ export function BucketDetail({
 							<Tag color="red">Deprovisioning held</Tag>
 						)}
 					</>
+				}
+				actions={
+					shownTab !== 'guide' && bucket && !tabRefused ? (
+						<Button
+							icon={<CompassOutlined />}
+							onClick={() => void navigate(bucketHref(bucketId, 'guide'))}
+						>
+							What do you need?
+						</Button>
+					) : undefined
 				}
 				meta={
 					bucket ? (
@@ -302,8 +280,6 @@ export function BucketDetail({
 						? "The instance's own project, served at the server's root. Only super administrators manage its applications. It cannot be moved, re-addressed or deleted."
 						: undefined
 				}
-				tabs={tabs}
-				activeTab={shownTab}
 			/>
 			{loading && !bucket && <Skeleton active />}
 			{bucket?.deletion && (

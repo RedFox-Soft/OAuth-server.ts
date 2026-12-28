@@ -130,6 +130,30 @@ export function BucketOverview({
 			live = false;
 		};
 	}, [bucket._id]);
+	const [activeMigrations, setActiveMigrations] = useState<
+		{ id: string; status: string }[]
+	>([]);
+	useEffect(() => {
+		if (special || !can.edit || bucket.deletion) return;
+		let live = true;
+		void request<{ jobs: { id: string; status: string }[] }>(
+			'GET',
+			`/admin/api/projects/${encodeURIComponent(bucket._id)}/migrations?limit=10`
+		).then((r) => {
+			if (!live || !r.ok) return;
+			const open = r.data.jobs.filter(
+				(j) =>
+					j.status === 'planned' ||
+					j.status === 'running' ||
+					j.status === 'completed_with_errors' ||
+					j.status === 'failed'
+			);
+			setActiveMigrations(open);
+		});
+		return () => {
+			live = false;
+		};
+	}, [bucket._id, special, can.edit, bucket.deletion]);
 	const heldId = connections.find((c) => c.hold)?.id ?? null;
 	const expiring = connections.filter(
 		(c) =>
@@ -306,6 +330,26 @@ export function BucketOverview({
 			)
 		});
 	}
+	if (!special && can.edit && !bucket.deletion && activeMigrations.length > 0) {
+		const hasProblem = activeMigrations.some(
+			(j) => j.status === 'failed' || j.status === 'completed_with_errors'
+		);
+		attention.push({
+			key: 'migrations',
+			type: hasProblem ? 'warning' : 'info',
+			title: hasProblem
+				? `${plural(activeMigrations.length, 'migration job needs', 'migration jobs need')} attention.`
+				: `${plural(activeMigrations.length, 'migration is', 'migrations are')} in progress or planned.`,
+			action: (
+				<Button
+					size="small"
+					onClick={() => void navigate(bucketHref(bucket._id, 'migrations'))}
+				>
+					Open Migrations
+				</Button>
+			)
+		});
+	}
 
 	const copyable = (value: string | null | undefined) =>
 		value ? (
@@ -381,6 +425,7 @@ export function BucketOverview({
 				can.edit &&
 				!bucket.deletion &&
 				applications === 0 &&
+				activeMigrations.length === 0 &&
 				(summary === null || summary.users === 0) && (
 					<Alert
 						type="info"

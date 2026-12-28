@@ -16,13 +16,22 @@ is stored as an administrator group (`Group`), and a project's group of end user
 `/admin/buckets/…` addresses redirect) and the API's `/admin/api/projects/…`.
 
 Phase 2 of the console redesign (spec 081). A project opens on an **Overview** and keeps its own properties
-on a **Settings** tab, with the two acts that break things at its foot. The tabs, in order
-(`lib/admin/ui/pages/BucketDetail.tsx:59-75`): Overview, Applications, APIs, Users, Groups, Sign-in,
-Identity providers, Provisioning, Signing keys, Activity, Settings — each its own address, the bare
-`/admin/projects/:id` being the Overview (`lib/admin/ui/frame/routes.ts:77-82`). The Groups tab was called
-User groups, at `/admin/buckets/:id/user-groups`, until spec 100. The administrators' project lives on the
-Administrators page since spec 083, and sign-in policy is the Sign-in tab, not a dialog
-([[project-sign-in-policy]]). The Users tab and each person's page are
+on a **Settings** tab, with the two acts that break things at its foot. Since the contextual project sidebar
+replaced the 15 horizontal tabs on `BucketDetail`, every project route (`/admin/projects/:id/*`, including
+entity sub-pages) renders a grouped left sidebar (`lib/admin/ui/frame/projectNav.ts`,
+`lib/admin/ui/pages/ProjectSidebar.tsx`) with `← All projects`, a lazy-loaded Project Switcher, **Overview**,
+four groups (**Build**: Applications, APIs; **People & Sign-in**: Users, Groups, Sign-in; **Integrations**:
+Identity providers, Provisioning, Connected services, Outside servers; **Project**: Activity, Signing keys,
+Settings), and a visually separated **What do you need?** footer item (also linked from a button in
+`PageHeader.actions`). Feature-off integrations stay visible with muted `Off` labels (while held SCIM
+connections always show their red count badge), and **Migrations** moved out of the sidebar into a dedicated
+**Import & migrations** card on Settings plus a **Needs attention** alert on Overview when open/failed
+migration jobs exist (keeping `/admin/projects/:id/migrations` reachable and highlighted under Settings).
+Each route keeps its own address, the bare `/admin/projects/:id` being the Overview
+(`lib/admin/ui/frame/routes.ts:77-82`). The Groups area was called User groups, at
+`/admin/buckets/:id/user-groups`, until spec 100. The administrators' project lives on the Administrators page
+since spec 083, and sign-in policy is the Sign-in area, not a dialog
+([[project-sign-in-policy]]). The Users area and each person's page are
 [[project-users-workspace]] (spec 082). Since spec 084, Groups, Identity providers and Provisioning list
 and create only; each group, provider and connection has a page of its own
 ([[provider-connection-group-pages]]).
