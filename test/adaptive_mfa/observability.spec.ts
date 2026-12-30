@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test';
 import bootstrap from '../test_helper.js';
-import { getBucketStore } from 'lib/adapters/index.js';
+import { getBucketStore, getPersonActivityStore } from 'lib/adapters/index.js';
 import {
 	noteSecurityAdaptiveChallenged,
 	noteSecurityAdaptiveCounted,
@@ -14,6 +14,8 @@ import { AMR_FOR_METHOD, DISTINCTION_FOR_METHOD } from 'lib/consts/amr.js';
 import { takeAll } from 'lib/person_activity/buffer.js';
 import { noteSignedIn } from 'lib/person_activity/record.js';
 import { wordsOf } from 'lib/person_activity/words.js';
+import { signInWords } from 'lib/sign_in_alerts/alerts.js';
+import { ACCOUNT_TEXTS } from 'lib/i18n/texts/account/index.js';
 import { now } from 'lib/telemetry/clock.js';
 
 describe('adaptive MFA security tallies and activity timeline wording', () => {
@@ -128,5 +130,95 @@ describe('adaptive MFA security tallies and activity timeline wording', () => {
 		} finally {
 			ApplicationConfig['personActivity.enabled'] = prevEnabled;
 		}
+	});
+
+	it('renders failed/counted adaptive reasons, merges stored adaptive fields, and labels alert emails', async () => {
+		const at = now();
+		const failedWords = wordsOf(
+			{
+				_id: 'row-fail',
+				bucketId,
+				accountId: 'acc-merge',
+				day: at.toISOString().slice(0, 10),
+				kind: 'signIn',
+				outcome: 'refused',
+				reason: 'adaptive_step_up_failed',
+				place: {},
+				riskSignals: ['vpn'],
+				stepUpMethod: 'passkey',
+				count: 1,
+				firstAt: at,
+				lastAt: at,
+				expiresAt: at
+			},
+			{ place: 'Acme App', client: null, provider: null }
+		);
+		expect(failedWords.reason).toContain('Failed');
+		expect(failedWords.stepUpMethod).toBe('Passkey');
+
+		const countedWords = wordsOf(
+			{
+				_id: 'row-count',
+				bucketId,
+				accountId: 'acc-merge',
+				day: at.toISOString().slice(0, 10),
+				kind: 'signIn',
+				outcome: 'let_in',
+				reason: 'adaptive_step_up_counted',
+				place: {},
+				stepUpMethod: 'totp',
+				count: 1,
+				firstAt: at,
+				lastAt: at,
+				expiresAt: at
+			},
+			{ place: 'Acme App', client: null, provider: null }
+		);
+		expect(countedWords.reason).toContain('observation');
+		expect(countedWords.stepUpMethod).toBe('Authenticator app');
+
+		const store = getPersonActivityStore();
+		const rowBase = {
+			_id: 'row-adaptive-merge',
+			bucketId,
+			accountId: 'acc-merge',
+			day: at.toISOString().slice(0, 10),
+			kind: 'signIn' as const,
+			outcome: 'let_in' as const,
+			reason: 'adaptive_step_up_passed' as const,
+			place: {},
+			count: 1,
+			firstAt: at,
+			lastAt: at,
+			expiresAt: new Date(at.getTime() + 86_400_000)
+		};
+		await store.write([rowBase]);
+		await store.write([
+			{
+				...rowBase,
+				riskSignals: ['tor'],
+				stepUpMethod: 'email_otp'
+			}
+		]);
+		const listed = await store.listForPerson(bucketId, 'acc-merge', {
+			kind: 'signIn',
+			now: at,
+			limit: 10
+		});
+		expect(listed.rows[0]?.riskSignals).toEqual(['tor']);
+		expect(listed.rows[0]?.stepUpMethod).toBe('email_otp');
+
+		const bucket = await getBucketStore().find(bucketId);
+		if (!bucket) throw new Error('missing bucket');
+		const alertWords = await signInWords(
+			{
+				...rowBase,
+				reason: 'signed_in',
+				method: 'password_email_otp'
+			},
+			bucket,
+			'en'
+		);
+		expect(alertWords.method).toBe(ACCOUNT_TEXTS.en.methodPasswordEmailOtp);
 	});
 });

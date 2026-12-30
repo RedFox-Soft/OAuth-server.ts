@@ -2987,8 +2987,9 @@ export const ui = new Elysia()
 					resourceOf(interaction),
 					await addressedBucketOf(interaction)
 				);
-				// Lowered while this person was mid-flow: there is nothing left to enrol for.
-				if (!totpRequired) {
+				// Lowered while this person was mid-flow: there is nothing left to enrol for,
+				// unless adaptive MFA step-up (`fallback: 'totp_enroll'`) explicitly routed here.
+				if (!totpRequired && !interaction.payload.adaptiveStepUp) {
 					return Response.redirect(buildUILoginPath(uid), 303);
 				}
 			}

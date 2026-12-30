@@ -222,4 +222,48 @@ describe('Email OTP step-up factor and security invariants', () => {
 		).toBe(false);
 		expect(maskEmail('alice@example.com')).toBe('a***@example.com');
 	});
+
+	it('blocks verification when account is unverified/locked or attempts are already exhausted', async () => {
+		const blocked = await issueEmailOtpChallenge({
+			accountId: userId,
+			bucketId,
+			interactionUid: 'uid-blocked',
+			signals: ['tor']
+		});
+		await getUserStore(bucketId).update(userId, { verified: false });
+		try {
+			const res = await verifyEmailOtpChallenge({
+				id: blocked.id,
+				interactionUid: 'uid-blocked',
+				accountId: userId,
+				bucketId,
+				code: blocked.code
+			});
+			expect(res).toEqual({ ok: false, reason: 'account_blocked' });
+			expect(await emailOtpChallenges().find(blocked.id)).toBeUndefined();
+		} finally {
+			await getUserStore(bucketId).update(userId, { verified: true });
+		}
+
+		const exhausted = await issueEmailOtpChallenge({
+			accountId: userId,
+			bucketId,
+			interactionUid: 'uid-exhausted',
+			signals: ['vpn']
+		});
+		await emailOtpChallenges().upsert(
+			exhausted.id,
+			{ ...exhausted.record, attempts: EMAIL_OTP_MAX_ATTEMPTS },
+			600
+		);
+		const exhaustedRes = await verifyEmailOtpChallenge({
+			id: exhausted.id,
+			interactionUid: 'uid-exhausted',
+			accountId: userId,
+			bucketId,
+			code: exhausted.code
+		});
+		expect(exhaustedRes).toEqual({ ok: false, reason: 'too_many' });
+		expect(await emailOtpChallenges().find(exhausted.id)).toBeUndefined();
+	});
 });

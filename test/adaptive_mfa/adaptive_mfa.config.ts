@@ -12,6 +12,16 @@ export const ApplicationConfig = {
 	'networkFacts.enabled': true
 };
 
+export const clients = [
+	{
+		clientId: 'adaptive-app',
+		token_endpoint_auth_method: 'none',
+		grantTypes: ['authorization_code'],
+		responseTypes: ['code'],
+		redirectUris: ['http://e.ly/adaptive/callback']
+	}
+];
+
 export default {
 	config
 };

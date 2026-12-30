@@ -221,4 +221,17 @@ describe('a person reading their recent sign-ins', () => {
 			);
 		});
 	}
+
+	it('labels a sign-in completed with password and an email code accurately', async () => {
+		const { browser, accountId } = await signedIn();
+		await seed([
+			signInRow(accountId, minutesAgo(10), {
+				method: 'password_email_otp'
+			})
+		]);
+
+		const [item] = itemsOf((await openPage(browser)).html);
+
+		expect(item).toContain(T.methodPasswordEmailOtp);
+	});
 });

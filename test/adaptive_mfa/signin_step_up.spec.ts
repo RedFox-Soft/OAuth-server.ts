@@ -1,7 +1,15 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'bun:test';
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it
+} from 'bun:test';
 import bootstrap from '../test_helper.js';
 import {
 	getBucketStore,
+	getPasskeyStore,
 	getPersonActivityStore,
 	getUserStore
 } from 'lib/adapters/index.js';
@@ -16,12 +24,15 @@ import {
 	resetNetworkFactsForTests
 } from 'lib/network_facts/state.js';
 import { hashPassword } from 'lib/helpers/password.js';
+import { rpIdFor } from 'lib/passkeys/relying_party.js';
 import { resetSecurityTalliesForTests } from 'lib/security_tally/counters.js';
 import { now } from 'lib/telemetry/clock.js';
 import { resetPersonActivityForTests } from 'lib/person_activity/buffer.js';
 import { makePair } from 'lib/network_facts/facts.js';
 import { parseAddress } from 'lib/behind_proxy/net.js';
 import { buildMatcher } from 'lib/attacker_list/matcher.js';
+import { seedPasskey } from '../passkeys/helpers.ts';
+import { mailOn } from '../two_step_page/helpers.ts';
 
 describe('adaptive MFA factual risk evaluation', () => {
 	let bucketId: string;
@@ -295,6 +306,10 @@ describe('adaptive MFA factual risk evaluation', () => {
 		});
 	});
 
+	afterEach(async () => {
+		await mailOn(true);
+	});
+
 	it('selects verify_email for unverified accounts when Email OTP fallback is chosen', async () => {
 		const bucket = await getBucketStore().find(bucketId);
 		if (!bucket) throw new Error('missing bucket');
@@ -310,5 +325,189 @@ describe('adaptive MFA factual risk evaluation', () => {
 			{ _id: userId, verified: false, totp: undefined }
 		);
 		expect(chosen.kind).toBe('verify_email');
+	});
+
+	it('covers every chooseStepUpFactor ladder branch', async () => {
+		const bucket = await getBucketStore().find(bucketId);
+		if (!bucket) throw new Error('missing bucket');
+		const totp = {
+			secret: 'JBSWY3DPEHPK3PXP',
+			enrolledAt: new Date(),
+			lastStep: 0,
+			via: 'self' as const
+		};
+		const pk = await seedPasskey(bucketId, userId, { rpId: rpIdFor(bucket) });
+		try {
+			const passkeyNoTotp = await chooseStepUpFactor(
+				{
+					...bucket,
+					passkeyLogin: true,
+					adaptiveMfa: {
+						mode: 'step_up',
+						fallback: 'email_otp',
+						signals: { tor: true }
+					}
+				},
+				{ _id: userId, verified: true, totp: undefined }
+			);
+			expect(passkeyNoTotp).toEqual({ kind: 'passkey', hasTotp: false });
+
+			const passkeyWithTotp = await chooseStepUpFactor(
+				{
+					...bucket,
+					passkeyLogin: true,
+					adaptiveMfa: {
+						mode: 'step_up',
+						fallback: 'email_otp',
+						signals: { tor: true }
+					}
+				},
+				{ _id: userId, verified: true, totp }
+			);
+			expect(passkeyWithTotp).toEqual({ kind: 'passkey', hasTotp: true });
+		} finally {
+			await getPasskeyStore().remove(bucketId, userId, pk._id);
+		}
+
+		const totpOnly = await chooseStepUpFactor(
+			{
+				...bucket,
+				passkeyLogin: true,
+				adaptiveMfa: {
+					mode: 'step_up',
+					fallback: 'email_otp',
+					signals: { tor: true }
+				}
+			},
+			{ _id: userId, verified: true, totp }
+		);
+		expect(totpOnly).toEqual({ kind: 'totp' });
+
+		const enroll = await chooseStepUpFactor(
+			{
+				...bucket,
+				passkeyLogin: false,
+				adaptiveMfa: {
+					mode: 'step_up',
+					fallback: 'totp_enroll',
+					signals: { tor: true }
+				}
+			},
+			{ _id: userId, verified: true, totp: undefined }
+		);
+		expect(enroll).toEqual({ kind: 'totp_enroll' });
+
+		await mailOn(false);
+		const failOpen = await chooseStepUpFactor(
+			{
+				...bucket,
+				passkeyLogin: false,
+				adaptiveMfa: {
+					mode: 'step_up',
+					fallback: 'email_otp',
+					signals: { tor: true }
+				}
+			},
+			{ _id: userId, verified: true, totp: undefined }
+		);
+		expect(failOpen).toEqual({
+			kind: 'fail_open',
+			reason: 'mail_unconfigured'
+		});
+
+		await mailOn(true);
+		const emailOtp = await chooseStepUpFactor(
+			{
+				...bucket,
+				passkeyLogin: false,
+				adaptiveMfa: {
+					mode: 'step_up',
+					fallback: 'email_otp',
+					signals: { tor: true }
+				}
+			},
+			{ _id: userId, verified: true, totp: undefined }
+		);
+		expect(emailOtp).toEqual({ kind: 'email_otp' });
+	});
+
+	it('covers vpn, hosting, not-country, new_country, and non-public address filtering', async () => {
+		const fakeReader = {
+			leaves: 1,
+			lookup: () => 0,
+			decodeAt: () => ({
+				categories: ['vpn', 'hosting'],
+				country: { iso_code: 'DE' }
+			})
+		};
+		acceptPair(
+			makePair({
+				full: fakeReader as unknown as Parameters<typeof makePair>[0]['full'],
+				delta: null,
+				fullVersion: 'v1',
+				deltaVersion: null,
+				builtAt: now().toISOString(),
+				onUnreadable: () => {}
+			}),
+			now().getTime()
+		);
+
+		const past = new Date(now().getTime() - 2 * 24 * 60 * 60 * 1000);
+		await getPersonActivityStore().write([
+			{
+				_id: 'hist-country-1',
+				bucketId,
+				accountId: userId,
+				day: past.toISOString().slice(0, 10),
+				kind: 'signIn',
+				outcome: 'let_in',
+				reason: 'signed_in',
+				place: {},
+				facts: { country: 'US', categories: [] },
+				count: 1,
+				firstAt: past,
+				lastAt: past,
+				expiresAt: new Date(now().getTime() + 80 * 24 * 60 * 60 * 1000)
+			}
+		]);
+
+		const policyBucket = {
+			_id: bucketId,
+			adaptiveMfa: {
+				mode: 'step_up' as const,
+				fallback: 'email_otp' as const,
+				signals: {
+					vpn: true,
+					hosting: true,
+					newCountry: true,
+					countries: { rule: 'not' as const, codes: ['DE'] }
+				}
+			}
+		};
+
+		const hit = await evaluateAdaptiveMfa({
+			bucket: policyBucket,
+			accountId: userId,
+			callerAddress: '203.0.113.88'
+		});
+		expect(hit).toEqual({
+			action: 'step_up',
+			signals: ['vpn', 'hosting', 'country', 'new_country'],
+			attackerListHit: false
+		});
+
+		const privateIp = await evaluateAdaptiveMfa({
+			bucket: policyBucket,
+			accountId: userId,
+			callerAddress: '127.0.0.1'
+		});
+		expect(privateIp.action).toBe('none');
+
+		const cloudflareIp = await evaluateAdaptiveMfa({
+			bucket: policyBucket,
+			accountId: userId,
+			callerAddress: '104.16.0.1'
+		});
+		expect(cloudflareIp.action).toBe('none');
 	});
 });
